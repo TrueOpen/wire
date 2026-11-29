@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Proof verdict as a revealed verification result
+
+Additive, stacked on the two-step sampling entry below. A round of the
+anchor-audit panel uses the commit and reveal messages of a verification round.
+
+- Add `ProofVerdictResultV1` (opening hash, proof hash, PASS / REJECT /
+  UNAVAILABLE, position verdicts).
+- Add `ResultReceiptV3.proof_verdict` (20) and `ResultReceiptState.proof_verdict`
+  (20). Absent on every logprob round. `VerifyCommitV1` and the
+  `TRUEOPEN_RESULT_COMMITMENT_V3` preimage are unchanged: on a panel round
+  `verifier_value_root` is the new digest below.
+- Register the domain `TRUEOPEN_PROOF_VERDICT_RESULT_V1`.
+
 ### Two-step sampling of the anchor audit
 
 Additive on top of the Verifier-panel entry below (which it stacks on). Both
