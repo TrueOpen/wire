@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.6.2
+
 ### Proof verdict as a revealed verification result
 
 A round of the anchor-audit panel uses the commit and reveal messages of a

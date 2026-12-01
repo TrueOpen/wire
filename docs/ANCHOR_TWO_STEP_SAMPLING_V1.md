@@ -113,6 +113,12 @@ it also adds that window and a further round span. One round span is candidate
 window delay + handraise window + twice the assignment delay + panel vote
 window + one block. The 256 blocks are chain-side draw grace.
 
+For a drawn panel, the commit deadline is the vote deadline minus the smaller
+of the frozen reveal window and half the panel vote window (rounded down).
+Reveals may start when all members have committed or in the first block after
+the commit deadline. When all commits are accepted early, the reveal window
+starts at the last commit height and is capped by the vote deadline.
+
 Positions are drawn only if `positions_height + open + proof + effective verdict window
 <= verdict_deadline_height`, so a Worker that is given positions always has its
 full opening and proof windows and its frozen mode has the remaining verdict
@@ -126,7 +132,7 @@ A Worker reads every deadline from the audit record and never computes one.
 |---|---|---|
 | Not selected by the coin | none | settles as in one-step sampling |
 | Selected, no list by `list_deadline_height` | REJECT / TIMEOUT, reason names the list deadline | the fault of a missing opening: timeout slash, no jail, task not paid |
-| List recorded, positions drawn, no opening or no proof in time | REJECT / TIMEOUT | unchanged |
+| List recorded, positions drawn, no opening or no proof in time | Worker timeout | In panel mode, an eligible Worker enters the late-submission window when configured. Otherwise, apply the timeout outcome of the frozen audit mode |
 | List recorded, proof rejected and the verdict becomes final | REJECT / audit mode's final result source | Reject rules for the frozen audit mode |
 | List recorded, the chain could not draw positions in time | NO_VERDICT / TIMEOUT | Worker paid, nothing slashed |
 | Positions drawn and proof recorded, but a Verifier panel reaches no decision | NO_VERDICT / VERIFIER_PANEL | Task unverified, user refunded, no Worker or panel fees |
