@@ -12,15 +12,33 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/TrueOpen/wire/tools/internal/protoimage"
 )
 
 type fixtureField struct {
-	Name   string         `json:"name"`
-	Type   string         `json:"type"`
-	Fields []fixtureField `json:"fields"`
+	Name   string          `json:"name"`
+	Type   string          `json:"type"`
+	Value  json.RawMessage `json:"value"`
+	Fields []fixtureField  `json:"fields"`
+}
+
+// versionedFrame is a params message whose canonical frame depends on a
+// version field of the same body: a body at an older version frames only the
+// fields that version had, so a historical parameter row keeps the commitment
+// it was published with. Every version not listed frames every field.
+type versionedFrame struct {
+	// selector is the version field, read from the fixture frame itself.
+	selector string
+	// lastField maps a selector value to the highest field number it frames.
+	lastField map[uint64]int
+}
+
+var versionedFrames = map[string]versionedFrame{
+	// Fee rule 2 predates routing_fee_bps (8) and model_revenue_bps (9).
+	".task.v1.TaskFeeParamsV1": {selector: "fee_rule_version", lastField: map[uint64]int{2: 7}},
 }
 
 type fixtureVector struct {
@@ -89,7 +107,8 @@ func verify(imagePath, fixturePath string) (int, error) {
 
 // compare requires the fixture frame to list exactly the message's fields, by
 // name, in ascending field-number order, and recurses into singular message
-// fields. A repeated field is a frame that starts with element_count.
+// fields. A repeated field is a frame that starts with element_count. A
+// versioned frame lists only the fields its own version frames.
 func compare(index *protoimage.Index, typeName string, got []fixtureField, where string, problems *[]string) int {
 	message, ok := index.Message(typeName)
 	if !ok {
@@ -98,6 +117,22 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 	}
 	fields := append([]protoimage.Field(nil), message.Field...)
 	sort.Slice(fields, func(i, j int) bool { return fields[i].Number < fields[j].Number })
+	if rule, ok := versionedFrames[typeName]; ok {
+		last, err := rule.framedThrough(got)
+		if err != nil {
+			*problems = append(*problems, fmt.Sprintf("%s (%s): %v", where, strings.TrimPrefix(typeName, "."), err))
+			return 0
+		}
+		if last > 0 {
+			kept := fields[:0]
+			for _, field := range fields {
+				if field.Number <= last {
+					kept = append(kept, field)
+				}
+			}
+			fields = kept
+		}
+	}
 	want := make([]string, len(fields))
 	for i, field := range fields {
 		want[i] = field.Name
@@ -131,4 +166,20 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 		}
 	}
 	return count
+}
+
+// framedThrough returns the highest field number the frame's own version
+// frames, or 0 when that version frames every field.
+func (rule versionedFrame) framedThrough(got []fixtureField) (int, error) {
+	for _, field := range got {
+		if field.Name != rule.selector {
+			continue
+		}
+		version, err := strconv.ParseUint(string(field.Value), 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("%s is not an unsigned integer", rule.selector)
+		}
+		return rule.lastField[version], nil
+	}
+	return 0, fmt.Errorf("frame has no %s", rule.selector)
 }

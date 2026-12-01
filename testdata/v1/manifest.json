@@ -104,8 +104,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 76611,
-      "sha256": "47ffa4e598b42a460c0494c9e9867a7405b82443d9889dedc2670c41c38b2460"
+      "bytes": 114169,
+      "sha256": "34edbbfe5c31b7b24c2f070c0df0124980be10591df6f6c43060fd05522f60d2"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -208,8 +208,8 @@
       "path": "task/order_economics_v1.json",
       "origin": "wire",
       "contract_section": "TaskOrderV3 order_value derivation",
-      "bytes": 7966,
-      "sha256": "9d07af445a928ac4e523b24c07f7a4cafbf87cc55b500409b3fde3e5628aa9dc"
+      "bytes": 8216,
+      "sha256": "3ac29f590cad56bbfa9c8041a088ec801f03da2e8bedaf3699bcf3d0c0ca85c1"
     },
     {
       "path": "task/order_lifetime_v1.json",
@@ -257,8 +257,15 @@
       "path": "task/round_settlement_v1.json",
       "origin": "wire",
       "contract_section": "Public wire conformance vectors for task/round_settlement_v1.json",
-      "bytes": 96315,
-      "sha256": "7e3d4ec85762c1cfa4f56f3af282394626d34d5d2d1c54ed7a184b251b392675"
+      "bytes": 141026,
+      "sha256": "e2848aa446c6cb56104cec59c4889f1b4655e54c90a89c6dacb493f93acc1585"
+    },
+    {
+      "path": "task/revenue_split_v1.json",
+      "origin": "wire",
+      "contract_section": "Fee rule 3 admission maxima and the SettlementItemV1 list of a settled task",
+      "bytes": 20769,
+      "sha256": "94905e6a24c1eb9516cda490530f6b0e0a7d784852036070deed08ea05117039"
     },
     {
       "path": "task/sdk_request_body_v1.json",

@@ -138,7 +138,8 @@ service Query {
   rpc SettlementFacts(QuerySettlementFactsRequest) returns (QuerySettlementFactsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/settlement_facts";
   }
-  // Settlement returns the sole committed settlement state and plan.
+  // Settlement returns the sole committed settlement state, plan and
+  // settlement items.
   rpc Settlement(QuerySettlementRequest) returns (QuerySettlementResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/settlement";
   }
