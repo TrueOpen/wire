@@ -17,6 +17,62 @@ state, message or upgrade.
   signing projection, a signed vector and `task/node_inventory_v1.json`.
   See [docs/NODE_INVENTORY_REPORT.md](docs/NODE_INVENTORY_REPORT.md).
 
+### Fee rule 3: routing fee and model revenue
+
+Fee rule 3 (`PHASE0_PER_OUTPUT_TOKEN_V3`) adds two charges the user pays on top
+of the order: a routing fee to the Builder that recorded the task and a model
+revenue to the address that registered the model. Each is a rate in basis points
+of the inference charge and is credited with the task, never held for a Worker
+batch. A task admitted under fee rule 2 pays neither and keeps its plan hash.
+
+Parameters (`task/v1/params.proto`)
+
+- Add `TaskFeeParamsV1.routing_fee_bps` (8) and `model_revenue_bps` (9), each
+  at most 10000.
+- The `TRUEOPEN_TASK_PARAMS_V1` frame of the fee section now follows the body's
+  own `fee_rule_version`: a version 2 body frames fields 1-7 and keeps the
+  commitment it was published with, and a version 3 body frames fields 1-9.
+  `tools/verify-params-fixture` checks the fixture against that rule.
+
+Admission (`task/v1/session.proto`, `task/v1/msg_assignment.proto`)
+
+- Add `TaskBudgetState` fields 19-24: `routing_fee_bps_snapshot`,
+  `model_revenue_bps_snapshot`, `routing_fee_max`, `model_revenue_max`,
+  `routing_fee_payee`, `model_revenue_payee`.
+- `max_fee` must also cover `routing_fee_max = floor(worker_max * routing_fee_bps
+  / 10000)` and `model_revenue_max = floor(worker_max * model_revenue_bps /
+  10000)`. Neither is part of `order_value`.
+
+Settlement (`task/v1/settlement.proto`)
+
+- Add `SettlementPlanV1` fields 20-28 (`worker_verify_share_gross`,
+  `worker_verify_share_maintenance`, `unpaid_seat_total`, `routing_fee_bps`,
+  `routing_fee_payee`, `routing_fee`, `model_revenue_bps`,
+  `model_revenue_payee`, `model_revenue`) and the matching
+  `TaskSettlementState` fields 29-37. A fee rule 2 plan keeps them zero or empty.
+- Add `TaskSettlementState.worker_net_held_for_batch` (38).
+- Register `TRUEOPEN_SETTLEMENT_PLAN_V2` for fee rule 3 plans: the 19
+  `TRUEOPEN_SETTLEMENT_PLAN_V1` fields followed by fields 20-28.
+  `TRUEOPEN_SETTLEMENT_PLAN_V1` stays the domain of fee rule 2 plans.
+- Add `SettlementItemKindV1` and `SettlementItemV1`, the per-category list of
+  where every amount of a settled task went. It is derived from the plan and is
+  not hashed.
+
+Event and query
+
+- Add `EventTaskSettled.fee_rule_version` (13) and `items` (14).
+- Add `QuerySettlementResponse.items` (3).
+
+Vectors
+
+- `shared/params_v1.json`: `task_params_v1` is now a fee rule 3 body, so its
+  commitment changes. The new `task_params_v1_fee_rule_2` is a fee rule 2 body
+  whose digest is the one previously published.
+- `task/round_settlement_v1.json`: add `settlement_plan_v2` and reject rows for
+  fee rule 2 plans that set fields 20-28.
+- New `task/revenue_split_v1.json`: admission maxima, and the settlement items
+  of fee rule 2 and fee rule 3 plans.
+
 ## v0.6.2
 
 ### Proof verdict as a revealed verification result
