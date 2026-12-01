@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Node inventory report
+
+Display-only GPU inventory, reported by Cortex and served by Builders. No chain
+state, message or upgrade.
+
+- Add `IngressAPI.ReportNodeInventory`, `ListNodeInventories` and
+  `GetNodeInventory`, with `NodeInventoryReportV1`, `GpuDeviceV1`,
+  `NodeInventoryEntryV1`, `BuilderNodeViewV1` and `NodeInventoryKeyStatus`.
+- Register `TRUEOPEN_NODE_INVENTORY_REPORT_V1` (current service key signature
+  over the report) and `TRUEOPEN_GPU_UUID_V1` (hashed GPU UUID for counting a
+  shared card once).
+- Add `dispatch.GPUUUIDHash` and `dispatch.ValidateNodeInventoryReport`, the
+  signing projection, a signed vector and `task/node_inventory_v1.json`.
+  See [docs/NODE_INVENTORY_REPORT.md](docs/NODE_INVENTORY_REPORT.md).
+
 ## v0.6.2
 
 ### Proof verdict as a revealed verification result
