@@ -116,6 +116,11 @@ message GenerationParamsV1 {
 // max_fee, or order_value is below the profile's min_order_value. Vectors are in
 // testdata/v1/task/order_economics_v1.json and, for non-zero rates,
 // testdata/v1/task/revenue_split_v1.json.
+//
+// The two rates are the ones in force at admission, not at signing: an order
+// signed before a rate increase is refused unless its max_fee also covers the
+// maxima at the new rates. A client that wants its order to survive an
+// announced increase reserves max_fee for the higher rate.
 // TaskOrderV3 defines the TaskOrderV3 wire type.
 message TaskOrderV3 {
   // Always 3; earlier order domains are not accepted by fresh Genesis.

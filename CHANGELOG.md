@@ -41,7 +41,9 @@ Admission (`task/v1/session.proto`, `task/v1/msg_assignment.proto`)
   `routing_fee_payee`, `model_revenue_payee`.
 - `max_fee` must also cover `routing_fee_max = floor(worker_max * routing_fee_bps
   / 10000)` and `model_revenue_max = floor(worker_max * model_revenue_bps /
-  10000)`. Neither is part of `order_value`.
+  10000)`. Neither is part of `order_value`. The rates are the ones in force at
+  admission, so an order signed before a rate increase must reserve for the
+  higher rate to be admitted after it.
 
 Settlement (`task/v1/settlement.proto`)
 
@@ -56,7 +58,9 @@ Settlement (`task/v1/settlement.proto`)
   `TRUEOPEN_SETTLEMENT_PLAN_V1` stays the domain of fee rule 2 plans.
 - Add `SettlementItemKindV1` and `SettlementItemV1`, the per-category list of
   where every amount of a settled task went. It is derived from the plan and is
-  not hashed.
+  not hashed. `QuerySettlement` serves it until the task is compacted; after
+  that the settled event is the record, and the plan of a kept response can be
+  checked against `TaskTerminalSummaryState.settlement_plan_hash`.
 
 Event and query
 
