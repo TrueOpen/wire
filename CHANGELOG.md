@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.6.3
+
 ### Node inventory report
 
 Display-only GPU inventory, reported by Cortex and served by Builders. No chain
@@ -16,6 +18,12 @@ state, message or upgrade.
 - Add `dispatch.GPUUUIDHash` and `dispatch.ValidateNodeInventoryReport`, the
   signing projection, a signed vector and `task/node_inventory_v1.json`.
   See [docs/NODE_INVENTORY_REPORT.md](docs/NODE_INVENTORY_REPORT.md).
+
+### GLM-4.7 parser vectors
+
+- Add `parser/reasoning_glm47_v1.json` and `parser/tool_call_glm47_v1.json`
+  and the GLM-4.7 sections of docs/REASONING_PARSER_V1.md and
+  docs/TOOL_CALL_PARSER_V1.md. Fixtures and documentation only.
 
 ## v0.6.2
 
