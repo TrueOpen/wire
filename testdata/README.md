@@ -1,5 +1,10 @@
 # Wire Test Vectors
 
+`v1/task/node_inventory_v1.json` publishes the GPU UUID hash, the node
+inventory report's typed fields with mutation rows, and stateless validation
+rejects. The signed report itself is `nexus_v1_nodeinventoryreportv1` in
+`v1/task/dispatch_v1.json`. See `docs/NODE_INVENTORY_REPORT.md`.
+
 `v1/task/token_ids_v1.json` also publishes display-only input-count derivation
 cases. The 28-byte / three-generated-token example is linked to its two raw
 token-ID artifacts. Invalid sizes/counts and unsigned extremes yield an

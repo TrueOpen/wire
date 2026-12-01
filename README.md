@@ -41,6 +41,8 @@ Pull requests are checked for breaking changes against `main`. See
   schema, admission rules, request authentication and consumer impact.
 - [Model support relay](docs/MODEL_SUPPORT_RELAY.md): Cortex confirmation
   submission, Builder batching and chain-confirmed renewal.
+- [Node inventory report](docs/NODE_INVENTORY_REPORT.md): Cortex-signed,
+  display-only GPU inventory stored and served by Builders.
 - [Display-only input token counts](docs/TOKEN_USAGE_V1.md): receipt-derived
   usage, unavailable values and the shared Go derivation.
 - `release`: release manifest policy. A release is cut by pushing a `v*` tag;
