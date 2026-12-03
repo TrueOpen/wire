@@ -65,6 +65,32 @@ func DrawOrder(chainID string, randomness [32]byte, pool []WeightedMember, maxAt
 	return out, nil
 }
 
+// PartitionOrder stably groups a drawn order by dispatch class: every slot of
+// class 0 (bonded) keeps its relative position and comes first, then class 1
+// (no bond). A without-replacement weighted draw restricted to one class has
+// the same distribution as drawing within that class alone, so grouping after
+// the draw keeps each batch weighted without a second draw. It never reorders
+// within a class and rejects any class other than 0 or 1.
+func PartitionOrder(order []uint32, classOf func(slot uint32) (uint8, error)) ([]uint32, error) {
+	bonded := make([]uint32, 0, len(order))
+	var unbonded []uint32
+	for _, slot := range order {
+		class, err := classOf(slot)
+		if err != nil {
+			return nil, err
+		}
+		switch class {
+		case 0:
+			bonded = append(bonded, slot)
+		case 1:
+			unbonded = append(unbonded, slot)
+		default:
+			return nil, fmt.Errorf("slot %d has invalid dispatch class %d", slot, class)
+		}
+	}
+	return append(bonded, unbonded...), nil
+}
+
 func dispatchDrawDigest(chainID string, randomness [32]byte, counter uint64) [32]byte {
 	return HashFields("TRUEOPEN_WEIGHTED_DRAW_V1", []byte(chainID), []byte("WORKER_DISPATCH"), randomness[:], Uint64(counter))
 }

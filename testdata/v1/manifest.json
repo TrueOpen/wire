@@ -104,15 +104,15 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 114169,
-      "sha256": "34edbbfe5c31b7b24c2f070c0df0124980be10591df6f6c43060fd05522f60d2"
+      "bytes": 121126,
+      "sha256": "b2ccad6652bacfe452eb6585a3f31e42325f1eea4f05900d1231331f951d7af0"
     },
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub and Task Query RPC",
-      "bytes": 51113,
-      "sha256": "e06edffe86dc9a786d41fb1ec1bf432219262c38a5e3199b78d84447c3508403"
+      "bytes": 54680,
+      "sha256": "c58c0e4cc6b398af0bc223e706395000a2720534304fbd47d7c1542981ec9467"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",
@@ -145,8 +145,8 @@
       "path": "task/builder_sync_v1.json",
       "origin": "wire",
       "contract_section": "Typed Builder replication, canonical oneof signing and current-key transport vectors",
-      "bytes": 193834,
-      "sha256": "4baf434626a5b8694706da8647f4a0c62f78d38284fa3f3d8339dbd33211d063"
+      "bytes": 194448,
+      "sha256": "8bd650c2402a4a41bdb168a87a425a23dc9eb9a689162d1b38f44372337a0eef"
     },
     {
       "path": "task/canonical_json_v1.json",
@@ -166,8 +166,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 147378,
-      "sha256": "69d123afbe7d9bbb3dd688f998ad66851717e67c03f37c7a1187b4dc2ef5ae04"
+      "bytes": 147585,
+      "sha256": "83a01ac6cc8b317e8fdd854a1bf018ca9b79c2bc5bccb4f261d587652c3d290f"
     },
     {
       "path": "task/node_inventory_v1.json",

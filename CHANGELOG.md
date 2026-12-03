@@ -2,6 +2,81 @@
 
 ## Unreleased
 
+### Dispatch weight rule 2, performance counters and stakeless admission
+
+Contract for a second dispatch weight rule and for admitting nodes without a
+service bond. Both are governed one-way switches in a new Hub params group and
+are frozen into each candidate pool snapshot on activation, so a snapshot is
+always read under the rule it was built with. With both switches at their
+defaults (rule 1, stakeless admission off) weights and admission are unchanged;
+the dispatch record change below applies regardless.
+
+Parameters (`hub/v1/params.proto`)
+
+- Add `HubParamsV2.dispatch_weight` (17) and `DispatchWeightParamsV1`
+  (fields 1-36): the two switches `weight_rule_version` and
+  `stakeless_admission`, the score floor, Worker and Verifier performance
+  weights, day length and smoothing, newbie and seniority thresholds, penalty
+  factors and recovery units, the collision window, the in-flight cap and slot
+  share for nodes with no bond, idle thresholds and per-block work limits.
+- `shared/params_v1.json` frames the new group in the `hub_params_v2` vector
+  with its default values; the preimage, digest and leaf accounting are
+  recomputed.
+
+Candidate pool (`hub/v1/candidate_pool.proto`, `hub/v1/dispatch.proto`)
+
+- Add `CandidatePoolSnapshotState.weight_rule_version` (19) and
+  `stakeless_admission` (20). READY headers leave them zero.
+- Add `CandidateProfileWeightInputV1.bucket_id` (6),
+  `worker_performance_ppm` (7) and `verifier_performance_ppm` (8): the
+  member's performance bucket and its scores frozen at capture.
+- Add `CandidateWeightInputsV1.worker_penalty_factor_ppm` (10),
+  `verifier_penalty_factor_ppm` (11) and `staked` (12). Under rule 2 the
+  per-duty penalty factors replace `candidate_jail_factor_ppm`; `staked`
+  selects the dispatch class when stakeless admission is on.
+- Add `dispatch.PartitionOrder`: regroups a drawn order by class, bonded
+  members first, keeping draw order inside each class.
+
+Performance and penalty state (`hub/v1/performance.proto`, new)
+
+- Add `PerformanceCounterState` (7 day slots per node, bucket and duty, plus
+  30 reliability slots for Verifiers), `PerformanceOperatorState`,
+  `PerformanceBucketTotalsState`, `PerformanceBuildBucketState`,
+  `PenaltyState`, `JailMigrationCursorState`, `CandidateSlotWaitlistState`,
+  `CandidateSlotUnstakedBySeqEntry` and `CandidateSlotSeqState`.
+- Export all of them in `hub/v1/genesis.proto` fields 111-119. The allocation
+  order of slots held without a bond cannot be rebuilt from other state, so it
+  is exported rather than derived.
+- Add `TaskLiabilityReservationState.audit_panel` (12), which selects the
+  penalty recovery units a released anchor-audit duty earns.
+- Register `TRUEOPEN_PERF_BUCKET_V1` (`H_FIELDS_V1` over `model_id`,
+  `Uint32BE(resource_tier)`, `Uint32BE(verification_mode)`).
+
+Dispatch (`task/v1/dispatch.proto`)
+
+- Add `DISPATCH_REJECT_REASON_V1_LIABILITY_EXHAUSTED` (5). The chain checks the
+  claim at record height and counts the reject only when it does not hold.
+- Add `DISPATCH_WINNER_INELIGIBLE_REASON_V1_UNSTAKED_INFLIGHT_FULL` (5).
+- Add `DispatchAttemptV1.reject_reason` (7), copied from the Worker's signed
+  reject; required for a REJECTED attempt and UNSPECIFIED otherwise. Add
+  `DISPATCH_REJECT_CODE_V1_REJECT_REASON_INVALID` (39) for a mismatch.
+- The canonical encoding of `DispatchAttemptV1` now includes field 7, so the
+  `TRUEOPEN_DISPATCH_RECORD_ENTRY_V1` and `TRUEOPEN_DISPATCH_RECORD_V1`
+  preimages change. The record and Builder sync vectors are re-signed and the
+  batch digests that cover them are recomputed.
+- Clarify `DispatchAttemptV1.timeout_tier_or_zero`: for a TIMEOUT attempt it
+  carries the wait actually applied, in milliseconds.
+
+Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
+
+- Add events 146-150: `EventPenaltyChanged`, `EventCandidateSlotWaitlisted`,
+  `EventCandidateSlotEvicted`, `EventJailMigrated`, `EventServiceAutoExited`,
+  with `CandidateSlotWaitReason` and `CandidateSlotEvictReason`.
+- Add queries `PerformanceCounter`, `PerformanceScorePreview`,
+  `PerformanceBucketTotals`, `PerformanceBucketID`, `PenaltyState` and the
+  paginated `CandidateSlotWaitlist`, registered in the query selector with page
+  vectors.
+
 ### Node inventory report
 
 Display-only GPU inventory, reported by Cortex and served by Builders. No chain

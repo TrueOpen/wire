@@ -202,6 +202,13 @@ message CandidatePoolSnapshotState {
   // through expiry and pruning. These are scoring facts, not pool-hash inputs.
   uint32 worker_stake_weight_ppm = 17;
   uint32 worker_performance_weight_ppm = 18;
+  // Weight rule frozen on activation from Hub params: 1 = the original
+  // formula, 2 = stake score with floor, method-version-2 performance and
+  // per-duty penalty factors. READY headers leave it 0.
+  uint32 weight_rule_version = 19;
+  // Frozen on activation from Hub params. When true, dispatch order and
+  // Verifier selection put bonded members ahead of members with no bond.
+  bool stakeless_admission = 20;
 }
 
 // CandidatePoolActiveSegmentState is one fixed-width bitmap segment of an epoch

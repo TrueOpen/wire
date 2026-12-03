@@ -42,6 +42,15 @@ message CandidateProfileWeightInputV1 {
   bool profile_support_fresh = 3;
   shared.v1.Amount min_stake_snapshot = 4 [(gogoproto.nullable) = false];
   bool inference_capable = 5;
+  // Performance bucket of this profile: model, resource tier and
+  // verification mode (TRUEOPEN_PERF_BUCKET_V1).
+  bytes bucket_id = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Method-version-2 performance scores of this member in the bucket, newbie
+  // adjustment applied, frozen at capture. Zero for a duty the member cannot
+  // serve. Written from the shadow period on; read only when the snapshot
+  // header's weight_rule_version is 2.
+  uint32 worker_performance_ppm = 7;
+  uint32 verifier_performance_ppm = 8;
 }
 // CandidateWeightInputsV1 defines the canonical CandidateWeightInputsV1 fields.
 message CandidateWeightInputsV1 {
@@ -55,6 +64,13 @@ message CandidateWeightInputsV1 {
   bool unbonding = 7;
   bool tombstoned = 8;
   repeated CandidateProfileWeightInputV1 profiles = 9;
+  // Penalty factors per duty, replacing candidate_jail_factor_ppm when the
+  // snapshot header's weight_rule_version is 2.
+  uint32 worker_penalty_factor_ppm = 10;
+  uint32 verifier_penalty_factor_ppm = 11;
+  // Effective active bond above zero. Selects the dispatch class when the
+  // snapshot header's stakeless_admission is true.
+  bool staked = 12;
 }
 // CandidatePoolSnapshotMemberViewV1 reads only the frozen snapshot. With a
 // model/profile selector, fields 6/7 are projections of the matching profiles[]
