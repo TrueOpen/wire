@@ -388,7 +388,7 @@ message EventPenaltyChanged {
 
 // CandidateSlotWaitReason says why a node waits for a candidate slot.
 enum CandidateSlotWaitReason {
-  // UNSPECIFIED is the unspecified value.
+  // CANDIDATE_SLOT_WAIT_REASON_UNSPECIFIED identifies the corresponding protocol value.
   CANDIDATE_SLOT_WAIT_REASON_UNSPECIFIED = 0;
   // NO_FREE_SLOT means every slot is held.
   CANDIDATE_SLOT_WAIT_REASON_NO_FREE_SLOT = 1;
@@ -400,7 +400,7 @@ enum CandidateSlotWaitReason {
 
 // CandidateSlotEvictReason says why a slot holder was replaced.
 enum CandidateSlotEvictReason {
-  // UNSPECIFIED is the unspecified value.
+  // CANDIDATE_SLOT_EVICT_REASON_UNSPECIFIED identifies the corresponding protocol value.
   CANDIDATE_SLOT_EVICT_REASON_UNSPECIFIED = 0;
   // A bonded newcomer with a strictly higher bond needed the slot.
   CANDIDATE_SLOT_EVICT_REASON_OUTBID = 1;
@@ -422,7 +422,7 @@ message EventCandidateSlotEvicted {
   uint32 slot = 2;
   uint64 slot_version = 3;
   // Empty for an IDLE eviction.
-  string replaced_by = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string replaced_by_or_empty = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   CandidateSlotEvictReason reason = 5;
 }
 

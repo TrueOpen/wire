@@ -2,6 +2,7 @@ syntax = "proto3";
 package hub.v1;
 
 import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 
@@ -53,9 +54,9 @@ message PerformanceCounterState {
   bytes bucket_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.Duty duty = 4;
   // Exactly 7 slots.
-  repeated PerformanceDayV1 days = 5;
+  repeated PerformanceDayV1 days = 5 [(gogoproto.nullable) = false];
   // Exactly 30 slots for Verifier rows; empty for Worker rows.
-  repeated ReliabilityDayV1 reliability_days = 6;
+  repeated ReliabilityDayV1 reliability_days = 6 [(gogoproto.nullable) = false];
   // Lifetime settled count in this bucket; drives newbie protection.
   uint64 total_settled = 7;
   // Current week (day / 7) and its settled count.
@@ -103,7 +104,7 @@ message PerformanceBucketTotalsState {
   bytes bucket_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.Duty duty = 2;
   // Exactly 7 slots.
-  repeated BucketDayV1 days = 3;
+  repeated BucketDayV1 days = 3 [(gogoproto.nullable) = false];
 }
 
 // PerformanceBuildBucketState freezes a bucket's 7-day totals for one
