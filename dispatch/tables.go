@@ -379,6 +379,7 @@ var protoTables = map[string]messageSpec{
 		2: {name: "handraise_root_digest", kind: kindBytes, hash: true},
 		3: {name: "roster_hash", kind: kindBytes, hash: true},
 		4: {name: "attempts", kind: kindMessage, message: "task.v1.DispatchAttemptV1", repeated: true},
+		5: {name: "pass", kind: kindVarint, bits: 32},
 	},
 	"task.v1.DispatchTicketV1": {
 		1:  {name: "schema_version", kind: kindVarint, bits: 32},

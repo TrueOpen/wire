@@ -80,6 +80,13 @@ Dispatch (`task/v1/dispatch.proto`)
   batch digests that cover them are recomputed.
 - Clarify `DispatchAttemptV1.timeout_tier_or_zero`: for a TIMEOUT attempt it
   carries the wait actually applied, in milliseconds.
+- Add `DispatchRoundV1.pass` (5). With stakeless admission a Builder
+  dispatches in passes: 1 = bonded members with period quota left, 2 = bonded
+  members whose quota is used up, 3 = members with no bond. Passes never
+  decrease across rounds, ranks increase strictly within a pass and never
+  repeat in a record, and each round's roster holds only members of its pass.
+  Zero otherwise. The field enters the canonical encoding of the round, so the
+  record and Builder sync vectors are re-signed again.
 
 Anchor audit panel (`task/v1/anchor.proto`, `task/v1/anchor_panel.proto`)
 

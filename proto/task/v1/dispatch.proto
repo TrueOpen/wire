@@ -340,6 +340,13 @@ message DispatchRoundV1 {
   bytes handraise_root_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes roster_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   repeated DispatchAttemptV1 attempts = 4;
+  // The dispatch pass of the round when the snapshot header's
+  // stakeless_admission is true: 1 = bonded members with quota left,
+  // 2 = bonded members whose period quota is used up, 3 = members with no bond.
+  // Passes never decrease across rounds, ranks increase strictly within a pass
+  // and never repeat in a record, and a round's roster holds only members of its
+  // pass. Zero for every round otherwise.
+  uint32 pass = 5;
 }
 // DispatchRecordV1 defines the canonical DispatchRecordV1 fields.
 message DispatchRecordV1 {

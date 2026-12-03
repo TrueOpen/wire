@@ -145,8 +145,8 @@
       "path": "task/builder_sync_v1.json",
       "origin": "wire",
       "contract_section": "Typed Builder replication, canonical oneof signing and current-key transport vectors",
-      "bytes": 194448,
-      "sha256": "8bd650c2402a4a41bdb168a87a425a23dc9eb9a689162d1b38f44372337a0eef"
+      "bytes": 194968,
+      "sha256": "c977e35db5e3cbed8deee8eb12fd235ff95809a27a5e38a341c315a3c09348ab"
     },
     {
       "path": "task/canonical_json_v1.json",
@@ -166,8 +166,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 147585,
-      "sha256": "83a01ac6cc8b317e8fdd854a1bf018ca9b79c2bc5bccb4f261d587652c3d290f"
+      "bytes": 147745,
+      "sha256": "0ac0e364a6356561d2f6e2cf695e6d050267df51e3abb9ce7169785be43390e1"
     },
     {
       "path": "task/node_inventory_v1.json",
