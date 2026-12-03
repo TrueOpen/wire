@@ -7,6 +7,17 @@ import "shared/v1/rest_encoding.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
 
+// PerformanceDayBaseState anchors day numbering: the day of height h is
+// base_day + (h - base_height) / performance_day_blocks. A change of
+// performance_day_blocks at height H sets base_height = H and base_day to the
+// day of H under the old length plus one, so H starts a new day and numbers
+// stay continuous. Absent means base_height = 0 and base_day = 0. It cannot be
+// rebuilt from other state and is exported.
+message PerformanceDayBaseState {
+  uint64 base_height = 1;
+  uint64 base_day = 2;
+}
+
 // PerformanceDayV1 is one day slot of a performance counter. The slot index is
 // day % 7; a write whose day differs from the slot's day clears the slot
 // first, and a read only sums slots whose day falls inside the window.
@@ -71,6 +82,10 @@ message PerformanceOperatorState {
   // orders recorded inside it do not count toward speed.
   uint64 anchor_prep_from = 8;
   uint64 anchor_prep_until = 9;
+  // Whether the accept at last_accept_height has already offset a NO_CAPACITY
+  // reject. One accept offsets at most one; a later NO_CAPACITY reject inside
+  // the collision window is counted.
+  bool last_accept_offset_used = 10;
 }
 
 // BucketDayV1 is one day slot of a bucket's totals.

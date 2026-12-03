@@ -354,7 +354,9 @@ message DispatchWeightParamsV1 {
   uint32 verifier_response_weight_ppm = 9;
   uint32 verifier_audited_weight_ppm = 10;
   uint32 verifier_seniority_weight_ppm = 11;
-  // Blocks per counting day. Set at upgrade and immutable afterwards.
+  // Blocks per counting day, at least 1. Governance may change it; the update
+  // records a new PerformanceDayBaseState so day numbers stay continuous and
+  // existing day slots are kept.
   uint64 performance_day_blocks = 12;
   // Virtual normal events added to the denominator of rate items.
   uint32 rate_smoothing_count = 13;
@@ -381,7 +383,8 @@ message DispatchWeightParamsV1 {
   uint32 recovery_cheat_units = 27;
   // Units one anchor-audit panel duty earns toward recovery.
   uint32 anchor_verifier_recovery_unit = 28;
-  // Blocks within which a NO_CAPACITY reject and an accept collide.
+  // Blocks within which a NO_CAPACITY reject and an accept collide. One
+  // accept offsets at most one such reject.
   uint64 collision_window_blocks = 29;
   // In-flight duty cap of a node with no bond.
   uint32 unstaked_inflight_cap = 30;

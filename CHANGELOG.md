@@ -19,6 +19,9 @@ Parameters (`hub/v1/params.proto`)
   weights, day length and smoothing, newbie and seniority thresholds, penalty
   factors and recovery units, the collision window, the in-flight cap and slot
   share for nodes with no bond, idle thresholds and per-block work limits.
+- `performance_day_blocks` may be changed by governance. The update records a
+  new `PerformanceDayBaseState`, so the change height starts a new day, day
+  numbers stay continuous and existing day slots are kept.
 - `shared/params_v1.json` frames the new group in the `hub_params_v2` vector
   with its default values; the preimage, digest and leaf accounting are
   recomputed.
@@ -43,10 +46,13 @@ Performance and penalty state (`hub/v1/performance.proto`, new)
   30 reliability slots for Verifiers), `PerformanceOperatorState`,
   `PerformanceBucketTotalsState`, `PerformanceBuildBucketState`,
   `PenaltyState`, `JailMigrationCursorState`, `CandidateSlotWaitlistState`,
-  `CandidateSlotUnstakedBySeqEntry` and `CandidateSlotSeqState`.
-- Export all of them in `hub/v1/genesis.proto` fields 111-119. The allocation
-  order of slots held without a bond cannot be rebuilt from other state, so it
-  is exported rather than derived.
+  `CandidateSlotUnstakedBySeqEntry`, `CandidateSlotSeqState` and
+  `PerformanceDayBaseState`.
+- `PerformanceOperatorState.last_accept_offset_used` (10): one accept offsets
+  at most one NO_CAPACITY reject inside the collision window.
+- Export all of them in `hub/v1/genesis.proto` fields 111-120. The allocation
+  order of slots held without a bond and the day numbering anchor cannot be
+  rebuilt from other state, so they are exported rather than derived.
 - Add `TaskLiabilityReservationState.audit_panel` (12), which selects the
   penalty recovery units a released anchor-audit duty earns.
 - Register `TRUEOPEN_PERF_BUCKET_V1` (`H_FIELDS_V1` over `model_id`,
@@ -66,6 +72,16 @@ Dispatch (`task/v1/dispatch.proto`)
   batch digests that cover them are recomputed.
 - Clarify `DispatchAttemptV1.timeout_tier_or_zero`: for a TIMEOUT attempt it
   carries the wait actually applied, in milliseconds.
+
+Anchor audit panel (`task/v1/anchor.proto`, `task/v1/anchor_panel.proto`)
+
+- Add `AnchorPanelRoundState.member_min_stake_met` (13), frozen at the draw
+  from each member's candidate fact, and `reject_unbacked` (14). A REJECT
+  quorum stands only when at least two of the members revealing REJECT met the
+  task's minimum stake snapshot; otherwise the round closes as NO_VERDICT. A
+  PASS quorum has no such condition. Rounds drawn before the field existed
+  have an empty list and count every member as meeting it.
+- Add `EventAnchorPanelRoundClosed.reject_unbacked` (5).
 
 Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
 

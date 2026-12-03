@@ -166,4 +166,7 @@ message GenesisState {
   repeated CandidateSlotWaitlistState candidate_slot_waitlist = 117 [(gogoproto.nullable) = false];
   repeated CandidateSlotUnstakedBySeqEntry candidate_slot_unstaked_by_seq = 118 [(gogoproto.nullable) = false];
   CandidateSlotSeqState candidate_slot_seq = 119;
+  // Day numbering anchor of the performance counters; absent until
+  // performance_day_blocks first changes.
+  PerformanceDayBaseState performance_day_base = 120;
 }
