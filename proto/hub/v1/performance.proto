@@ -143,7 +143,9 @@ message JailMigrationCursorState {
 
 // CandidateSlotWaitlistState is one node waiting for a candidate slot
 // (key = class, rank_key, operator_address). Class 0 is bonded, ranked by
-// MaxUint64 - bond; class 1 has no bond, ranked by enqueue sequence.
+// MaxUint64 - bond; class 1 has no bond, ranked by enqueue sequence. The Hub
+// keeps every amount within uint64 and rejects a larger Amount on input, so
+// the rank never saturates.
 message CandidateSlotWaitlistState {
   uint32 class = 1;
   uint64 rank_key = 2;

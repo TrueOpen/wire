@@ -453,7 +453,10 @@ message EventCandidateSlotEvicted {
 }
 
 // EventJailMigrated is event code 149: the legacy jail counters of one node
-// were cleared after the weight rule moved to 2.
+// were cleared after the weight rule moved to 2. The upgrade that introduces
+// penalty states seeds each node's jail tier from its jail count without
+// emitting EventPenaltyChanged; a reader takes those tiers from the
+// PenaltyState query.
 message EventJailMigrated {
   string operator = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint32 old_jail_count = 2;

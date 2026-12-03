@@ -11,6 +11,10 @@ always read under the rule it was built with. With both switches at their
 defaults (rule 1, stakeless admission off) weights and admission are unchanged;
 the dispatch record change below applies regardless.
 
+Several preimages are revised in place under the before-genesis rule of
+`VERSIONING.md`; each is listed under "Commitment change" below. Node and
+Nexus move to this release at the same upgrade height.
+
 Parameters (`hub/v1/params.proto`)
 
 - Add `HubParamsV2.dispatch_weight` (17) and `DispatchWeightParamsV1`
@@ -23,8 +27,15 @@ Parameters (`hub/v1/params.proto`)
   new `PerformanceDayBaseState`, so the change height starts a new day, day
   numbers stay continuous and existing day slots are kept.
 - `shared/params_v1.json` frames the new group in the `hub_params_v2` vector
-  with its default values; the preimage, digest and leaf accounting are
-  recomputed.
+  with the values the upgrade writes; the preimage, digest and leaf accounting
+  are recomputed. The group has no unset state, because counting runs from the
+  upgrade under rule 1. Its values are starting points that governance
+  calibrates; the vector uses them as conformance examples.
+- **Commitment change:** `TRUEOPEN_HUB_PARAMS_V2` frames field 17 for every
+  body, so the `hub_params_v2` digest changes. The Hub keeps no historical
+  parameter bodies: the upgrade recommits the current body under the next
+  `params_version` and emits `EventHubParamsUpdated`. A reader that verifies a
+  hash published before the upgrade keeps the earlier encoder for it.
 
 Candidate pool (`hub/v1/candidate_pool.proto`, `hub/v1/dispatch.proto`)
 
@@ -46,6 +57,19 @@ Candidate pool (`hub/v1/candidate_pool.proto`, `hub/v1/dispatch.proto`)
   selects the dispatch class when stakeless admission is on.
 - Add `dispatch.PartitionOrder`: regroups a drawn order by class, bonded
   members first, keeping draw order inside each class.
+- Add `dispatch.CandidateWeightV2` and `dispatch.StakeCapMultiplier` (3): the
+  rule 2 weight the Keeper and every dispatch Builder compute bit for bit, with
+  full-width stake products and a floor at each step. `task/dispatch_v1.json`
+  adds `candidate_weight_v2` (no bond, partial, equal and above the reference
+  bond, the cheat factor, the minimum weight of 1, bonds and references beyond
+  64 bits, and every rejected input) and `partitioned_weighted_order`.
+- The Verifier score of a profile entry follows the bucket's verification
+  mode: verification capability in a logprob bucket, audit capability in an
+  anchor-audit bucket. Bucket member counts use the same rule.
+- An activated header written before this release reads rule 1 and the score
+  floor after the upgrade, never 0. `CandidatePoolSnapshotMemberViewV1`
+  documents when `candidate_weight` is zero; under rule 2 an eligible member's
+  weight is at least 1.
 
 Performance and penalty state (`hub/v1/performance.proto`, new)
 
@@ -74,19 +98,28 @@ Dispatch (`task/v1/dispatch.proto`)
 - Add `DispatchAttemptV1.reject_reason` (7), copied from the Worker's signed
   reject; required for a REJECTED attempt and UNSPECIFIED otherwise. Add
   `DISPATCH_REJECT_CODE_V1_REJECT_REASON_INVALID` (39) for a mismatch.
-- The canonical encoding of `DispatchAttemptV1` now includes field 7, so the
-  `TRUEOPEN_DISPATCH_RECORD_ENTRY_V1` and `TRUEOPEN_DISPATCH_RECORD_V1`
-  preimages change. The record and Builder sync vectors are re-signed and the
-  batch digests that cover them are recomputed.
-- Clarify `DispatchAttemptV1.timeout_tier_or_zero`: for a TIMEOUT attempt it
-  carries the wait actually applied, in milliseconds.
+- `DispatchAttemptV1.timeout_tier_or_zero` changes meaning: for a TIMEOUT
+  attempt it now carries the wait actually applied, in milliseconds, instead
+  of an RTT tier. Records signed before the upgrade height hold tiers; a
+  reader tells the two apart by the height the record was accepted at.
 - Add `DispatchRoundV1.pass` (5). With stakeless admission a Builder
   dispatches in passes: 1 = bonded members with period quota left, 2 = bonded
   members whose quota is used up, 3 = members with no bond. Passes never
   decrease across rounds, ranks increase strictly within a pass and never
   repeat in a record, and each round's roster holds only members of its pass.
-  Zero otherwise. The field enters the canonical encoding of the round, so the
-  record and Builder sync vectors are re-signed again.
+  Zero otherwise.
+- **Commitment change, coordinated cutover:** `DispatchAttemptV1.reject_reason`
+  and `DispatchRoundV1.pass` are framed in every record, zero included, and
+  `schema_version` stays 1. The revised preimages are
+  `TRUEOPEN_DISPATCH_RECORD_V1`, `TRUEOPEN_DISPATCH_RECORD_ENTRY_V1` and the
+  `TRUEOPEN_NEXUS_BUILDER_SYNC_V1` signatures over requests that carry
+  records; the batch digests in `task/dispatch_v1.json` that cover records are
+  recomputed, and the record and Builder sync vectors are re-signed. From the
+  upgrade height the chain verifies only the new encoding: a Builder must sign
+  with it from that height, and a record signed earlier no longer verifies, so
+  it cannot back a compensation rebuttal or a double dispatch challenge after
+  the upgrade. On a network with retained data, a compensation claim against
+  a record signed before the upgrade can be rebutted only before that height.
 
 Anchor audit panel (`task/v1/anchor.proto`, `task/v1/anchor_panel.proto`)
 

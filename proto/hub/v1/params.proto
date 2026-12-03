@@ -337,12 +337,19 @@ message BridgeParamsV1 {
 // weight_rule_version only moves from 1 to 2 and stakeless_admission only from
 // false to true; stakeless_admission true requires weight_rule_version 2. Both
 // are frozen into each candidate pool snapshot header on activation.
+//
+// The group has no unset state: counting runs from the upgrade under rule 1,
+// so the scores have history before rule 2 is switched on. The values the
+// upgrade writes are starting points that governance calibrates, not fixed
+// network constants.
 message DispatchWeightParamsV1 {
   option (gogoproto.equal) = true;
 
   uint32 weight_rule_version = 1;
   bool stakeless_admission = 2;
   // Lowest score of every item; a score is floor + (1e6 - floor) * ratio / 1e6.
+  // In 1..999,999, and score_floor_ppm * penalty_cheat_ppm >= 1,000,000 so the
+  // lowest possible weight, floor * cheat / 1e6, is at least 1.
   uint32 score_floor_ppm = 3;
   // Worker performance items; the four sum to 1,000,000.
   uint32 worker_reject_weight_ppm = 4;
