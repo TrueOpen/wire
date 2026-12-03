@@ -388,6 +388,10 @@ message QueryPerformanceCounterRequest {
 // QueryPerformanceCounterResponse returns the stored row.
 message QueryPerformanceCounterResponse {
   PerformanceCounterState counter = 1 [(gogoproto.nullable) = false];
+  // The counting day at the query height. Slots are not cleared when a row
+  // goes idle, so a reader sums only slots dated in
+  // [current_day - 6, current_day] (reliability: [current_day - 29, current_day]).
+  uint64 current_day = 2;
 }
 
 // QueryPerformanceScorePreviewRequest selects a node, a profile and a duty.
@@ -447,6 +451,9 @@ message QueryPerformanceBucketTotalsRequest {
 // QueryPerformanceBucketTotalsResponse returns the stored totals.
 message QueryPerformanceBucketTotalsResponse {
   PerformanceBucketTotalsState totals = 1 [(gogoproto.nullable) = false];
+  // The counting day at the query height; sum only slots dated in
+  // [current_day - 6, current_day].
+  uint64 current_day = 2;
 }
 
 // QueryPerformanceBucketIDRequest selects one profile.

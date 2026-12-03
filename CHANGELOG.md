@@ -101,7 +101,10 @@ Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
   `PerformanceBucketTotals`, `PerformanceBucketID`, `PenaltyState` and the
   paginated `CandidateSlotWaitlist` and `PerformanceScores`, the latter listing
   every counter row with its item scores and penalty factor. Both are
-  registered in the query selector with page vectors.
+  registered in the query selector with page vectors. The counter and bucket
+  totals responses carry `current_day`, the day number a reader filters ring
+  slots by, since `performance_day_blocks` can change.
+- Register protocol event codes 146-150 in `shared.v1.ProtocolEventCodeV1`.
 
 ### Node inventory report
 
