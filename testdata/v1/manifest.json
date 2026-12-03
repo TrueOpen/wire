@@ -35,8 +35,8 @@
       "path": "hub/hub_keeper_domains_v1.json",
       "origin": "wire",
       "contract_section": "Hub Keeper raw Hash32 model and registry commitments",
-      "bytes": 13932,
-      "sha256": "79742a74369a3bb74e1a9377575bb096b63e21b682e496d75514e4fa84675bd1"
+      "bytes": 14923,
+      "sha256": "2429d46bdcbc01a84a9fe1c58baec96e631c7070d8c3e0983eb5fe2d9a664942"
     },
     {
       "path": "hub/manifest_uri_v1.json",
@@ -111,8 +111,8 @@
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub and Task Query RPC",
-      "bytes": 54680,
-      "sha256": "c58c0e4cc6b398af0bc223e706395000a2720534304fbd47d7c1542981ec9467"
+      "bytes": 58209,
+      "sha256": "de28a486e9a81339e5226825207935249dcc4d8b29bd36bf05a29fd7e0aef42f"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",

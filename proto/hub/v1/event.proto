@@ -381,9 +381,35 @@ message EventPenaltyChanged {
   uint32 old_jail_tier = 3;
   uint32 new_jail_tier = 4;
   bool cheat = 5;
-  // The fault type that caused the change, or RECOVERY.
-  string trigger = 6;
+  PenaltyTriggerV1 trigger = 6;
   uint32 penalty_factor_ppm = 7;
+}
+
+// PenaltyTriggerV1 is the fault class or recovery that changed a penalty.
+enum PenaltyTriggerV1 {
+  // PENALTY_TRIGGER_V1_UNSPECIFIED identifies the corresponding protocol value.
+  PENALTY_TRIGGER_V1_UNSPECIFIED = 0;
+  // A forged objective result; marks cheat.
+  PENALTY_TRIGGER_V1_OBJECTIVE_FORGERY = 1;
+  // Value evidence disproved the Worker's values; marks cheat.
+  PENALTY_TRIGGER_V1_WORKER_VALUES_INVALID = 2;
+  // Value evidence disproved the Verifier's values; marks cheat.
+  PENALTY_TRIGGER_V1_VERIFIER_VALUE_MISMATCH = 3;
+  // An anchor audit rejected the Worker's commitment; marks cheat.
+  PENALTY_TRIGGER_V1_ANCHOR_REJECT = 4;
+  // The Worker contradicted its own dispatch signature; marks cheat.
+  PENALTY_TRIGGER_V1_WORKER_DISPATCH_CONTRADICTION = 5;
+  // A challenge round overturned the Verifier's result; marks cheat.
+  PENALTY_TRIGGER_V1_ROUND_DIVERGENCE = 6;
+  // The Verifier committed and did not reveal; raises the jail tier.
+  PENALTY_TRIGGER_V1_COMMIT_NO_RESULT = 7;
+  // The Verifier did not commit; raises the jail tier.
+  PENALTY_TRIGGER_V1_VERIFIER_MISS = 8;
+  // The Worker's anchor material expired or exceeded the free misses; raises
+  // the jail tier.
+  PENALTY_TRIGGER_V1_ANCHOR_TIMEOUT = 9;
+  // Fault-free released duties lowered the tier or cleared the cheat mark.
+  PENALTY_TRIGGER_V1_RECOVERY = 10;
 }
 
 // CandidateSlotWaitReason says why a node waits for a candidate slot.

@@ -404,9 +404,38 @@ message QueryPerformanceScorePreviewRequest {
 // newbie protection.
 message QueryPerformanceScorePreviewResponse {
   bytes bucket_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Four item scores with the floor applied, in order reject rate, speed,
+  // volume, seniority for a Worker and reliability, response, audited volume,
+  // seniority for a Verifier. Their weighted sum is performance_ppm.
   repeated uint32 item_scores_ppm = 2;
   uint32 performance_ppm = 3;
   uint32 newbie_adjusted_ppm = 4;
+}
+
+// QueryPerformanceScoresRequest pages the performance counter rows.
+message QueryPerformanceScoresRequest {
+  shared.v1.QueryPageRequestV1 page = 1 [(gogoproto.nullable) = false];
+}
+
+// PerformanceScoreEntryV1 is one counter row's scores, computed from live
+// counters and bucket totals for reference. Dispatch reads the values frozen
+// into snapshot members instead.
+message PerformanceScoreEntryV1 {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes bucket_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Duty duty = 3;
+  // Same order and meaning as QueryPerformanceScorePreviewResponse.
+  repeated uint32 item_scores_ppm = 4;
+  uint32 performance_ppm = 5;
+  uint32 newbie_adjusted_ppm = 6;
+  // The duty's current penalty factor; 1000000 without a penalty.
+  uint32 penalty_factor_ppm = 7;
+}
+
+// QueryPerformanceScoresResponse is one page of counter rows with their scores.
+message QueryPerformanceScoresResponse {
+  repeated PerformanceScoreEntryV1 entries = 1 [(gogoproto.nullable) = false];
+  shared.v1.QueryPageResponseV1 page = 2 [(gogoproto.nullable) = false];
 }
 
 // QueryPerformanceBucketTotalsRequest selects one bucket and duty.

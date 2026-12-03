@@ -2109,6 +2109,10 @@
           "note": "Discovery RPCs take only page, so the selector binds chain_id and the RPC digest without a placeholder input."
         },
         {
+          "key": "/hub.v1.Query/PerformanceScores",
+          "note": "Discovery RPCs take only page, so the selector binds chain_id and the RPC digest without a placeholder input."
+        },
+        {
           "key": "/hub.v1.Query/ServiceUnbondings",
           "fields": [
             "operator_address",

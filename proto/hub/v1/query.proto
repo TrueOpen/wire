@@ -103,6 +103,11 @@ service Query {
   rpc PenaltyState(QueryPenaltyStateRequest) returns (QueryPenaltyStateResponse) {
     option (google.api.http).get = "/TrueOpen/hub/v1/penalty_state/{operator_address}";
   }
+  // PerformanceScores pages every performance counter row in key order with
+  // its scores computed as PerformanceScorePreview does.
+  rpc PerformanceScores(QueryPerformanceScoresRequest) returns (QueryPerformanceScoresResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_scores";
+  }
   // CandidateSlotWaitlist pages the candidate slot waitlist in key order.
   rpc CandidateSlotWaitlist(QueryCandidateSlotWaitlistRequest) returns (QueryCandidateSlotWaitlistResponse) {
     option (google.api.http).get = "/TrueOpen/hub/v1/candidate_slot_waitlist";

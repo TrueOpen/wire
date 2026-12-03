@@ -28,8 +28,15 @@ Parameters (`hub/v1/params.proto`)
 
 Candidate pool (`hub/v1/candidate_pool.proto`, `hub/v1/dispatch.proto`)
 
-- Add `CandidatePoolSnapshotState.weight_rule_version` (19) and
-  `stakeless_admission` (20). READY headers leave them zero.
+- Add `CandidatePoolSnapshotState.weight_rule_version` (19),
+  `stakeless_admission` (20) and `score_floor_ppm` (21), frozen on activation
+  so a later parameter change cannot alter weights a challenge recomputes.
+  READY headers leave them zero. `CandidatePoolSnapshotViewV1` exposes the
+  three as fields 15-17, which Builders read to group the drawn order.
+- Under weight rule 2 a Verifier `TaskCandidateFactState` freezes
+  performance method version 2: `performance_score_snapshot_ppm` is the
+  member's `verifier_performance_ppm` and `candidate_jail_factor_snapshot_ppm`
+  carries its `verifier_penalty_factor_ppm`.
 - Add `CandidateProfileWeightInputV1.bucket_id` (6),
   `worker_performance_ppm` (7) and `verifier_performance_ppm` (8): the
   member's performance bucket and its scores frozen at capture.
@@ -56,7 +63,8 @@ Performance and penalty state (`hub/v1/performance.proto`, new)
 - Add `TaskLiabilityReservationState.audit_panel` (12), which selects the
   penalty recovery units a released anchor-audit duty earns.
 - Register `TRUEOPEN_PERF_BUCKET_V1` (`H_FIELDS_V1` over `model_id`,
-  `Uint32BE(resource_tier)`, `Uint32BE(verification_mode)`).
+  `Uint32BE(resource_tier)`, `Uint32BE(verification_mode)`), with a vector in
+  `hub/hub_keeper_domains_v1.json`.
 
 Dispatch (`task/v1/dispatch.proto`)
 
@@ -87,11 +95,13 @@ Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
 
 - Add events 146-150: `EventPenaltyChanged`, `EventCandidateSlotWaitlisted`,
   `EventCandidateSlotEvicted`, `EventJailMigrated`, `EventServiceAutoExited`,
-  with `CandidateSlotWaitReason` and `CandidateSlotEvictReason`.
+  with `CandidateSlotWaitReason`, `CandidateSlotEvictReason` and
+  `PenaltyTriggerV1`, the fault class or recovery that changed a penalty.
 - Add queries `PerformanceCounter`, `PerformanceScorePreview`,
   `PerformanceBucketTotals`, `PerformanceBucketID`, `PenaltyState` and the
-  paginated `CandidateSlotWaitlist`, registered in the query selector with page
-  vectors.
+  paginated `CandidateSlotWaitlist` and `PerformanceScores`, the latter listing
+  every counter row with its item scores and penalty factor. Both are
+  registered in the query selector with page vectors.
 
 ### Node inventory report
 
