@@ -24,11 +24,14 @@ Profiles (`shared/v1/model_profile.proto`, `shared/v1/evidence.proto`)
   requirement of a diffusion profile; its `registration_hash` is required and
   is the step checker's model id of one registry entry, the SHA-256 of the
   checker canonical JSON of `[env_class_id, entry]`.
+- A new profile version keeps the runtime class of the model's previous
+  version.
 - Register `TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1` for
   `DiffusionModelProfileManifestV1`: the V4 blocks without output decoding
   and parsers, plus `ivc_registry`. `docs/MANIFEST_RETRIEVAL_V1.md` selects
-  the manifest domain by runtime class and fetches the registry under the
-  same downloader rules.
+  the manifest domain by runtime class and fetches the registry, and the
+  scheduler tables and challenge references its entry names by relative
+  path, under the same downloader rules, each checked against its SHA-256.
 
 Orders, receipts and delivery
 
@@ -89,7 +92,8 @@ Sampling, opening and panel votes (`task/v1/anchor.proto`,
 - Add `AnchorAbstainReasonV1` (ENCODING_ENV, GATEWAY_FILE, REQUEST_INVALID)
   and `abstain_reason` on `ProofVerdictResultV1` (5), `AnchorPanelVoteState`
   (5) and `EventAnchorPanelVote` (5). A version-3 reveal may be NO_VERDICT
-  with a reason (an abstention, counted toward no side and paid no seat), and
+  with a reason (an abstention, counted toward no side, paid no seat and
+  released without jail-clear or penalty-recovery credit), and
   a version-3 REJECT may mark a position NO_VERDICT. Version-3 position
   entries may repeat a value and are matched entry by entry.
 - `TRUEOPEN_PROOF_VERDICT_RESULT_V1` appends `uint32_be(abstain_reason)` only

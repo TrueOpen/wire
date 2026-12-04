@@ -81,6 +81,10 @@ Registration rules that change for a diffusion profile, in the Keeper's order:
    `registration_hash`. The Keeper never fetches the registry or checks what
    the hash commits to.
 
+A new profile version keeps the runtime class of the model's previous
+version: a model never moves between text and diffusion, since the nodes that
+declared support for it would be dispatched orders they cannot run.
+
 A text profile must not use commitment schema version 3 or declare
 `IMAGE_GENERATION` or `VIDEO_GENERATION`; a diffusion profile must not require
 text evidence or declare a text task type. The projection, the registration
@@ -135,7 +139,12 @@ software or flags) changes the model id and needs a new profile version. A
 reader takes the registry from the manifest's `ivc_registry` block, checks the
 SHA-256 of the file bytes, recomputes the model id of the named entry and uses
 it only when it equals `registration_hash`. The download follows the
-obligations of `docs/MANIFEST_RETRIEVAL_V1.md`. The model id commits to
+obligations of `docs/MANIFEST_RETRIEVAL_V1.md`. An entry names further files
+by a `file` path relative to the registry: the scheduler tables (`sched`) and
+the challenge test references (`golden`). The path is one or more plain path
+segments (no `..`, no leading `/`, no scheme); a reader resolves it against
+the registry's location, fetches it under the same obligations and accepts it
+only when its SHA-256 equals the entry's `sha256`. The model id commits to
 `env_class_id` only, so a reader that relies on `env_class` (a panel member
 deciding whether it can check the class) first checks that `env_class_id` is
 the SHA-256 of the checker canonical JSON of `env_class`; `env_class` obeys the
@@ -342,8 +351,8 @@ Every accepted opening also writes `worker_proof_hash`,
 it and emits `EventAnchorProofRecorded`, exactly as an accepted proof would, so
 the panel starts. `MsgSubmitAnchorProof` is refused for version 3. After a
 Worker timeout, within the late window, a Worker that never recorded an opening
-may record one, and a Worker whose opening is recorded may send it again with
-new URIs (hash and size unchanged); either is the late proof and opens the late
+may record one, and a Worker whose opening is recorded may send it again, at
+the same or new URIs (hash and size unchanged); either is the late proof and opens the late
 round. The opening file and the input are served by the Worker, never by a
 Builder, and kept until the audit is final.
 
@@ -407,7 +416,9 @@ threshold of the drawn members, and a round where they cannot reach it closes
 without a decision as before. An abstaining member is never on the minority
 side, is not counted reliable (the draw still counts in its performance
 counters), and is not paid a seat fee: its seat goes to the treasury as an
-unpaid seat. Version 1 and 2 reveals never carry NO_VERDICT or an
+unpaid seat. Its Verifier liability is released without credit: the release
+advances neither the jail-clear count nor penalty recovery, so a member under
+a penalty cannot work it off by abstaining. Version 1 and 2 reveals never carry NO_VERDICT or an
 abstain reason. `AnchorPanelVoteState` and `EventAnchorPanelVote` carry the
 reason so that the reasons can be counted per Builder.
 

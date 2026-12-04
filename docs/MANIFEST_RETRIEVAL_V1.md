@@ -89,7 +89,10 @@ constrained. A default downloader must:
 A diffusion manifest names a second file, the step checker registry
 (`ivc_registry.registry_uri`). It is fetched by the same downloader
 obligations, with the same 4 MiB bound, and accepted only when its SHA-256
-equals `ivc_registry.registry_sha256`.
+equals `ivc_registry.registry_sha256`. The files a registry entry names by a
+relative `file` path (scheduler tables and challenge test references) are
+resolved against the registry's location and fetched the same way, each
+accepted only when its SHA-256 equals the entry's `sha256`.
 
 ## Test scenarios implementers must cover
 
