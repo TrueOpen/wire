@@ -113,6 +113,7 @@ jobs:
           go run github.com/bufbuild/buf/cmd/buf@v1.71.0 generate \
             --template gen/openapi/buf.gen.yaml \
             --path proto/hub/v1/query.proto \
+            --path proto/shield/v1/query.proto \
             --path proto/task/v1/query.proto
           cd tools && go run ./apply-rest-encoding \
             -image ../build/image.json \

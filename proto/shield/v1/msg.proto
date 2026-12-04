@@ -35,7 +35,8 @@ message MsgUpdateShieldParamsResponse {
 }
 
 // MsgUpdateShieldCircuitStatus transitions an already-registered circuit version's status
-// (e.g. ACTIVE -> WITHDRAW_ONLY or DISABLED) via governance without altering verifying keys.
+// via governance without altering verifying keys. WITHDRAW_ONLY is permitted only for
+// SHIELD_CIRCUIT_KIND_V1_WITHDRAW circuits; non-WITHDRAW circuits may only be ACTIVE or DISABLED.
 message MsgUpdateShieldCircuitStatus {
   option (cosmos.msg.v1.signer) = "authority";
   option (amino.name) = "trueopen/x/shield/MsgUpdateShieldCircuitStatus";
@@ -53,10 +54,15 @@ message MsgUpdateShieldCircuitStatusResponse {
 }
 
 // MsgDepositShield deposits a fixed denomination from depositor_address into the shielded pool.
+// Rejected when shield_paused is true, amount is not in shield_denominations,
+// shield_pool_cap or shield_deposit_cap_per_address would be exceeded, or tree capacity
+// (next_leaf_index + pending_refund_count + 1 <= 2^32) would be exceeded.
+//
 // No zero-knowledge proof is required: the chain computes
 //   owner_binding   = Poseidon2(depositor_addr_fr, note_secret_commitment)
 //   note_commitment = Poseidon3(amount, owner_binding, 0)
-// ensuring every deposited note is unforgeably bound to depositor_address.
+// ensuring every deposited note is unforgeably bound to depositor_address. Zero note
+// commitments are rejected.
 message MsgDepositShield {
   option (cosmos.msg.v1.signer) = "depositor_address";
   option (amino.name) = "trueopen/x/shield/MsgDepositShield";
@@ -82,13 +88,25 @@ message MsgDepositShieldResponse {
 // shielded-funded isolated session with a fresh one-time owner account and a
 // fixed shielded refund binding.
 //
-// Submitted and signed by an active BuilderSet relayer (relayer_address). The
-// zero-knowledge proof binds merkle_root, nullifiers, initial_deposit,
-// admin_reserve, relay_fee, change_commitment, refund_owner_binding, and the
-// 253-bit truncated TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1 digest covering
-// chain_id, relayer_address, owner_pubkey, initial_builder, session_key, and
-// all funding parameters so neither a relayer nor a front-runner can substitute
-// any field.
+// Admission rules:
+// - Requires !shield_paused, Task isolated_session_enabled == true, and
+//   SESSION_FUNDER_KIND_V1_SHIELD_POOL enabled in Task isolated_session_funder_types.
+// - relayer_address must be an active BuilderSet member; relay_fee <= shield_relay_fee_max.
+// - circuit_version must resolve to an ACTIVE CREATE_SESSION circuit at current_height >= activated_height.
+// - len(nullifiers) must equal circuit.input_count; all nullifiers must be canonical BN254 Fr (< r),
+//   pairwise distinct, and absent from the single pool-wide spent nullifier set (checked and marked atomically).
+// - Conservation: sum(input_amounts) == initial_deposit + admin_reserve + relay_fee + change_amount,
+//   where initial_deposit moves from shield pool to task_escrow, admin_reserve moves from shield pool
+//   to the newly created one-time owner account, and relay_fee moves from shield pool to relayer_address.
+// - change_commitment == 0 iff change_amount == 0; when all-zero, no change leaf is inserted and
+//   change_encrypted_memo must be empty. Tree capacity must accommodate any inserted change leaf plus
+//   pending_refund_count <= 2^32.
+// - The Groth16 proof binds circuit_version, relayer_address, owner_pubkey, initial_builder, session_key,
+//   refund_owner_binding, initial_deposit, admin_reserve, relay_fee, change_commitment,
+//   change_encrypted_memo, and refund_encrypted_memo via TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1.
+// - Keeper independently verifies strict low-S owner_proof_signature over
+//   TRUEOPEN_ISOLATED_SESSION_OWNER_PROOF_V1 and enforces Task one-time-owner isolation.
+// - Records ShieldSessionRefundStateV1(session_id, next_payout_seq=1, refund_encrypted_memo).
 message MsgCreateShieldedSession {
   option (cosmos.msg.v1.signer) = "relayer_address";
   option (amino.name) = "trueopen/x/shield/MsgCreateShieldedSession";
@@ -97,9 +115,9 @@ message MsgCreateShieldedSession {
   uint32 circuit_version = 2;
   // 128-byte compressed BN254 Groth16 proof (A || B || C).
   bytes proof = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
-  // Recent 32-byte canonical BN254 Fr Merkle root within the active root window.
+  // Spendable 32-byte canonical BN254 Fr Merkle root satisfying age window rules.
   bytes merkle_root = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // Distinct, unused 32-byte canonical BN254 Fr nullifiers; count must equal circuit input_count.
+  // Pairwise-distinct, unused 32-byte canonical BN254 Fr nullifiers; count must equal circuit.input_count.
   repeated bytes nullifiers = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // 32-byte canonical BN254 Fr change note commitment; all-zero 32 bytes means zero change (no leaf inserted).
   bytes change_commitment = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -120,7 +138,7 @@ message MsgCreateShieldedSession {
   string initial_builder = 14 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // Optional bounded memo for change_commitment; must be empty when change_commitment is all zero.
   bytes change_encrypted_memo = 15 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
-  // Optional bounded memo for refund recovery.
+  // Optional bounded memo persisted in ShieldSessionRefundStateV1 and copied onto future refund leaves.
   bytes refund_encrypted_memo = 16 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
@@ -138,6 +156,22 @@ message MsgCreateShieldedSessionResponse {
 // MsgDepositShieldedSession tops up an existing shielded-funded isolated session
 // using pool notes proven to share the exact same deposit address as the
 // session's immutable refund_owner_binding.
+//
+// Admission rules:
+// - Ordinary task.v1.MsgDepositSession MUST reject SHIELD_POOL-funded sessions; this
+//   message is the sole top-up path for SHIELD_POOL sessions.
+// - Requires !shield_paused, active BuilderSet relayer_address, relay_fee <= shield_relay_fee_max,
+//   and an ACTIVE DEPOSIT_SESSION circuit at current_height >= activated_height.
+// - len(nullifiers) must equal circuit.input_count; all nullifiers must be canonical BN254 Fr (< r),
+//   pairwise distinct, and unused in the pool-wide spent set (atomically checked and marked).
+// - Conservation: sum(input_amounts) == deposit_amount + relay_fee + change_amount.
+// - Resulting session balance MUST NOT exceed uint64 max (2^64 - 1) so every future
+//   withdrawal or close refund fits in a single uint64 shielded note.
+// - change_commitment == 0 iff change_amount == 0; when all-zero, no leaf is inserted and
+//   change_encrypted_memo must be empty.
+// - Proof binds circuit_version, relayer_address, session_id, refund_owner_binding,
+//   deposit_amount, relay_fee, change_commitment, and change_encrypted_memo via
+//   TRUEOPEN_SHIELD_DEPOSIT_SESSION_BINDING_V1.
 message MsgDepositShieldedSession {
   option (cosmos.msg.v1.signer) = "relayer_address";
   option (amino.name) = "trueopen/x/shield/MsgDepositShieldedSession";
@@ -146,6 +180,7 @@ message MsgDepositShieldedSession {
   uint32 circuit_version = 2;
   bytes proof = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   bytes merkle_root = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Pairwise-distinct, unused 32-byte canonical BN254 Fr nullifiers; count must equal circuit.input_count.
   repeated bytes nullifiers = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes change_commitment = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // Target non-CLOSED isolated session funded by SHIELD_POOL with a SHIELD_NOTE refund target.
@@ -153,6 +188,7 @@ message MsgDepositShieldedSession {
   // Must match one of ShieldParamsV1.shield_denominations.
   shared.v1.Amount deposit_amount = 8 [(gogoproto.nullable) = false];
   shared.v1.Amount relay_fee = 9 [(gogoproto.nullable) = false];
+  // Must be empty when change_commitment is all zero.
   bytes change_encrypted_memo = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
@@ -167,6 +203,20 @@ message MsgDepositShieldedSessionResponse {
 // MsgMergeSplitShield merges or splits shielded pool notes while preserving the
 // same deposit address across all inputs and outputs. Submitted by an active
 // BuilderSet relayer so the depositor wallet remains offline.
+//
+// Admission rules:
+// - Requires !shield_paused, active BuilderSet relayer_address, relay_fee <= shield_relay_fee_max,
+//   and an ACTIVE MERGE_SPLIT circuit at current_height >= activated_height.
+// - len(nullifiers) must equal circuit.input_count; all nullifiers must be canonical BN254 Fr (< r),
+//   pairwise distinct, and unused in the pool-wide spent set (atomically checked and marked).
+// - len(output_commitments) must equal circuit.output_count; each entry must be canonical BN254 Fr (< r).
+//   An all-zero entry represents a zero-amount unused slot (biconditional amount == 0 <=> commitment == 0)
+//   and is not inserted; at least one entry must be nonzero. Tree capacity must hold all nonzero inserts.
+// - Conservation: sum(input_amounts) == sum(output_amounts) + relay_fee.
+// - encrypted_memos must be either empty or length == len(output_commitments); entries paired with
+//   all-zero commitments must be empty.
+// - Proof binds circuit_version, relayer_address, output_commitments, relay_fee, and encrypted_memos
+//   via TRUEOPEN_SHIELD_MERGE_SPLIT_BINDING_V1.
 message MsgMergeSplitShield {
   option (cosmos.msg.v1.signer) = "relayer_address";
   option (amino.name) = "trueopen/x/shield/MsgMergeSplitShield";
@@ -175,18 +225,18 @@ message MsgMergeSplitShield {
   uint32 circuit_version = 2;
   bytes proof = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   bytes merkle_root = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Pairwise-distinct, unused 32-byte canonical BN254 Fr nullifiers; count must equal circuit.input_count.
   repeated bytes nullifiers = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // Fixed count matching circuit output_count; an all-zero entry represents a zero-amount unused output slot
-  // and is not inserted into the tree. At least one entry must be nonzero.
+  // Fixed count matching circuit.output_count; all-zero slots are skipped, at least one must be nonzero.
   repeated bytes output_commitments = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.Amount relay_fee = 7 [(gogoproto.nullable) = false];
-  // Either empty or the same length as output_commitments; entries paired with all-zero commitments must be empty.
+  // Either empty or length == len(output_commitments); entries paired with all-zero commitments must be empty.
   repeated bytes encrypted_memos = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
-// MsgMergeSplitShieldResponse returns the inserted leaf indices for nonzero outputs and the new root.
+// MsgMergeSplitShieldResponse returns slot-mapped inserted leaves and the updated root.
 message MsgMergeSplitShieldResponse {
-  repeated uint64 leaf_indices = 1;
+  repeated ShieldInsertedLeafV1 inserted_leaves = 1 [(gogoproto.nullable) = false];
   bytes new_root = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.MutationStatusV1 status = 3;
 }
@@ -195,8 +245,18 @@ message MsgMergeSplitShieldResponse {
 // recipient_address, which the zero-knowledge proof enforces to equal the input
 // notes' original deposit address.
 //
-// Either recipient_address signs directly (in which case relay_fee must be 0),
-// or an active BuilderSet relayer signs and receives relay_fee <= shield_relay_fee_max.
+// Admission rules:
+// - Requires !shield_paused and a WITHDRAW circuit in ACTIVE or WITHDRAW_ONLY status
+//   at current_height >= activated_height.
+// - Either recipient_address signs directly (relay_fee must be 0), or an active
+//   BuilderSet relayer signs and receives relay_fee <= shield_relay_fee_max.
+// - len(nullifiers) must equal circuit.input_count; all nullifiers must be canonical BN254 Fr (< r),
+//   pairwise distinct, and unused in the pool-wide spent set (atomically checked and marked).
+// - Conservation: sum(input_amounts) == withdraw_amount + relay_fee + change_amount.
+// - change_commitment == 0 iff change_amount == 0; when all-zero, no leaf is inserted and
+//   change_encrypted_memo must be empty.
+// - Proof binds circuit_version, signer_address, recipient_address, withdraw_amount,
+//   relay_fee, change_commitment, and change_encrypted_memo via TRUEOPEN_SHIELD_WITHDRAW_BINDING_V1.
 message MsgWithdrawShield {
   option (cosmos.msg.v1.signer) = "signer_address";
   option (amino.name) = "trueopen/x/shield/MsgWithdrawShield";
@@ -206,11 +266,13 @@ message MsgWithdrawShield {
   uint32 circuit_version = 3;
   bytes proof = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   bytes merkle_root = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Pairwise-distinct, unused 32-byte canonical BN254 Fr nullifiers; count must equal circuit.input_count.
   repeated bytes nullifiers = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes change_commitment = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // Must match one of ShieldParamsV1.shield_denominations.
   shared.v1.Amount withdraw_amount = 8 [(gogoproto.nullable) = false];
   shared.v1.Amount relay_fee = 9 [(gogoproto.nullable) = false];
+  // Must be empty when change_commitment is all zero.
   bytes change_encrypted_memo = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 

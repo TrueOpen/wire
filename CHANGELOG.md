@@ -20,9 +20,10 @@ Module, parameters, state and genesis (`shield/module/v1/module.proto`, `shield/
   `proof_verify_gas_cost`, `tree_insert_gas_cost`), framed under
   `TRUEOPEN_SHIELD_PARAMS_V1`.
 - Add `ShieldCircuitKindV1`, `ShieldCircuitStatusV1`, `ShieldProofSystemV1`,
-  `ShieldCircuitRecordV1`, `ShieldTreeState`, `ShieldNoteLeafV1`,
-  `ShieldRootHistoryEntryV1`, `ShieldNullifierEntryV1`,
-  `ShieldDepositorTotalV1`, `ShieldPendingRefundV1`, and `GenesisState`.
+  `ShieldCircuitRecordV1`, `ShieldTreeState`, `ShieldRefundProvenanceV1`,
+  `ShieldInsertedLeafV1`, `ShieldNoteLeafV1`, `ShieldRootHistoryEntryV1`,
+  `ShieldNullifierEntryV1`, `ShieldDepositorTotalV1`,
+  `ShieldSessionRefundStateV1`, `ShieldPendingRefundV1`, and `GenesisState`.
 
 Messages, queries, events and Builder relay (`shield/v1/msg.proto`, `shield/v1/tx.proto`, `shield/v1/query.proto`, `shield/v1/event.proto`, `shield/v1/shield_event.proto`, `shared/v1/event.proto`, `nexus/v1/shield_relay.proto`)
 
@@ -31,14 +32,16 @@ Messages, queries, events and Builder relay (`shield/v1/msg.proto`, `shield/v1/t
   `CreateShieldedSession`, `DepositShieldedSession`, `MergeSplitShield`, and
   `WithdrawShield`.
 - Add `shield.v1.Query` RPCs (`Params`, `PoolStatus`, `Note`, `Notes`,
-  `MerkleProof`, `Nullifier`, `RootHistory`, `Circuit`, `Circuits`,
-  `DepositorTotal`), registering paginated selectors `/shield.v1.Query/Circuits`
-  and `/shield.v1.Query/Notes` under `TRUEOPEN_QUERY_SELECTOR_V1`.
-- Register `ProtocolEventCodeV1` codes `150..157`, `ShieldProtocolEventPayloadV1`,
+  `MerkleProof` with optional `at_leaf_count`, `Nullifier`, `RootHistory`,
+  `Circuit`, `Circuits`, `DepositorTotal`), registering paginated selectors
+  `/shield.v1.Query/Circuits` and `/shield.v1.Query/Notes` under
+  `TRUEOPEN_QUERY_SELECTOR_V1` and adding `proto/shield/v1/query.proto` to
+  OpenAPI generation and REST bytes projection.
+- Register `ProtocolEventCodeV1` codes `200..207`, `ShieldProtocolEventPayloadV1`,
   and `shield.v1.ShieldEventService/SubscribeShieldEvents`.
-- Add `nexus.v1.ShieldRelayService` (`GetShieldRelayPolicy`,
-  `RelayCreateShieldedSession`, `RelayDepositShieldedSession`,
-  `RelayMergeSplitShield`, `RelayWithdrawShield`).
+- Add `nexus.v1.ShieldRelayService` with typed `ShieldRelayStatusV1` responses
+  (`GetShieldRelayPolicy`, `RelayCreateShieldedSession`,
+  `RelayDepositShieldedSession`, `RelayMergeSplitShield`, `RelayWithdrawShield`).
 
 Domains and vectors
 
@@ -46,12 +49,15 @@ Domains and vectors
   `TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1`,
   `TRUEOPEN_SHIELD_DEPOSIT_SESSION_BINDING_V1`,
   `TRUEOPEN_SHIELD_MERGE_SPLIT_BINDING_V1`,
-  `TRUEOPEN_SHIELD_WITHDRAW_BINDING_V1`, and `TRUEOPEN_SHIELD_REFUND_SALT_V1`.
+  `TRUEOPEN_SHIELD_WITHDRAW_BINDING_V1`, and `TRUEOPEN_SHIELD_REFUND_SALT_V1`
+  (binding `circuit_version` and spend-side encrypted memos in all four proof
+  binding domains).
 - `shared/params_v1.json`: add `shield_params_v1`.
 - `shared/query_page_v1.json`: add RPC and selector vectors for
   `/shield.v1.Query/Circuits` and `/shield.v1.Query/Notes`.
 - `shield/shield_pool_v1.json`: publish binding-hash, 253-bit BN254 Fr
-  projection, refund-salt, and Fr modulus boundary conformance vectors.
+  projection, refund-salt, jointly valid canonical-Fr shielded owner proof,
+  circomlib Poseidon note/nullifier/Merkle, and Fr modulus boundary vectors.
 
 ### Isolated sessions (funding and refund separation)
 

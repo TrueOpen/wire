@@ -16,12 +16,18 @@ option go_package = "github.com/TrueOpen/node/x/shield/types";
 // - shield_denominations must be strictly ascending, positive, canonical uint64
 //   amounts (used for deposits, shielded session prefunds, and withdrawals).
 // - shield_root_history_blocks must be positive and strictly greater than
-//   shield_min_note_age_blocks. When shield_min_note_age_blocks > 0, spend proofs
-//   must reference a Merkle root committed at height H_root satisfying
-//   current_height - shield_root_history_blocks <= H_root <= current_height - shield_min_note_age_blocks,
-//   guaranteeing every spent note is at least shield_min_note_age_blocks old
-//   without revealing which leaf was spent.
+//   shield_min_note_age_blocks.
+// - Root spendability rules (using checked height arithmetic, rejecting any
+//   root with first_committed_height > current_height):
+//     * Minimum age: current_height >= first_committed_height + shield_min_note_age_blocks.
+//     * Maximum age: applies only to superseded historical roots (roots != current_root),
+//       which must satisfy current_height - first_committed_height <= shield_root_history_blocks
+//       even when shield_min_note_age_blocks == 0. The current_root itself never expires
+//       during idle periods, so notes cannot be stranded when no new deposits arrive.
 // - shield_pool_cap and shield_deposit_cap_per_address are optional (0 means unlimited).
+//   shield_pool_cap applies only to new external deposits (MsgDepositShield) against
+//   pool_balance_total (which includes active notes plus queued pending refunds) and never
+//   blocks session close or withdrawal refunds returning from task escrow.
 // - max_shield_refund_inserts_per_block must be positive so EndBlock close-to-pool
 //   Merkle insertions remain strictly bounded per block.
 message ShieldParamsV1 {
@@ -36,11 +42,11 @@ message ShieldParamsV1 {
   bool shield_paused = 2;
   // Fixed allowed denominations for deposits, shielded session prefunds, and withdrawals.
   repeated shared.v1.Amount shield_denominations = 3 [(gogoproto.nullable) = false];
-  // Maximum age in blocks of a Merkle root accepted by a spend proof.
+  // Maximum age in blocks of a superseded historical Merkle root accepted by a spend proof.
   uint64 shield_root_history_blocks = 4;
-  // Minimum note age in blocks before spending, enforced via root height window. 0 disables.
+  // Minimum note age in blocks before spending, enforced via root first_committed_height. 0 disables.
   uint64 shield_min_note_age_blocks = 5;
-  // Optional total pool balance cap in atomic units. 0 means unlimited.
+  // Optional total pool balance cap in atomic units for external deposits. 0 means unlimited.
   shared.v1.Amount shield_pool_cap = 6 [(gogoproto.nullable) = false];
   // Optional cumulative per-address deposit cap in atomic units. 0 means unlimited.
   shared.v1.Amount shield_deposit_cap_per_address = 7 [(gogoproto.nullable) = false];

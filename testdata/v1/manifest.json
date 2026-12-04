@@ -110,7 +110,7 @@
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
-      "contract_section": "Height-pinned pagination scope for every active Hub and Task Query RPC",
+      "contract_section": "Height-pinned pagination scope for every active Hub, Shield, and Task Query RPC",
       "bytes": 57649,
       "sha256": "4c369d5a3e6453a172cf323f093373a32c483388259f07e97a325458435ce82b"
     },
@@ -459,8 +459,8 @@
       "path": "shield/shield_pool_v1.json",
       "origin": "wire",
       "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
-      "bytes": 27703,
-      "sha256": "0729aee3c589db4b3109c04cc01eb042afd42527aaf1dc3b75d0de4a7f6bf712"
+      "bytes": 40643,
+      "sha256": "29de6479d43dfdfb8593d9feb756feb5c57878828af213dba6fb9bec5463deaf"
     }
   ]
 }

@@ -7,13 +7,39 @@ import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
 import "shield/v1/msg.proto";
+import "shield/v1/shield.proto";
 
 option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
 
-// ShieldRelayService is the unauthenticated Builder relay surface for shielded
-// pool transactions. Requests intentionally carry no wallet authentication so
-// the relayer cannot link a spend to a user wallet; anti-DoS protection relies
-// on local proof/root/nullifier pre-verification and bounded relay fees.
+// ShieldRelayStatusV1 distinguishes local precheck rejection, mempool broadcast
+// submission, committed chain execution, and chain-side execution failure.
+enum ShieldRelayStatusV1 {
+  // Never returned.
+  SHIELD_RELAY_STATUS_V1_UNSPECIFIED = 0;
+  // Rejected locally by the Builder before broadcast (rate limit, policy, root, nullifier, or proof check).
+  SHIELD_RELAY_STATUS_V1_REJECTED_PRECHECK = 1;
+  // Accepted into broadcast/mempool; chain finality has not yet been confirmed.
+  SHIELD_RELAY_STATUS_V1_SUBMITTED = 2;
+  // Confirmed committed on chain; result fields reflect the committed state transition.
+  SHIELD_RELAY_STATUS_V1_COMMITTED = 3;
+  // Broadcast to chain but rejected during CheckTx or DeliverTx/FinalizeBlock.
+  SHIELD_RELAY_STATUS_V1_REJECTED_CHAIN = 4;
+}
+
+// ShieldRelayService is the native gRPC-only (no HTTP/REST projection), unauthenticated
+// Builder relay surface for shielded pool transactions.
+//
+// Privacy and DoS scope:
+// - Requests intentionally omit wallet authentication so CreateShieldedSession,
+//   DepositShieldedSession, and MergeSplitShield cannot be linked to a user wallet by the
+//   relayer (network-layer IP privacy is outside this RPC contract).
+// - RelayWithdrawShield carries recipient_address in plaintext because withdrawals to the
+//   original deposit address are public by design; relaying withdrawals only avoids requiring
+//   the recipient wallet to sign and pay gas directly.
+// - Because requests are unauthenticated, Builders MUST enforce independent ingress rate
+//   limits, concurrency bounds, and cheap stateless checks (pause flag, circuit status,
+//   proof length, canonical Fr bounds, root window, unused nullifiers, relay_fee bounds)
+//   BEFORE executing Groth16 pairing checks.
 service ShieldRelayService {
   // GetShieldRelayPolicy returns this Builder's relayer address, accepted fee
   // range, and supported circuit versions so clients can bind them into proofs.
@@ -47,7 +73,7 @@ message RelayCreateShieldedSessionRequest {
 
 // RelayCreateShieldedSessionResponse reports the outcome of a relayed shielded session creation.
 message RelayCreateShieldedSessionResponse {
-  bool accepted = 1;
+  ShieldRelayStatusV1 relay_status = 1;
   optional bytes tx_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 code = 3;
   string reason = 4;
@@ -64,7 +90,7 @@ message RelayDepositShieldedSessionRequest {
 
 // RelayDepositShieldedSessionResponse reports the outcome of a relayed shielded session top-up.
 message RelayDepositShieldedSessionResponse {
-  bool accepted = 1;
+  ShieldRelayStatusV1 relay_status = 1;
   optional bytes tx_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 code = 3;
   string reason = 4;
@@ -80,11 +106,11 @@ message RelayMergeSplitShieldRequest {
 
 // RelayMergeSplitShieldResponse reports the outcome of a relayed shielded note merge/split.
 message RelayMergeSplitShieldResponse {
-  bool accepted = 1;
+  ShieldRelayStatusV1 relay_status = 1;
   optional bytes tx_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 code = 3;
   string reason = 4;
-  repeated uint64 leaf_indices = 5;
+  repeated shield.v1.ShieldInsertedLeafV1 inserted_leaves = 5 [(gogoproto.nullable) = false];
   optional bytes new_root = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
@@ -95,7 +121,7 @@ message RelayWithdrawShieldRequest {
 
 // RelayWithdrawShieldResponse reports the outcome of a relayed shielded pool withdrawal.
 message RelayWithdrawShieldResponse {
-  bool accepted = 1;
+  ShieldRelayStatusV1 relay_status = 1;
   optional bytes tx_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 code = 3;
   string reason = 4;

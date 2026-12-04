@@ -33,7 +33,8 @@ service Query {
   rpc Notes(QueryShieldNotesRequest) returns (QueryShieldNotesResponse) {
     option (google.api.http).get = "/TrueOpen/shield/v1/notes";
   }
-  // MerkleProof returns the depth-32 Poseidon sibling path for one leaf against the current root.
+  // MerkleProof returns the depth-32 Poseidon sibling path for one leaf against the current
+  // tree or an optional historical leaf_count snapshot (for mature roots under min-note-age).
   rpc MerkleProof(QueryShieldMerkleProofRequest) returns (QueryShieldMerkleProofResponse) {
     option (google.api.http).get = "/TrueOpen/shield/v1/merkle_proof/{leaf_index}";
   }
@@ -41,7 +42,7 @@ service Query {
   rpc Nullifier(QueryShieldNullifierRequest) returns (QueryShieldNullifierResponse) {
     option (google.api.http).get = "/TrueOpen/shield/v1/nullifier/{nullifier}";
   }
-  // RootHistory reports whether a Merkle root is known and currently within the spendable height window.
+  // RootHistory reports whether a Merkle root is known and currently spendable under current params.
   rpc RootHistory(QueryShieldRootHistoryRequest) returns (QueryShieldRootHistoryResponse) {
     option (google.api.http).get = "/TrueOpen/shield/v1/root/{root}";
   }
@@ -109,9 +110,14 @@ message QueryShieldNotesResponse {
   shared.v1.QueryPageResponseV1 page = 2 [(gogoproto.nullable) = false];
 }
 
-// QueryShieldMerkleProofRequest requests the Merkle path for leaf_index at the current root.
+// QueryShieldMerkleProofRequest requests the Merkle path for leaf_index.
+// When at_leaf_count is absent, the path is computed against the current tree;
+// when present (leaf_index < at_leaf_count <= next_leaf_index), the path is computed
+// against the deterministic prefix tree of the first at_leaf_count leaves so clients
+// can build witnesses against a mature historical root when shield_min_note_age_blocks > 0.
 message QueryShieldMerkleProofRequest {
   uint64 leaf_index = 1;
+  optional uint64 at_leaf_count = 2;
 }
 
 // QueryShieldMerkleProofResponse returns the sibling path from leaf to root.
@@ -122,6 +128,8 @@ message QueryShieldMerkleProofResponse {
   uint64 root_height = 4;
   // Exactly tree_depth sibling hashes ordered from level 0 (leaf sibling) to depth - 1.
   repeated bytes path_elements = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Tree leaf count corresponding to root.
+  uint64 leaf_count = 6;
 }
 
 // QueryShieldNullifierRequest selects one nullifier by its 32-byte canonical Fr encoding.
@@ -143,9 +151,11 @@ message QueryShieldRootHistoryRequest {
 // QueryShieldRootHistoryResponse reports root membership and spendability under current params.
 message QueryShieldRootHistoryResponse {
   bool known = 1;
+  // Immutable first_committed_height of this root.
   uint64 height = 2;
   uint64 leaf_count = 3;
-  // True when height satisfies both shield_root_history_blocks and shield_min_note_age_blocks.
+  // True when height <= current_height, current_height >= height + shield_min_note_age_blocks,
+  // and either root == current_root or current_height - height <= shield_root_history_blocks.
   bool spendable = 4;
 }
 

@@ -10,7 +10,7 @@ import "shield/v1/shield.proto";
 
 option go_package = "github.com/TrueOpen/node/x/shield/types";
 
-// EventShieldParamsUpdated is event code 150, emitted once when a new Shield
+// EventShieldParamsUpdated is event code 200, emitted once when a new Shield
 // parameter version takes effect atomically.
 message EventShieldParamsUpdated {
   uint64 old_version = 1;
@@ -18,7 +18,7 @@ message EventShieldParamsUpdated {
   bytes params_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldDeposited is event code 151, emitted once on a committed fixed-denomination deposit.
+// EventShieldDeposited is event code 201, emitted once on a committed fixed-denomination deposit.
 message EventShieldDeposited {
   string depositor_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
@@ -27,7 +27,7 @@ message EventShieldDeposited {
   bytes new_root = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldSessionCreated is event code 152, emitted once when a shielded pool spend
+// EventShieldSessionCreated is event code 202, emitted once when a shielded pool spend
 // opens an isolated session.
 message EventShieldSessionCreated {
   string relayer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -44,7 +44,7 @@ message EventShieldSessionCreated {
   bytes new_root = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldSessionDeposited is event code 153, emitted once when a shielded pool spend
+// EventShieldSessionDeposited is event code 203, emitted once when a shielded pool spend
 // tops up an existing shielded-funded isolated session.
 message EventShieldSessionDeposited {
   string relayer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -58,18 +58,17 @@ message EventShieldSessionDeposited {
   bytes new_root = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldMergedSplit is event code 154, emitted once on a committed pool merge/split.
+// EventShieldMergedSplit is event code 204, emitted once on a committed pool merge/split.
 message EventShieldMergedSplit {
   string relayer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint32 circuit_version = 2;
   repeated bytes nullifiers = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  repeated uint64 leaf_indices = 4;
-  repeated bytes output_commitments = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  shared.v1.Amount relay_fee = 6 [(gogoproto.nullable) = false];
-  bytes new_root = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated ShieldInsertedLeafV1 inserted_leaves = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount relay_fee = 5 [(gogoproto.nullable) = false];
+  bytes new_root = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldWithdrawn is event code 155, emitted once on a committed fixed-denomination withdrawal.
+// EventShieldWithdrawn is event code 205, emitted once on a committed fixed-denomination withdrawal.
 message EventShieldWithdrawn {
   string signer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   string recipient_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -82,7 +81,7 @@ message EventShieldWithdrawn {
   bytes new_root = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldRefundNoteInserted is event code 156, emitted when a session withdrawal or close
+// EventShieldRefundNoteInserted is event code 206, emitted when a session withdrawal or close
 // refund note is inserted into the shielded pool Merkle tree.
 message EventShieldRefundNoteInserted {
   bytes session_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -93,7 +92,7 @@ message EventShieldRefundNoteInserted {
   bytes new_root = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// EventShieldCircuitStatusUpdated is event code 157, emitted when governance changes a circuit's status.
+// EventShieldCircuitStatusUpdated is event code 207, emitted when governance changes a circuit's status.
 message EventShieldCircuitStatusUpdated {
   uint32 circuit_version = 1;
   ShieldCircuitStatusV1 old_status = 2;
@@ -105,13 +104,13 @@ message EventShieldCircuitStatusUpdated {
 message ShieldProtocolEventPayloadV1 {
   // Exactly one payload matching the envelope code is set.
   oneof typed_event {
-    EventShieldParamsUpdated shield_params_updated = 150;
-    EventShieldDeposited shield_deposited = 151;
-    EventShieldSessionCreated shield_session_created = 152;
-    EventShieldSessionDeposited shield_session_deposited = 153;
-    EventShieldMergedSplit shield_merged_split = 154;
-    EventShieldWithdrawn shield_withdrawn = 155;
-    EventShieldRefundNoteInserted shield_refund_note_inserted = 156;
-    EventShieldCircuitStatusUpdated shield_circuit_status_updated = 157;
+    EventShieldParamsUpdated shield_params_updated = 200;
+    EventShieldDeposited shield_deposited = 201;
+    EventShieldSessionCreated shield_session_created = 202;
+    EventShieldSessionDeposited shield_session_deposited = 203;
+    EventShieldMergedSplit shield_merged_split = 204;
+    EventShieldWithdrawn shield_withdrawn = 205;
+    EventShieldRefundNoteInserted shield_refund_note_inserted = 206;
+    EventShieldCircuitStatusUpdated shield_circuit_status_updated = 207;
   }
 }
