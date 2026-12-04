@@ -24,8 +24,9 @@ Parameters (`hub/v1/params.proto`)
   factors and recovery units, the collision window, the in-flight cap and slot
   share for nodes with no bond, idle thresholds and per-block work limits.
 - `performance_day_blocks` may be changed by governance. The update records a
-  new `PerformanceDayBaseState`, so the change height starts a new day, day
-  numbers stay continuous and existing day slots are kept.
+  new `PerformanceDayBaseState`, so the change height starts a new day (a
+  change on a day's first block keeps that day's number), day numbers stay
+  continuous with no empty day and existing day slots are kept.
 - `shared/params_v1.json` frames the new group in the `hub_params_v2` vector
   with the values the upgrade writes; the preimage, digest and leaf accounting
   are recomputed. The group has no unset state, because counting runs from the
