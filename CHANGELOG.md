@@ -2,6 +2,91 @@
 
 ## Unreleased
 
+### Image and video generation: anchor commitment schema version 3
+
+Contract for diffusion profiles, verified by the anchor audit with commitment
+schema version 3: the Worker commits to every denoiser output and to the
+delivered file, and a Verifier panel recomputes two sampled steps. The full
+rules are in `docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md`. Everything is
+additive: text profiles, their tasks and every published digest are
+unchanged, and no parameter is added.
+
+Profiles (`shared/v1/model_profile.proto`, `shared/v1/evidence.proto`)
+
+- Add `TaskType.TASK_TYPE_VIDEO_GENERATION` (7). `IMAGE_GENERATION` (5) and
+  `VIDEO_GENERATION` are accepted only by profiles of runtime class
+  `DIFFUSION_STEP_SAMPLE_V1`; text profiles keep `TEXT_GENERATION` and `CHAT`.
+- A diffusion profile takes fixed values for the text-only fields: judgment
+  `IVC_STEP_SAMPLE_V1`, canonical encoding `RAW_FILE_SHA256_V1`, an empty
+  aggregate proof version, `required_top_k` 0, UNSPECIFIED token scope and
+  numeric scale, metric and include/require flags false, zero thresholds.
+- `commitment_schema_version` 3 of `WORKER_ANCHOR_OPENING` is the only
+  requirement of a diffusion profile; its `registration_hash` is required and
+  is the step checker's model id of one registry entry, the SHA-256 of the
+  checker canonical JSON of `[env_class_id, entry]`.
+- Register `TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1` for
+  `DiffusionModelProfileManifestV1`: the V4 blocks without output decoding
+  and parsers, plus `ivc_registry`. `docs/MANIFEST_RETRIEVAL_V1.md` selects
+  the manifest domain by runtime class and fetches the registry under the
+  same downloader rules.
+
+Orders, receipts and delivery
+
+- The order's `max_output_tokens` is the chosen spec's work units W; price,
+  reservation, timeout and liability follow W. Decoding parameters take fixed
+  neutral values and `max_output_duration` is W x 10 ms. The input is a
+  four-member JSON object (`prompt`, `negative_prompt`, decimal-string
+  `seed`, integer `guidance_milli`) with an ordered list of rejection rules.
+- A version-3 receipt carries the delivered file's SHA-256 as `output_hash`,
+  `output_leaf_count` 1, W as `generated_token_count` and the step checker's
+  Merkle root as its only evidence commitment. Only a Task Builder submits
+  it, after checking the file (`task/v1/msg_verification.proto`,
+  `task/v1/infer_receipt.proto`).
+- Add `nexus.v1.UploadTaskResultObjectHeaderV1.infer_receipt` (5) and
+  `output_file_path` (6): a version-3 Worker uploads the delivered file whole
+  as OUTPUT with its signed receipt and the file leaf's RFC 6962 audit path.
+  Neither enters `TRUEOPEN_TASK_DATA_UPLOAD_BODY_V2`. A Builder that accepts
+  the file returns its signed storage confirmation in the new
+  `UploadTaskResultObjectResponse.output_confirmation` (4), the Worker's
+  evidence of delivery. The Builder releases the file only after the receipt
+  is accepted, and serves the task's INPUT and OUTPUT to the members of its
+  anchor panel rounds as well as to the user.
+- `dispatch` admits `task_type` 7 when decoding a `TaskOrderV3`.
+
+Sampling, opening and panel votes (`task/v1/anchor.proto`,
+`task/v1/result.proto`, `task/v1/anchor_panel.proto`)
+
+- A version-3 audit records the two raw 64-bit values of
+  `SHA-256("IVC-SAMPLE-1" || sample_beacon || request_id)` as its positions,
+  unsorted; a verifier maps them to step numbers. It always uses the
+  Verifier panel and one-step sampling.
+- `MsgSubmitAnchorOpening` is the whole version-3 submission: every accepted
+  opening, a late one included, is recorded as the proof too and emits
+  `EventAnchorProofRecorded`; its deadline is the opening plus the proof
+  window, and `MsgSubmitAnchorProof` is refused.
+- `task/v1/params.proto` documents the panel-mode bounds a version-3 order
+  needs whatever the audit mode: `anchor_panel_size` 1..15, the threshold
+  ceil(2 x size / 3) and `anchor_panel_vote_window_blocks` at least 2.
+- Add `AnchorAbstainReasonV1` (ENCODING_ENV, GATEWAY_FILE, REQUEST_INVALID)
+  and `abstain_reason` on `ProofVerdictResultV1` (5), `AnchorPanelVoteState`
+  (5) and `EventAnchorPanelVote` (5). A version-3 reveal may be NO_VERDICT
+  with a reason (an abstention, counted toward no side and paid no seat), and
+  a version-3 REJECT may mark a position NO_VERDICT.
+- `TRUEOPEN_PROOF_VERDICT_RESULT_V1` appends `uint32_be(abstain_reason)` only
+  for an abstention; every other verdict keeps its eight-field preimage and
+  digest.
+
+Vectors
+
+- `task/anchor_diffusion_v1.json` (new): registry model ids, input cases,
+  checker requests, sample positions and step mapping edges, file audit paths
+  and the fixed generation parameters of an image and a video order.
+- `hub/model_profile_diffusion_v1.json` (new): a diffusion profile from model
+  id through evidence schema, manifest and projection to registration digest.
+- `task/anchor_panel_round_v1.json`: a version-3 REJECT with an unjudged
+  position and an abstention.
+- `tools/verify-fixtures` recomputes all of them independently.
+
 ### Dispatch weight rule 2, performance counters and stakeless admission
 
 Contract for a second dispatch weight rule and for admitting nodes without a

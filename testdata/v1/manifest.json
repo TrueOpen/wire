@@ -60,6 +60,13 @@
       "sha256": "228e00e5d5fa42463921c506f6d30d40eeedc225f93b6b60d2c346d15c1fce9a"
     },
     {
+      "path": "hub/model_profile_diffusion_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion profile registration: model id, evidence schema, DiffusionModelProfileManifestV1, projection and registration digest",
+      "bytes": 30098,
+      "sha256": "a7072327d9279a47e12dc216b069c2f5f63424e99cd23cf1962363efb04c5394"
+    },
+    {
       "path": "hub/model_profile_canonical_v3.json",
       "origin": "wire",
       "contract_section": "Model chain projection and registration digest V3",
@@ -379,11 +386,18 @@
       "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
     },
     {
+      "path": "task/anchor_diffusion_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
+      "bytes": 27088,
+      "sha256": "e926ef59178b9fbb73235adfacc7c029bb70d7567147f25edcc283b4e7840e65"
+    },
+    {
       "path": "task/anchor_panel_round_v1.json",
       "origin": "wire",
-      "contract_section": "The proof verdict, result commitment, commit and reveal signing digests of a panel round",
-      "bytes": 11173,
-      "sha256": "e3ea6db4b003a0798cfdd07145a36edadde34722ed18fac997939cff01a0881f"
+      "contract_section": "The proof verdict, result commitment, commit and reveal signing digests of a panel round, and the version-3 reject and abstention proof verdicts",
+      "bytes": 15204,
+      "sha256": "b070f27d4fe77db8c51039ba1a985fa7ed64ed336ed5478b6a986f4847e6e69d"
     },
     {
       "path": "task/anchor_two_step_sampling_v1.json",
