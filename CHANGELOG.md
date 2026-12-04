@@ -2,6 +2,151 @@
 
 ## Unreleased
 
+### Dispatch weight rule 2, performance counters and stakeless admission
+
+Contract for a second dispatch weight rule and for admitting nodes without a
+service bond. Both are governed one-way switches in a new Hub params group and
+are frozen into each candidate pool snapshot on activation, so a snapshot is
+always read under the rule it was built with. With both switches at their
+defaults (rule 1, stakeless admission off) weights and admission are unchanged;
+the dispatch record change below applies regardless.
+
+Several preimages are revised in place under the before-genesis rule of
+`VERSIONING.md`; each is listed under "Commitment change" below. Node and
+Nexus move to this release at the same upgrade height.
+
+Parameters (`hub/v1/params.proto`)
+
+- Add `HubParamsV2.dispatch_weight` (17) and `DispatchWeightParamsV1`
+  (fields 1-36): the two switches `weight_rule_version` and
+  `stakeless_admission`, the score floor, Worker and Verifier performance
+  weights, day length and smoothing, newbie and seniority thresholds, penalty
+  factors and recovery units, the collision window, the in-flight cap and slot
+  share for nodes with no bond, idle thresholds and per-block work limits.
+- `performance_day_blocks` may be changed by governance. The update records a
+  new `PerformanceDayBaseState`, so the change height starts a new day (a
+  change on a day's first block keeps that day's number), day numbers stay
+  continuous with no empty day and existing day slots are kept.
+- `shared/params_v1.json` frames the new group in the `hub_params_v2` vector
+  with the values the upgrade writes; the preimage, digest and leaf accounting
+  are recomputed. The group has no unset state, because counting runs from the
+  upgrade under rule 1. Its values are starting points that governance
+  calibrates; the vector uses them as conformance examples.
+- **Commitment change:** `TRUEOPEN_HUB_PARAMS_V2` frames field 17 for every
+  body, so the `hub_params_v2` digest changes. The Hub keeps no historical
+  parameter bodies: the upgrade recommits the current body under the next
+  `params_version` and emits `EventHubParamsUpdated`. A reader that verifies a
+  hash published before the upgrade keeps the earlier encoder for it.
+
+Candidate pool (`hub/v1/candidate_pool.proto`, `hub/v1/dispatch.proto`)
+
+- Add `CandidatePoolSnapshotState.weight_rule_version` (19),
+  `stakeless_admission` (20) and `score_floor_ppm` (21), frozen on activation
+  so a later parameter change cannot alter weights a challenge recomputes.
+  READY headers leave them zero. `CandidatePoolSnapshotViewV1` exposes the
+  three as fields 15-17, which Builders read to group the drawn order.
+- Under weight rule 2 a Verifier `TaskCandidateFactState` freezes
+  performance method version 2: `performance_score_snapshot_ppm` is the
+  member's `verifier_performance_ppm` and `candidate_jail_factor_snapshot_ppm`
+  carries its `verifier_penalty_factor_ppm`.
+- Add `CandidateProfileWeightInputV1.bucket_id` (6),
+  `worker_performance_ppm` (7) and `verifier_performance_ppm` (8): the
+  member's performance bucket and its scores frozen at capture.
+- Add `CandidateWeightInputsV1.worker_penalty_factor_ppm` (10),
+  `verifier_penalty_factor_ppm` (11) and `staked` (12). Under rule 2 the
+  per-duty penalty factors replace `candidate_jail_factor_ppm`; `staked`
+  selects the dispatch class when stakeless admission is on.
+- Add `dispatch.PartitionOrder`: regroups a drawn order by class, bonded
+  members first, keeping draw order inside each class.
+- Add `dispatch.CandidateWeightV2` and `dispatch.StakeCapMultiplier` (3): the
+  rule 2 weight the Keeper and every dispatch Builder compute bit for bit, with
+  full-width stake products and a floor at each step. `task/dispatch_v1.json`
+  adds `candidate_weight_v2` (no bond, partial, equal and above the reference
+  bond, the cheat factor, the minimum weight of 1, bonds and references beyond
+  64 bits, and every rejected input) and `partitioned_weighted_order`.
+- The Verifier score of a profile entry follows the bucket's verification
+  mode: verification capability in a logprob bucket, audit capability in an
+  anchor-audit bucket. Bucket member counts use the same rule.
+- An activated header written before this release reads rule 1 and the score
+  floor after the upgrade, never 0. `CandidatePoolSnapshotMemberViewV1`
+  documents when `candidate_weight` is zero; under rule 2 an eligible member's
+  weight is at least 1.
+
+Performance and penalty state (`hub/v1/performance.proto`, new)
+
+- Add `PerformanceCounterState` (7 day slots per node, bucket and duty, plus
+  30 reliability slots for Verifiers), `PerformanceOperatorState`,
+  `PerformanceBucketTotalsState`, `PerformanceBuildBucketState`,
+  `PenaltyState`, `JailMigrationCursorState`, `CandidateSlotWaitlistState`,
+  `CandidateSlotUnstakedBySeqEntry`, `CandidateSlotSeqState` and
+  `PerformanceDayBaseState`.
+- `PerformanceOperatorState.last_accept_offset_used` (10): one accept offsets
+  at most one NO_CAPACITY reject inside the collision window.
+- Export all of them in `hub/v1/genesis.proto` fields 111-120. The allocation
+  order of slots held without a bond and the day numbering anchor cannot be
+  rebuilt from other state, so they are exported rather than derived.
+- Add `TaskLiabilityReservationState.audit_panel` (12), which selects the
+  penalty recovery units a released anchor-audit duty earns.
+- Register `TRUEOPEN_PERF_BUCKET_V1` (`H_FIELDS_V1` over `model_id`,
+  `Uint32BE(resource_tier)`, `Uint32BE(verification_mode)`), with a vector in
+  `hub/hub_keeper_domains_v1.json`.
+
+Dispatch (`task/v1/dispatch.proto`)
+
+- Add `DISPATCH_REJECT_REASON_V1_LIABILITY_EXHAUSTED` (5). The chain checks the
+  claim at record height and counts the reject only when it does not hold.
+- Add `DISPATCH_WINNER_INELIGIBLE_REASON_V1_UNSTAKED_INFLIGHT_FULL` (5).
+- Add `DispatchAttemptV1.reject_reason` (7), copied from the Worker's signed
+  reject; required for a REJECTED attempt and UNSPECIFIED otherwise. Add
+  `DISPATCH_REJECT_CODE_V1_REJECT_REASON_INVALID` (39) for a mismatch.
+- `DispatchAttemptV1.timeout_tier_or_zero` changes meaning: for a TIMEOUT
+  attempt it now carries the wait actually applied, in milliseconds, instead
+  of an RTT tier. Records signed before the upgrade height hold tiers; a
+  reader tells the two apart by the height the record was accepted at.
+- Add `DispatchRoundV1.pass` (5). With stakeless admission a Builder
+  dispatches in passes: 1 = bonded members with period quota left, 2 = bonded
+  members whose quota is used up, 3 = members with no bond. Passes never
+  decrease across rounds, ranks increase strictly within a pass and never
+  repeat in a record, and each round's roster holds only members of its pass.
+  Zero otherwise.
+- **Commitment change, coordinated cutover:** `DispatchAttemptV1.reject_reason`
+  and `DispatchRoundV1.pass` are framed in every record, zero included, and
+  `schema_version` stays 1. The revised preimages are
+  `TRUEOPEN_DISPATCH_RECORD_V1`, `TRUEOPEN_DISPATCH_RECORD_ENTRY_V1` and the
+  `TRUEOPEN_NEXUS_BUILDER_SYNC_V1` signatures over requests that carry
+  records; the batch digests in `task/dispatch_v1.json` that cover records are
+  recomputed, and the record and Builder sync vectors are re-signed. From the
+  upgrade height the chain verifies only the new encoding: a Builder must sign
+  with it from that height, and a record signed earlier no longer verifies, so
+  it cannot back a compensation rebuttal or a double dispatch challenge after
+  the upgrade. On a network with retained data, a compensation claim against
+  a record signed before the upgrade can be rebutted only before that height.
+
+Anchor audit panel (`task/v1/anchor.proto`, `task/v1/anchor_panel.proto`)
+
+- Add `AnchorPanelRoundState.member_min_stake_met` (13), frozen at the draw
+  from each member's candidate fact, and `reject_unbacked` (14). A REJECT
+  quorum stands only when at least two of the members revealing REJECT met the
+  task's minimum stake snapshot; otherwise the round closes as NO_VERDICT. A
+  PASS quorum has no such condition. Rounds drawn before the field existed
+  have an empty list and count every member as meeting it.
+- Add `EventAnchorPanelRoundClosed.reject_unbacked` (5).
+
+Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
+
+- Add events 146-150: `EventPenaltyChanged`, `EventCandidateSlotWaitlisted`,
+  `EventCandidateSlotEvicted`, `EventJailMigrated`, `EventServiceAutoExited`,
+  with `CandidateSlotWaitReason`, `CandidateSlotEvictReason` and
+  `PenaltyTriggerV1`, the fault class or recovery that changed a penalty.
+- Add queries `PerformanceCounter`, `PerformanceScorePreview`,
+  `PerformanceBucketTotals`, `PerformanceBucketID`, `PenaltyState` and the
+  paginated `CandidateSlotWaitlist` and `PerformanceScores`, the latter listing
+  every counter row with its item scores and penalty factor. Both are
+  registered in the query selector with page vectors. The counter and bucket
+  totals responses carry `current_day`, the day number a reader filters ring
+  slots by, since `performance_day_blocks` can change.
+- Register protocol event codes 146-150 in `shared.v1.ProtocolEventCodeV1`.
+
 ### Node inventory report
 
 Display-only GPU inventory, reported by Cortex and served by Builders. No chain

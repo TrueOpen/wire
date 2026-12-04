@@ -35,8 +35,8 @@
       "path": "hub/hub_keeper_domains_v1.json",
       "origin": "wire",
       "contract_section": "Hub Keeper raw Hash32 model and registry commitments",
-      "bytes": 13932,
-      "sha256": "79742a74369a3bb74e1a9377575bb096b63e21b682e496d75514e4fa84675bd1"
+      "bytes": 14923,
+      "sha256": "2429d46bdcbc01a84a9fe1c58baec96e631c7070d8c3e0983eb5fe2d9a664942"
     },
     {
       "path": "hub/manifest_uri_v1.json",
@@ -104,15 +104,15 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 114169,
-      "sha256": "34edbbfe5c31b7b24c2f070c0df0124980be10591df6f6c43060fd05522f60d2"
+      "bytes": 121367,
+      "sha256": "387830c23df8832b6721670243ce8ee3fb6f453cfa24c8c0cae321ef23e7df6d"
     },
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub and Task Query RPC",
-      "bytes": 51113,
-      "sha256": "e06edffe86dc9a786d41fb1ec1bf432219262c38a5e3199b78d84447c3508403"
+      "bytes": 58209,
+      "sha256": "de28a486e9a81339e5226825207935249dcc4d8b29bd36bf05a29fd7e0aef42f"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",
@@ -145,8 +145,8 @@
       "path": "task/builder_sync_v1.json",
       "origin": "wire",
       "contract_section": "Typed Builder replication, canonical oneof signing and current-key transport vectors",
-      "bytes": 193834,
-      "sha256": "4baf434626a5b8694706da8647f4a0c62f78d38284fa3f3d8339dbd33211d063"
+      "bytes": 194968,
+      "sha256": "c977e35db5e3cbed8deee8eb12fd235ff95809a27a5e38a341c315a3c09348ab"
     },
     {
       "path": "task/canonical_json_v1.json",
@@ -166,8 +166,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 147378,
-      "sha256": "69d123afbe7d9bbb3dd688f998ad66851717e67c03f37c7a1187b4dc2ef5ae04"
+      "bytes": 155604,
+      "sha256": "8dcac46625034a40d555d699f3ddb266fe789406e1a2c9e304b556b0e6b974ff"
     },
     {
       "path": "task/node_inventory_v1.json",

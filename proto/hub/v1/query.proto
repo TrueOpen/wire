@@ -82,6 +82,36 @@ service Query {
   rpc WorkerQuota(QueryWorkerQuotaRequest) returns (QueryWorkerQuotaResponse) {
     option (google.api.http).get = "/TrueOpen/hub/v1/worker_quota/{operator_address}";
   }
+  // PerformanceCounter returns one node's counters in one bucket for one duty.
+  rpc PerformanceCounter(QueryPerformanceCounterRequest) returns (QueryPerformanceCounterResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_counter/{operator_address}/{bucket_id}";
+  }
+  // PerformanceScorePreview computes a node's current performance items from
+  // live bucket totals; dispatch only ever reads the frozen snapshot values.
+  rpc PerformanceScorePreview(QueryPerformanceScorePreviewRequest) returns (QueryPerformanceScorePreviewResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_score_preview/{operator_address}/{model_id}/{profile_version}";
+  }
+  // PerformanceBucketTotals returns one bucket's day totals for one duty.
+  rpc PerformanceBucketTotals(QueryPerformanceBucketTotalsRequest) returns (QueryPerformanceBucketTotalsResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_bucket_totals/{bucket_id}";
+  }
+  // PerformanceBucketID derives the performance bucket of a profile.
+  rpc PerformanceBucketID(QueryPerformanceBucketIDRequest) returns (QueryPerformanceBucketIDResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_bucket_id/{model_id}/{profile_version}";
+  }
+  // PenaltyState returns a node's penalty per duty and the resulting factors.
+  rpc PenaltyState(QueryPenaltyStateRequest) returns (QueryPenaltyStateResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/penalty_state/{operator_address}";
+  }
+  // PerformanceScores pages every performance counter row in key order with
+  // its scores computed as PerformanceScorePreview does.
+  rpc PerformanceScores(QueryPerformanceScoresRequest) returns (QueryPerformanceScoresResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/performance_scores";
+  }
+  // CandidateSlotWaitlist pages the candidate slot waitlist in key order.
+  rpc CandidateSlotWaitlist(QueryCandidateSlotWaitlistRequest) returns (QueryCandidateSlotWaitlistResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/candidate_slot_waitlist";
+  }
   // ServiceUnbondings pages one operator's unbonding entries by status.
   rpc ServiceUnbondings(QueryServiceUnbondingsRequest) returns (QueryServiceUnbondingsResponse) {
     option (google.api.http).get = "/TrueOpen/hub/v1/service_unbondings/{operator_address}";

@@ -1,6 +1,6 @@
 package dispatch
 
-var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true}
+var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true, 39: true}
 
 // Pinned field metadata for the generated-code-free canonical verifier.
 // The descriptor conformance check validates this table against the source.
@@ -312,6 +312,7 @@ var protoTables = map[string]messageSpec{
 		4: {name: "outcome", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
 		5: {name: "reject_digest_or_zero32", kind: kindBytes, hash: true},
 		6: {name: "timeout_tier_or_zero", kind: kindVarint, bits: 32},
+		7: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
 	},
 	"task.v1.DispatchEntryV1": {
 		1: {name: "signed_order", kind: kindMessage, message: "task.v1.SignedOrderV2"},
@@ -358,7 +359,7 @@ var protoTables = map[string]messageSpec{
 		5: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
 		6: {name: "member", kind: kindMessage, message: "task.v1.CandidateMemberRefV1"},
 		7: {name: "service_authorization_nonce", kind: kindVarint},
-		8: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true}},
+		8: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
 		9: {name: "service_signature", kind: kindBytes},
 	},
 	"task.v1.DispatchRosterMemberV1": {
@@ -378,6 +379,7 @@ var protoTables = map[string]messageSpec{
 		2: {name: "handraise_root_digest", kind: kindBytes, hash: true},
 		3: {name: "roster_hash", kind: kindBytes, hash: true},
 		4: {name: "attempts", kind: kindMessage, message: "task.v1.DispatchAttemptV1", repeated: true},
+		5: {name: "pass", kind: kindVarint, bits: 32},
 	},
 	"task.v1.DispatchTicketV1": {
 		1:  {name: "schema_version", kind: kindVarint, bits: 32},
