@@ -226,14 +226,14 @@ Admission requirements common to ALL FOUR spend messages
    - **Sub-minimum-denomination residual dust**: By privacy design, `MsgWithdrawShield`
      only accepts fixed amounts in `shield_denominations` so withdrawal values do not
      become a linkability fingerprint. Non-denomination refunds from session close and
-     sub-minimum-denomination residual change (`< min(shield_denominations)`) cannot
-     be withdrawn standalone; they remain fully spendable inside the pool by merging
-     with other deposits or refund notes (via `MsgMergeSplitShield` or multi-input
-     `MsgCreateShieldedSession` / `MsgDepositShieldedSession` / `MsgWithdrawShield`).
-     A user exiting completely may merge residual dust with an additional fixed deposit
-     to withdraw an exact denomination, leaving at most `< min(shield_denominations)`
-     in-pool; governance sets the lowest tier in `shield_denominations` to bound this
-     residual.
+     sub-minimum-denomination residual balances (`< min(shield_denominations)`) cannot
+     be withdrawn standalone; they remain spendable inside the pool by merging with
+     other non-denomination refund notes (via `MsgMergeSplitShield`) to reach a
+     withdrawable denomination or by spending together in multi-input session funding
+     (`MsgCreateShieldedSession` / `MsgDepositShieldedSession`) and relay fees.
+     Any final unwithdrawable residual per depositor is strictly bounded below
+     `min(shield_denominations)`, which governance sets via the smallest tier in
+     `shield_denominations`.
 8. **Pool Accounting**: `pool_balance_total` tracks active notes plus queued
    `pending_refunds` and equals the shield pool module account balance. Returning
    session refunds from `task_escrow` are exempt from `shield_pool_cap` and
