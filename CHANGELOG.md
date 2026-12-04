@@ -81,9 +81,11 @@ Sampling, opening and panel votes (`task/v1/anchor.proto`,
   GATEWAY_FILE and ENCODING_ENV abstentions always follow passed steps.
 - Readers that rely on `env_class` check that `env_class_id` is its checker
   canonical JSON hash.
-- `task/v1/params.proto` documents the panel-mode bounds a version-3 order
+- `task/v1/params.proto` documents the panel-mode checks a version-3 order
   needs whatever the audit mode: `anchor_panel_size` 1..15, the threshold
-  ceil(2 x size / 3) and `anchor_panel_vote_window_blocks` at least 2.
+  ceil(2 x size / 3), `anchor_panel_vote_window_blocks` at least 2 and a
+  `cleanup.task_terminal_summary_retention_blocks` longer than the longest
+  life of a panel audit.
 - Add `AnchorAbstainReasonV1` (ENCODING_ENV, GATEWAY_FILE, REQUEST_INVALID)
   and `abstain_reason` on `ProofVerdictResultV1` (5), `AnchorPanelVoteState`
   (5) and `EventAnchorPanelVote` (5). A version-3 reveal may be NO_VERDICT

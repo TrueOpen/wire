@@ -28,7 +28,7 @@ order: max_output_tokens = W (work units of the chosen spec)
 |---|---|
 | Profile | `runtime_class = DIFFUSION_STEP_SAMPLE_V1`. The evidence schema has exactly one requirement: `WORKER_ANCHOR_OPENING` with `commitment_schema_version = 3` and a `registration_hash`. Section 2 lists every other field. |
 | Task | Every task of such a profile is audited by anchor only: round 1 draws no logprob Verifier, and an unselected task settles as passed, as for any anchor-only task. |
-| Audit | An audit of version 3 is always judged by a Verifier panel (`audit_mode = 2`), whatever the network's `anchor_audit_mode`, so validator votes and direct audit results are refused for it as for any panel audit. An order is admitted only when the panel parameters pass the checks they must pass in panel mode: `anchor_panel_size` in 1..15, `anchor_panel_threshold = ceil(2 x size / 3)` and `anchor_panel_vote_window_blocks >= 2`. |
+| Audit | An audit of version 3 is always judged by a Verifier panel (`audit_mode = 2`), whatever the network's `anchor_audit_mode`, so validator votes and direct audit results are refused for it as for any panel audit. An order is admitted only when the task parameters, read in panel mode, pass every check of that mode: `anchor_panel_size` in 1..15, `anchor_panel_threshold = ceil(2 x size / 3)`, `anchor_panel_vote_window_blocks >= 2`, and `cleanup.task_terminal_summary_retention_blocks` longer than the longest life of a panel audit. |
 | Payload | Plaintext orders only: an order with `accepted_payload_mode` other than PLAINTEXT is refused at admission. |
 
 No parameter is added. A network that serves diffusion profiles needs a
