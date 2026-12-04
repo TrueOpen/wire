@@ -38,7 +38,8 @@ func baseline() map[string][]string {
 		"hub/v1/common.proto":      {"shared/v1/common.proto"},
 		"hub/v1/reward.proto":      {"hub/v1/common.proto"},
 		"task/v1/task.proto":       {"shared/v1/evidence.proto"},
-		"nexus/v1/envelope.proto":  {"shared/v1/common.proto"},
+		"shield/v1/shield.proto":   {"shared/v1/common.proto", "task/v1/task.proto"},
+		"nexus/v1/envelope.proto":  {"shared/v1/common.proto", "shield/v1/shield.proto"},
 
 		"google/protobuf/descriptor.proto": nil,
 	}
@@ -78,6 +79,7 @@ func TestSharedIsNotAllowedToImportADomainPackage(t *testing.T) {
 	for _, forbidden := range []string{
 		"hub/v1/common.proto",
 		"task/v1/task.proto",
+		"shield/v1/shield.proto",
 		"nexus/v1/envelope.proto",
 	} {
 		t.Run(forbidden, func(t *testing.T) {
@@ -111,6 +113,7 @@ func TestAnEmptySubjectFails(t *testing.T) {
 	}
 	deps["hub/v1/common.proto"] = nil
 	deps["task/v1/task.proto"] = nil
+	deps["shield/v1/shield.proto"] = nil
 	deps["nexus/v1/envelope.proto"] = nil
 
 	err := run(writeImage(t, deps))
@@ -130,6 +133,7 @@ func TestOneChainPerEndpointPerRoot(t *testing.T) {
 	deps := map[string][]string{
 		"shared/v1/common.proto":  nil,
 		"hub/v1/common.proto":     nil,
+		"shield/v1/shield.proto":  {"shared/v1/common.proto"},
 		"nexus/v1/envelope.proto": {"shared/v1/common.proto"},
 		"task/v1/task.proto": {
 			"hub/v1/common.proto",
@@ -155,5 +159,25 @@ func TestTaskMayNotImportNexus(t *testing.T) {
 	deps["task/v1/task.proto"] = []string{"nexus/v1/envelope.proto"}
 	if err := run(writeImage(t, deps)); err == nil {
 		t.Fatal("Task importing Nexus would create a consumer dependency cycle")
+	}
+}
+
+func TestTaskMayNotImportShield(t *testing.T) {
+	deps := baseline()
+	deps["task/v1/task.proto"] = []string{"shield/v1/shield.proto"}
+	if err := run(writeImage(t, deps)); err == nil {
+		t.Fatal("Task importing Shield would create a circular module dependency")
+	}
+}
+
+func TestShieldMayNotImportHubOrNexus(t *testing.T) {
+	for _, forbidden := range []string{"hub/v1/common.proto", "nexus/v1/envelope.proto"} {
+		t.Run(forbidden, func(t *testing.T) {
+			deps := baseline()
+			deps["shield/v1/shield.proto"] = []string{forbidden}
+			if err := run(writeImage(t, deps)); err == nil {
+				t.Fatalf("Shield importing %s was accepted", forbidden)
+			}
+		})
 	}
 }

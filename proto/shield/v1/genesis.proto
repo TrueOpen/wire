@@ -1,0 +1,31 @@
+syntax = "proto3";
+package shield.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shield/v1/params.proto";
+import "shield/v1/shield.proto";
+
+option go_package = "github.com/TrueOpen/node/x/shield/types";
+
+// GenesisState contains every Shield primary state needed for an exact
+// export/import round trip. Tree frontier and pool balance invariants are
+// verified on InitGenesis.
+message GenesisState {
+  ShieldParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  ShieldParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
+  ShieldTreeState tree = 3 [(gogoproto.nullable) = false];
+  repeated ShieldNoteLeafV1 notes = 4 [(gogoproto.nullable) = false];
+  repeated ShieldRootHistoryEntryV1 root_history = 5 [(gogoproto.nullable) = false];
+  repeated ShieldNullifierEntryV1 nullifiers = 6 [(gogoproto.nullable) = false];
+  repeated ShieldCircuitRecordV1 circuits = 7 [(gogoproto.nullable) = false];
+  repeated ShieldDepositorTotalV1 depositor_totals = 8 [(gogoproto.nullable) = false];
+  repeated ShieldPendingRefundV1 pending_refunds = 9 [(gogoproto.nullable) = false];
+  uint64 next_pending_refund_id = 10;
+  shared.v1.Amount pool_balance_total = 11 [(gogoproto.nullable) = false];
+  repeated ShieldParamsHistoryState params_history = 12 [(gogoproto.nullable) = false];
+}

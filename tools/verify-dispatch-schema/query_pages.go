@@ -29,7 +29,7 @@ func queryPageSelectors(raw []byte) (map[string][]string, error) {
 	index := protoimage.NewIndex(&image)
 	expected := map[string][]string{}
 	for _, file := range image.File {
-		if file.Package != "hub.v1" && file.Package != "task.v1" {
+		if file.Package != "hub.v1" && file.Package != "task.v1" && file.Package != "shield.v1" {
 			continue
 		}
 		for _, service := range file.Service {

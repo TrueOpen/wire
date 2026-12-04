@@ -48,7 +48,7 @@ const (
 // declares. A bytes field inside google.protobuf or a cosmos-sdk type is
 // reachable from REST but is not ours to annotate.
 var ownedPackagePrefixes = map[string]struct{}{
-	"bus": {}, "hub": {}, "nexus": {}, "shared": {}, "task": {},
+	"bus": {}, "hub": {}, "nexus": {}, "shared": {}, "shield": {}, "task": {},
 }
 
 // Owned reports whether a fully qualified type name belongs to this repository.

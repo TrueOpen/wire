@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+### Shielded pool (`shield.v1`, `shield.module.v1`, `nexus.v1`)
+
+Adds the privacy shielded pool protocol, Groth16 (BN254) proof binding domains,
+two-stage Poseidon note commitment contract, and unauthenticated Builder relay
+RPCs (`docs/SHIELDED_POOL_CONTRACT_V1.md`).
+
+Module, parameters, state and genesis (`shield/module/v1/module.proto`, `shield/v1/params.proto`, `shield/v1/shield.proto`, `shield/v1/genesis.proto`)
+
+- Publish `shield.module.v1` and `shield.v1` in `release/packages.json` and
+  enforce descriptor import boundaries (`shared` leaf; `task` does not reach
+  `shield`; `shield` does not reach `hub` or `nexus`).
+- Add `ShieldParamsV1` (`shield_paused`, `shield_denominations`,
+  `shield_root_history_blocks`, `shield_min_note_age_blocks`,
+  `shield_pool_cap`, `shield_deposit_cap_per_address`, `shield_relay_fee_max`,
+  `max_encrypted_memo_bytes`, `max_shield_refund_inserts_per_block`,
+  `proof_verify_gas_cost`, `tree_insert_gas_cost`), framed under
+  `TRUEOPEN_SHIELD_PARAMS_V1`.
+- Add `ShieldCircuitKindV1`, `ShieldCircuitStatusV1`, `ShieldProofSystemV1`,
+  `ShieldCircuitRecordV1`, `ShieldTreeState`, `ShieldNoteLeafV1`,
+  `ShieldRootHistoryEntryV1`, `ShieldNullifierEntryV1`,
+  `ShieldDepositorTotalV1`, `ShieldPendingRefundV1`, and `GenesisState`.
+
+Messages, queries, events and Builder relay (`shield/v1/msg.proto`, `shield/v1/tx.proto`, `shield/v1/query.proto`, `shield/v1/event.proto`, `shield/v1/shield_event.proto`, `shared/v1/event.proto`, `nexus/v1/shield_relay.proto`)
+
+- Add `shield.v1.Msg` RPCs with canonical `trueopen/x/shield/*` Amino names:
+  `UpdateShieldParams`, `UpdateShieldCircuitStatus`, `DepositShield`,
+  `CreateShieldedSession`, `DepositShieldedSession`, `MergeSplitShield`, and
+  `WithdrawShield`.
+- Add `shield.v1.Query` RPCs (`Params`, `PoolStatus`, `Note`, `Notes`,
+  `MerkleProof`, `Nullifier`, `RootHistory`, `Circuit`, `Circuits`,
+  `DepositorTotal`), registering paginated selectors `/shield.v1.Query/Circuits`
+  and `/shield.v1.Query/Notes` under `TRUEOPEN_QUERY_SELECTOR_V1`.
+- Register `ProtocolEventCodeV1` codes `150..157`, `ShieldProtocolEventPayloadV1`,
+  and `shield.v1.ShieldEventService/SubscribeShieldEvents`.
+- Add `nexus.v1.ShieldRelayService` (`GetShieldRelayPolicy`,
+  `RelayCreateShieldedSession`, `RelayDepositShieldedSession`,
+  `RelayMergeSplitShield`, `RelayWithdrawShield`).
+
+Domains and vectors
+
+- Register `TRUEOPEN_SHIELD_PARAMS_V1`,
+  `TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1`,
+  `TRUEOPEN_SHIELD_DEPOSIT_SESSION_BINDING_V1`,
+  `TRUEOPEN_SHIELD_MERGE_SPLIT_BINDING_V1`,
+  `TRUEOPEN_SHIELD_WITHDRAW_BINDING_V1`, and `TRUEOPEN_SHIELD_REFUND_SALT_V1`.
+- `shared/params_v1.json`: add `shield_params_v1`.
+- `shared/query_page_v1.json`: add RPC and selector vectors for
+  `/shield.v1.Query/Circuits` and `/shield.v1.Query/Notes`.
+- `shield/shield_pool_v1.json`: publish binding-hash, 253-bit BN254 Fr
+  projection, refund-salt, and Fr modulus boundary conformance vectors.
+
 ### Isolated sessions (funding and refund separation)
 
 An isolated session separates the funding source and refund target from the

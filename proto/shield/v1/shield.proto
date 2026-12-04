@@ -1,0 +1,120 @@
+syntax = "proto3";
+package shield.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/shield/types";
+
+// ShieldCircuitKindV1 identifies which shielded pool statement a registered circuit verifies.
+enum ShieldCircuitKindV1 {
+  // Never stored or accepted.
+  SHIELD_CIRCUIT_KIND_V1_UNSPECIFIED = 0;
+  // Spends pool notes to create a shielded-funded isolated session with a fixed refund binding.
+  SHIELD_CIRCUIT_KIND_V1_CREATE_SESSION = 1;
+  // Spends pool notes to top up an existing shielded-funded isolated session belonging to the same deposit address.
+  SHIELD_CIRCUIT_KIND_V1_DEPOSIT_SESSION = 2;
+  // Merges or splits pool notes while keeping all inputs and outputs bound to one deposit address.
+  SHIELD_CIRCUIT_KIND_V1_MERGE_SPLIT = 3;
+  // Spends pool notes to withdraw a fixed denomination back to the original deposit address.
+  SHIELD_CIRCUIT_KIND_V1_WITHDRAW = 4;
+}
+
+// ShieldCircuitStatusV1 controls whether a registered circuit version may verify new proofs.
+enum ShieldCircuitStatusV1 {
+  // Never stored or accepted.
+  SHIELD_CIRCUIT_STATUS_V1_UNSPECIFIED = 0;
+  // Accepts all valid proofs for its registered kind.
+  SHIELD_CIRCUIT_STATUS_V1_ACTIVE = 1;
+  // Deprecated for new funding; only WITHDRAW circuits (or migration withdrawals) remain callable.
+  SHIELD_CIRCUIT_STATUS_V1_WITHDRAW_ONLY = 2;
+  // Fully disabled; all proofs targeting this circuit_version are rejected.
+  SHIELD_CIRCUIT_STATUS_V1_DISABLED = 3;
+}
+
+// ShieldProofSystemV1 identifies the zero-knowledge proof system and curve of a circuit.
+enum ShieldProofSystemV1 {
+  // Never stored or accepted.
+  SHIELD_PROOF_SYSTEM_V1_UNSPECIFIED = 0;
+  // Groth16 over BN254 with 128-byte compressed A || B || C proof encoding and canonical big-endian Fr public inputs.
+  SHIELD_PROOF_SYSTEM_V1_GROTH16_BN254 = 1;
+}
+
+// ShieldCircuitRecordV1 stores one registered verifying key and its statement arity.
+// New circuit versions are installed via consensus upgrades; governance may transition
+// an existing circuit's status from ACTIVE to WITHDRAW_ONLY or DISABLED.
+message ShieldCircuitRecordV1 {
+  uint32 circuit_version = 1;
+  ShieldCircuitKindV1 kind = 2;
+  ShieldProofSystemV1 proof_system = 3;
+  // Fixed number of input note nullifiers verified by this circuit (e.g. 1 or 2).
+  uint32 input_count = 4;
+  // Fixed number of output note commitments verified by this circuit (e.g. 1 for change, 2 for merge-split).
+  uint32 output_count = 5;
+  // Exact number of BN254 Fr public inputs expected by verifying_key.
+  uint32 public_input_count = 6;
+  ShieldCircuitStatusV1 status = 7;
+  // Canonical serialized verifying key bytes (uncompressed BN254 alpha | beta | gamma | delta | u32_be(len(IC)) | IC...).
+  bytes verifying_key = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // SHA-256 digest of verifying_key.
+  bytes verifying_key_hash = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 activated_height = 10;
+}
+
+// ShieldTreeState stores the depth-32 Poseidon incremental Merkle tree frontier.
+message ShieldTreeState {
+  // Fixed tree depth (32 in V1).
+  uint32 depth = 1;
+  // Number of leaves inserted so far; also the index assigned to the next leaf.
+  uint64 next_leaf_index = 2;
+  // Current 32-byte canonical BN254 Fr Merkle root.
+  bytes current_root = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Exactly depth canonical BN254 Fr hashes representing the incremental left frontier.
+  repeated bytes filled_subtrees = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// ShieldNoteLeafV1 records one commitment appended to the shielded pool Merkle tree.
+message ShieldNoteLeafV1 {
+  uint64 leaf_index = 1;
+  // 32-byte canonical BN254 Fr note commitment: Poseidon3(amount, owner_binding, salt).
+  bytes note_commitment = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 inserted_height = 3;
+  // Optional bounded ciphertext carrying note recovery data for the depositor's viewing key.
+  bytes encrypted_memo = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// ShieldRootHistoryEntryV1 records one committed Merkle root and its block height.
+message ShieldRootHistoryEntryV1 {
+  bytes root = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 height = 2;
+  uint64 leaf_count = 3;
+}
+
+// ShieldNullifierEntryV1 records one spent nullifier to prevent double spends.
+message ShieldNullifierEntryV1 {
+  bytes nullifier = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 spent_height = 2;
+}
+
+// ShieldDepositorTotalV1 tracks cumulative deposits for optional per-address deposit caps.
+message ShieldDepositorTotalV1 {
+  string depositor_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount total_deposited = 2 [(gogoproto.nullable) = false];
+}
+
+// ShieldPendingRefundV1 queues one close-to-pool or withdrawal-to-pool refund from an
+// isolated session when EndBlock insertions exceed max_shield_refund_inserts_per_block.
+// When processed, the chain derives salt_fr from TRUEOPEN_SHIELD_REFUND_SALT_V1
+// over (chain_id, session_id, payout_seq) and inserts Poseidon3(amount, refund_owner_binding, salt_fr).
+message ShieldPendingRefundV1 {
+  uint64 queue_id = 1;
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Strictly monotonic per-session refund payout sequence starting at 1.
+  uint64 payout_seq = 3;
+  // 32-byte canonical BN254 Fr refund_owner_binding copied from StreamState.refund_target.note_commitment.
+  bytes refund_owner_binding = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 5 [(gogoproto.nullable) = false];
+  uint64 queued_height = 6;
+}

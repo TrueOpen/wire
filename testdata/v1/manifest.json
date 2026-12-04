@@ -104,15 +104,15 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 152680,
-      "sha256": "ae41d62613a53bce742774405fb26567c8f1ffd22a8d67d1c9f54d55d4d2bfab"
+      "bytes": 159015,
+      "sha256": "a09f53f8e5bfedcc10d7f8991b6062b8043c597a397be2b45aefbe0fae2c59bd"
     },
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub and Task Query RPC",
-      "bytes": 51113,
-      "sha256": "e06edffe86dc9a786d41fb1ec1bf432219262c38a5e3199b78d84447c3508403"
+      "bytes": 57649,
+      "sha256": "4c369d5a3e6453a172cf323f093373a32c483388259f07e97a325458435ce82b"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",
@@ -454,6 +454,13 @@
       "contract_section": "Isolated session owner possession proof",
       "bytes": 13021,
       "sha256": "be80d0c05ac6c51ec4cc45f7c44699dbb41342b366f0da2738b3195912fba9bf"
+    },
+    {
+      "path": "shield/shield_pool_v1.json",
+      "origin": "wire",
+      "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
+      "bytes": 27703,
+      "sha256": "0729aee3c589db4b3109c04cc01eb042afd42527aaf1dc3b75d0de4a7f6bf712"
     }
   ]
 }

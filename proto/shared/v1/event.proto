@@ -285,6 +285,22 @@ enum ProtocolEventCodeV1 {
   PROTOCOL_EVENT_CODE_V1_BUILDER_VRF_KEY_REGISTERED = 144;
   // Registration of a pending service key; current binding remains unchanged.
   PROTOCOL_EVENT_CODE_V1_SERVICE_KEY_ROTATION_REGISTERED = 145;
+  // Shield-domain payload: a new Shield params version took effect.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_PARAMS_UPDATED = 150;
+  // Shield-domain payload: a fixed-denomination shielded pool deposit committed.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_DEPOSITED = 151;
+  // Shield-domain payload: a shielded pool spend created an isolated session.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_SESSION_CREATED = 152;
+  // Shield-domain payload: a shielded pool spend topped up a shielded-funded isolated session.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_SESSION_DEPOSITED = 153;
+  // Shield-domain payload: a shielded pool merge/split committed.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_MERGED_SPLIT = 154;
+  // Shield-domain payload: a fixed-denomination withdrawal back to the original deposit address committed.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_WITHDRAWN = 155;
+  // Shield-domain payload: an isolated session withdrawal or close refund note was inserted into the pool tree.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_REFUND_NOTE_INSERTED = 156;
+  // Shield-domain payload: governance updated a registered circuit version's status.
+  PROTOCOL_EVENT_CODE_V1_SHIELD_CIRCUIT_STATUS_UPDATED = 157;
 }
 
 // StreamCheckpoint advances a subscriber cursor even when no event matches its

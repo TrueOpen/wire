@@ -41,6 +41,22 @@ func TestVerifyAminoNames(t *testing.T) {
 	          "outputType": ".task.v1.MsgCreateSessionResponse"
 	        }]
 	      }]
+	    },
+	    {
+	      "name": "shield/v1/tx.proto",
+	      "package": "shield.v1",
+	      "messageType": [{
+	        "name": "MsgDepositShield",
+	        "options": {"[amino.name]": "trueopen/x/shield/MsgDepositShield"}
+	      }],
+	      "service": [{
+	        "name": "Msg",
+	        "method": [{
+	          "name": "DepositShield",
+	          "inputType": ".shield.v1.MsgDepositShield",
+	          "outputType": ".shield.v1.MsgDepositShieldResponse"
+	        }]
+	      }]
 	    }
 	  ]
 	}`)
@@ -48,8 +64,8 @@ func TestVerifyAminoNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if count != 2 {
-		t.Fatalf("count=%d want 2", count)
+	if count != 3 {
+		t.Fatalf("count=%d want 3", count)
 	}
 }
 
