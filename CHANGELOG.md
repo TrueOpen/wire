@@ -138,6 +138,9 @@ Events and queries (`hub/v1/event.proto`, `hub/v1/query.proto`)
   `EventCandidateSlotEvicted`, `EventJailMigrated`, `EventServiceAutoExited`,
   with `CandidateSlotWaitReason`, `CandidateSlotEvictReason` and
   `PenaltyTriggerV1`, the fault class or recovery that changed a penalty.
+  `CandidateSlotEvictReason` is OUTBID, IDLE or BOND_LOST (3): a holder
+  whose bond fell to zero while the holders with no bond already filled
+  their share is replaced too.
 - Add queries `PerformanceCounter`, `PerformanceScorePreview`,
   `PerformanceBucketTotals`, `PerformanceBucketID`, `PenaltyState` and the
   paginated `CandidateSlotWaitlist` and `PerformanceScores`, the latter listing
