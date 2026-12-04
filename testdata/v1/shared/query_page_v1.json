@@ -271,6 +271,32 @@
       ]
     },
     {
+      "contract_section": "Public QueryPageV1 selector and RPC projection",
+      "digest_hex": "b64eb9d44747051f786fabef230b9d865a0c1e9ef695899a4c3bbdd8022e72eb",
+      "domain": "TRUEOPEN_QUERY_RPC_V1",
+      "fields": [
+        {
+          "name": "rpc_method",
+          "type": "string",
+          "utf8": "/task.v1.Query/AuditRecipientKeys"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "query_rpc_v1_task_audit_recipient_keys",
+      "preimage_hex": "0000000000000015545255454f50454e5f51554552595f5250435f563100000000000000212f7461736b2e76312e51756572792f4175646974526563697069656e744b657973",
+      "producer": "QueryRPCDigestV1",
+      "rpc_method": "/task.v1.Query/AuditRecipientKeys",
+      "tamper": [
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "e2ef3bd2558f6033a15de0a479117d9fbb6a4b9fa453dfebe4256551c81d10fc",
+          "field": 0,
+          "name": "rpc_method_first_byte"
+        }
+      ]
+    },
+    {
       "chain_id": "trueopen-page-vector-1",
       "contract_section": "Public QueryPageV1 selector and RPC projection",
       "digest_hex": "583e627c8714d74215381a62c88d533fd77fbf832aecec4659f61445617c4bf1",
@@ -1486,6 +1512,74 @@
         }
       ],
       "variant": "/hub.v1.Query/PerformanceScores"
+    },
+    {
+      "chain_id": "trueopen-page-vector-1",
+      "contract_section": "Public QueryPageV1 selector and RPC projection",
+      "digest_hex": "887606175b7d256d533c6d966c97cdafa963b40818445d11fc236160170a3cc4",
+      "domain": "TRUEOPEN_QUERY_SELECTOR_V1",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-page-vector-1"
+        },
+        {
+          "hex": "b64eb9d44747051f786fabef230b9d865a0c1e9ef695899a4c3bbdd8022e72eb",
+          "name": "rpc_method_digest",
+          "type": "bytes"
+        },
+        {
+          "name": "height",
+          "type": "uint64",
+          "value": 420
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "query_selector_v1_task_audit_recipient_keys",
+      "preimage_hex": "000000000000001a545255454f50454e5f51554552595f53454c4543544f525f56310000000000000016747275656f70656e2d706167652d766563746f722d310000000000000020b64eb9d44747051f786fabef230b9d865a0c1e9ef695899a4c3bbdd8022e72eb000000000000000800000000000001a4",
+      "producer": "QueryPageDigestsV1",
+      "replay": [
+        {
+          "digest_hex": "dfd87a4f8af3fef7c8e7743d330bceab2fe6da441f2e7c6de936b5228020796e",
+          "field": 0,
+          "name": "cross_chain",
+          "reason": "a token minted on one chain must not verify on another",
+          "value": "trueopen-page-vector-2"
+        },
+        {
+          "digest_hex": "1540deb66246bc04b02b3be592394f2b883e8789e14e5845e2c9035f36929443",
+          "field": 1,
+          "name": "cross_rpc_task_gas_reimbursements",
+          "reason": "TaskGasReimbursements also takes one selector field, so only the RPC digest separates the two scopes",
+          "value": "/task.v1.Query/TaskGasReimbursements"
+        }
+      ],
+      "rpc_method": "/task.v1.Query/AuditRecipientKeys",
+      "tamper": [
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "d040e96f5f03a8ad68cfee802ef56f588008d01027a32b5c5321e65aa7aeb2ab",
+          "field": 0,
+          "name": "chain_id_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "78c97a8de8fd8de92ac1a9006729fd4ee89f191838aab1368047ee9b71af8004",
+          "field": 1,
+          "name": "rpc_method_digest_first_byte"
+        },
+        {
+          "bit": 7,
+          "byte": 7,
+          "digest_hex": "7e0751d9d6ff6453feeecbb67717d6ecbce207660669cd7d0b7c776d9f429f8c",
+          "field": 2,
+          "name": "height_last_byte"
+        }
+      ],
+      "variant": "/task.v1.Query/AuditRecipientKeys"
     }
   ]
 }

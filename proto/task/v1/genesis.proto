@@ -11,6 +11,7 @@ import "task/v1/challenge.proto";
 import "task/v1/cleanup.proto";
 import "task/v1/commit.proto";
 import "task/v1/dispatch_state.proto";
+import "task/v1/encryption.proto";
 import "task/v1/epoch_summary.proto";
 import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
@@ -119,6 +120,15 @@ message GenesisState {
   repeated WorkerTimeoutLedgerState worker_timeout_ledgers = 101 [(gogoproto.nullable) = false];
   repeated VerifierAuditStandingState verifier_audit_standings = 102 [(gogoproto.nullable) = false];
   repeated AnchorBrakeState anchor_brakes = 103 [(gogoproto.nullable) = false];
+
+  // Encrypted data-plane and anchor-audit key delivery tables.
+  repeated AuditRecipientKeyState audit_recipient_keys = 110 [(gogoproto.nullable) = false];
+  repeated AnchorKeyPackageManifestState anchor_key_package_manifests = 111 [(gogoproto.nullable) = false];
+  repeated KeyComplaintState key_complaints = 112 [(gogoproto.nullable) = false];
+  repeated KeyPackageCustodyState key_package_custodies = 113 [(gogoproto.nullable) = false];
+  repeated KeyPackageUnavailableReportState key_package_unavailable_reports = 114 [(gogoproto.nullable) = false];
+  repeated KeyPackageUnavailableAggregateState key_package_unavailable_aggregates = 115 [(gogoproto.nullable) = false];
+  repeated AnchorEpochKeyLockState anchor_epoch_key_locks = 116 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

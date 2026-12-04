@@ -7,6 +7,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
+import "task/v1/encryption.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -25,22 +26,29 @@ enum AnchorVerdictV1 {
   // The auditor could not judge the position (missing material, proof not
   // established); attributable to the verifier, never to the Worker.
   ANCHOR_VERDICT_V1_NO_VERDICT = 3;
-  // A validator vote or a panel reveal; never the verdict of a position or task. The
-  // validator could not obtain the opening, proof or manifest the Worker
-  // recorded, from the location the Worker recorded, by the time it voted.
+  // A validator vote or a panel reveal; never written as the terminal verdict
+  // of a position or task (neutral closure uses NO_VERDICT). The auditor could
+  // not obtain or decrypt the opening, proof, or manifest the Worker recorded.
   //
-  // A validator vote is accepted only in the second half of the verdict window (from
-  // proof_deadline_height + (verdict_deadline_height - proof_deadline_height) / 2)
-  // and a validator may replace it with PASS or REJECT while the window is
-  // open. It is tallied in unavailable_power and never closes an audit early.
-  // At verdict_deadline_height, on the votes as they then stand and at the
-  // validators' current power, an audit that neither PASS nor REJECT decided
-  // ends:
-  //   - NO_VERDICT if PASS holds more than 1/3 (someone obtained and verified
-  //     the material, so it was obtainable);
-  //   - otherwise REJECT with source MATERIAL_UNAVAILABLE if REJECT and
-  //     UNAVAILABLE together hold >= 2/3;
-  //   - otherwise NO_VERDICT.
+  // Plaintext tasks (PAYLOAD_MODE_V1_PLAINTEXT): a validator vote is accepted
+  // only in the second half of the verdict window (from proof_deadline_height +
+  // (verdict_deadline_height - proof_deadline_height) / 2) and a validator may
+  // replace it with PASS or REJECT while the window is open. It is tallied in
+  // unavailable_power and never closes an audit early. At
+  // verdict_deadline_height, on live bonded voting power, an undecided audit
+  // ends NO_VERDICT if PASS > 1/3; otherwise REJECT with source
+  // MATERIAL_UNAVAILABLE if REJECT + UNAVAILABLE >= 2/3; otherwise NO_VERDICT.
+  //
+  // Encrypted tasks (PAYLOAD_MODE_V1_ENCRYPTED): votes are accepted only from
+  // validators covered in AnchorKeyPackageManifestState.manifest.entries and
+  // weighted strictly by their frozen AnchorKeyPackageManifestState.recipient_powers
+  // against recipient_set_total_bonded_power. PASS or REJECT finalizes at >= 2/3
+  // frozen power; at verdict_deadline_height, if PASS <= 1/3 and frozen
+  // UNAVAILABLE (or REJECT + UNAVAILABLE) >= 2/3, the audit finalizes REJECT
+  // with source MATERIAL_UNAVAILABLE (Worker timeout fault); otherwise (and
+  // whenever no snapshot in [sample_height, proof_deadline_height] has > 2/3
+  // covered power within max_anchor_key_manifest_bytes), the audit closes
+  // neutrally as NO_VERDICT with no Worker fault or timeout slash.
   ANCHOR_VERDICT_V1_UNAVAILABLE = 4;
 }
 
@@ -74,9 +82,9 @@ enum AnchorResultSourceV1 {
   // no jail); the task is not paid.
   // Value 5 is left to the content-track contract.
   ANCHOR_RESULT_SOURCE_V1_MATERIAL_UNAVAILABLE = 6;
-  // Verifier panel (anchor_audit_mode 2): two members of a panel round cast
-  // the same PASS or REJECT vote and the publication period ended without a
-  // re-audit overturning it.
+  // Verifier panel (anchor_audit_mode 2): at least Q(k) = ceil(2 * k / 3)
+  // members of a panel round (for k >= 2) cast the same PASS or REJECT vote
+  // and the publication period ended without a re-audit overturning it.
   ANCHOR_RESULT_SOURCE_V1_VERIFIER_PANEL = 7;
   // Verifier panel: a paid re-audit round overturned the provisional verdict.
   ANCHOR_RESULT_SOURCE_V1_REAUDIT = 8;
@@ -84,10 +92,21 @@ enum AnchorResultSourceV1 {
   // before late_deadline_height. Final REJECT, settled as the timeout fault
   // (no jail); the Worker's batch of the period is forfeited.
   ANCHOR_RESULT_SOURCE_V1_LATE_EXPIRED = 9;
+  // Consensus-validator mode (audit_mode 0 or 1): an auditor's
+  // MsgSubmitAuditKeyComplaint proved that the Worker encrypted an invalid or
+  // mismatched epoch key in its on-chain key-package manifest. Final REJECT
+  // for every still-open task bound to that manifest hash (already-finalized
+  // tasks are never mutated).
+  ANCHOR_RESULT_SOURCE_V1_AUDIT_KEY_COMPLAINT = 10;
 }
 
-// AnchorVoteTallyV1 is the running validator-vote tally of one anchor audit, in
-// units of staking voting power as of the last validator-set update.
+// AnchorVoteTallyV1 is the running validator-vote tally of one anchor audit.
+// Plaintext tasks (PAYLOAD_MODE_V1_PLAINTEXT) use live staking voting power as
+// of the last validator-set update; encrypted tasks (PAYLOAD_MODE_V1_ENCRYPTED)
+// weight each vote strictly by the validator's frozen voting power in
+// AnchorKeyPackageManifestState.recipient_powers at recipient_set_height, with
+// total_power fixed to recipient_set_total_bonded_power (matching the >= 2/3
+// frozen total-bonded-power finality threshold).
 message AnchorVoteTallyV1 {
   // pass_power is the summed voting power of PASS votes.
   uint64 pass_power = 1;
@@ -95,7 +114,8 @@ message AnchorVoteTallyV1 {
   uint64 reject_power = 2;
   // no_verdict_power is the summed voting power of NO_VERDICT votes.
   uint64 no_verdict_power = 3;
-  // total_power is the last total bonded voting power at the latest vote.
+  // Plaintext tasks: last total bonded voting power at the latest vote.
+  // Encrypted tasks: frozen AnchorKeyPackageManifestState.recipient_set_total_bonded_power.
   uint64 total_power = 4;
   // vote_count is the number of recorded votes.
   uint32 vote_count = 5;
@@ -150,13 +170,26 @@ enum AnchorTimeoutReasonV1 {
   ANCHOR_TIMEOUT_REASON_V1_OPENING_DEADLINE = 1;
   // proof_deadline_height passed without a recorded proof.
   ANCHOR_TIMEOUT_REASON_V1_PROOF_DEADLINE = 2;
-  // A panel round closed with a quorum of UNAVAILABLE reveals.
+  // A panel round closed with a quorum of UNAVAILABLE reveals (including
+  // encrypted panel-mode peer-package mismatch reveals).
   ANCHOR_TIMEOUT_REASON_V1_PANEL_UNAVAILABLE = 3;
   // The panel could not be formed or closed without a decision.
   ANCHOR_TIMEOUT_REASON_V1_PANEL_INCONCLUSIVE = 4;
   // Two-step sampling (sampling_mode 1): list_deadline_height passed without
   // a recorded commitment list.
   ANCHOR_TIMEOUT_REASON_V1_LIST_DEADLINE = 5;
+  // Verifier panel (audit_mode 2, encrypted orders): key_delivery_deadline_height
+  // passed without a valid MsgSubmitAnchorEpochKeyPackages submission, or a
+  // drawn member proved a wrong epoch key package via MsgSubmitAuditKeyComplaint.
+  ANCHOR_TIMEOUT_REASON_V1_KEY_DELIVERY_DEADLINE = 6;
+}
+
+// AnchorTaskPositionVerdictsV1 scopes per-position verdicts to one member task
+// of an encrypted epoch-shared anchor panel round so a panel REJECT pinpoints
+// the exact failing task(s) and position(s) across the epoch.
+message AnchorTaskPositionVerdictsV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated AnchorPositionVerdictV1 verdicts = 2 [(gogoproto.nullable) = false];
 }
 
 // AnchorPanelVoteState is one panel member's vote in one round.
@@ -165,12 +198,22 @@ message AnchorPanelVoteState {
   // PASS, REJECT or UNAVAILABLE.
   AnchorVerdictV1 verdict = 2;
   uint64 height = 3;
+  // Legacy single-task panel rounds: position verdicts for the single task.
+  // Empty on encrypted epoch-shared panel rounds (which populate task_verdicts).
   repeated AnchorPositionVerdictV1 verdicts = 4 [(gogoproto.nullable) = false];
+  // Encrypted epoch-shared panel rounds: per-task position verdicts in
+  // AnchorPanelRoundState.member_task_ids order. Empty for UNAVAILABLE votes
+  // and legacy single-task rounds.
+  repeated AnchorTaskPositionVerdictsV1 task_verdicts = 5 [(gogoproto.nullable) = false];
 }
 
-// AnchorPanelRoundState is one round of three Verifiers drawn for a selected
-// audit. panel_round increases by one with every round opened for the task and
-// is never reused, so a hand-raise or a vote names exactly one round.
+// AnchorPanelRoundState is one round of k drawn Verifiers (configured by
+// frozen anchor_panel_size; underfilled draws permit 2 <= k < anchor_panel_size,
+// while k < 2 closes NO_VERDICT without drawing). Effective quorum for draw
+// size k is Q(k) = ceil(2 * k / 3), and the minimum-stake-backed REJECT
+// threshold is Q_stake(k) = Q(k). panel_round increases by one with every round
+// opened for the task and is never reused, so a hand-raise or a vote names
+// exactly one round.
 message AnchorPanelRoundState {
   uint32 panel_round = 1;
   AnchorPanelRoundKindV1 kind = 2;
@@ -181,13 +224,20 @@ message AnchorPanelRoundState {
   // Height the members were drawn at; zero until drawn.
   uint64 assignment_height = 5;
   // Last height at which a member's vote is accepted; zero until drawn.
+  // Plaintext panel rounds set assignment_height + anchor_panel_vote_window_blocks.
+  // Encrypted panel rounds set key_delivery_deadline_height +
+  // anchor_panel_vote_window_blocks so Verifiers always receive the full voting
+  // window after key_delivery_deadline_height.
   uint64 vote_deadline_height = 6;
   // Drawn operators in draw order.
   repeated string members = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   repeated AnchorPanelVoteState votes = 8 [(gogoproto.nullable) = false];
-  // PASS, REJECT or UNAVAILABLE when a quorum agreed; NO_VERDICT when the
-  // round closed without two equal votes or without a full panel; UNSPECIFIED
-  // while the round is open.
+  // PASS, REJECT or UNAVAILABLE when at least Q(k) = ceil(2 * len(members) / 3)
+  // members agreed (and for encrypted epoch REJECT, at least one member task
+  // individually reached Q(k) backed task-level REJECT votes); NO_VERDICT when
+  // the round closed without Q(k) equal votes, without at least 2 drawn
+  // members, or when backed REJECT votes split across tasks with no single task
+  // reaching Q(k); UNSPECIFIED while the round is open.
   AnchorVerdictV1 result = 9;
   uint64 closed_height = 10;
   // Commitment over the drawn members, as VerifierAssignmentState carries it.
@@ -195,16 +245,57 @@ message AnchorPanelRoundState {
   // Fee paid to the members of this round who voted, in fee-denom atomic units.
   string panel_fee = 12;
   // One entry per member, in members order, frozen at the draw: whether the
-  // member's effective active bond in its candidate fact reached the task's
-  // minimum stake snapshot. A REJECT quorum stands only when at least two of
-  // the members that revealed REJECT have true here. Empty for a round drawn
-  // before the field existed, when every member had to meet the minimum stake;
-  // every member then counts as meeting it. Otherwise its length equals the
-  // length of members.
+  // member's effective active bond in its candidate fact reached the required
+  // minimum stake snapshot (the task's minimum stake snapshot on single-task
+  // rounds, or max_{m in epoch}(m.min_stake_snapshot) on merged encrypted
+  // epoch-shared panel rounds so one boolean per voter is exact across every
+  // member task in the epoch). A REJECT quorum stands only when at least
+  // Q_stake(k) = Q(k) = ceil(2 * len(members) / 3) of the members revealing
+  // REJECT have true here. Empty for a round drawn before the field existed,
+  // when every member had to meet the minimum stake; every member then counts
+  // as meeting it. Otherwise its length equals the length of members.
   repeated bool member_min_stake_met = 13;
-  // The round reached a REJECT quorum without two such members and closed as
-  // NO_VERDICT instead.
+  // The round reached a REJECT quorum without Q_stake(k) minimum-stake-backed
+  // REJECT votes and closed as NO_VERDICT instead.
   bool reject_unbacked = 14;
+  // Encrypted audits only: one 65-byte uncompressed SEC1 P-256 recipient public
+  // key per drawn member in members order, frozen from each member's
+  // VerifierHandraiseV1 at panel draw. Empty for plaintext audits.
+  repeated bytes member_recipient_pubkeys = 15 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Merged epoch manifest hash audited by this panel round so one configured
+  // panel covers all member tasks of one epoch. Absent on legacy single-task
+  // plaintext panel rounds.
+  optional bytes epoch_manifest_hash = 16 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted audits only: assignment_height + verifier_key_delivery_blocks,
+  // the last height at which MsgSubmitAnchorEpochKeyPackages is accepted for
+  // this round. Zero for plaintext audits.
+  uint64 key_delivery_deadline_height = 17;
+  // Encrypted audits only: hash of the validated AnchorKeyPackageManifestV1
+  // submitted for this panel round. Absent until delivered and on plaintext.
+  optional bytes key_package_manifest_hash = 18 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Height at which valid epoch key packages were recorded for this round;
+  // zero until delivered.
+  uint64 key_delivery_height = 19;
+  // Encrypted epoch-shared audits only: canonical list of member task_ids
+  // frozen atomically in ONE MsgSubmitAnchorProof transaction (sorted strictly
+  // ascending by raw 32-byte task_id, capped by max_anchor_epoch_members; all
+  // members share winner_worker, audit_mode == 2, (model_id, profile_version),
+  // epoch_manifest_hash, epoch_key_commitment, worker_proof_hash, and frozen
+  // panel configuration). Zero post-creation joins are permitted.
+  repeated bytes member_task_ids = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted epoch-shared audits only: TRUEOPEN_ANCHOR_EPOCH_AUDIT_SCOPE_V1
+  // digest frozen at assignment_height over (chain_id, epoch_manifest_hash,
+  // worker_proof_hash, sorted member (task_id, opening_hash,
+  // material_key_commitment)). Panel ProofVerdictResultV1.opening_hash binds
+  // this digest so every vote cryptographically covers all frozen members.
+  // Absent until drawn and on plaintext audits.
+  optional bytes epoch_audit_scope_hash = 21 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted audits only: per-epoch key commitment frozen onto this panel
+  // round alongside epoch_manifest_hash so historical rounds preserve the
+  // epoch_key_commitment binding even if the panel times out before
+  // MsgSubmitAnchorEpochKeyPackages and a late proof uses a fresh epoch.
+  // Absent on plaintext audits.
+  optional bytes epoch_key_commitment = 22 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // AnchorAuditState is the per-task record of the anchor commitment audit
@@ -335,8 +426,9 @@ message AnchorAuditState {
   // Hash of the Worker's commitment list (docs/ANCHOR_TWO_STEP_SAMPLING_V1.md).
   // Empty until recorded; the first accepted value is final.
   bytes commitment_list_hash = 82 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // Size of the list in bytes: 32 x rows, rows being the chain's own row
-  // count of the task (prompt + generated - 1).
+  // Size of the list in bytes: 32 x rows on plaintext tasks, or the exact
+  // AES-256-GCM segmented ciphertext length (32*rows + 16*max(1, ceil(32*rows/65536)))
+  // on encrypted tasks, where rows is the chain's row count (prompt + generated - 1).
   uint64 commitment_list_size_bytes = 83;
   // Where the list can be fetched: an http:// or https:// URL under da_uri_prefix.
   string commitment_list_uri = 84;
@@ -353,6 +445,37 @@ message AnchorAuditState {
   // Height at which positions were written. opening_deadline_height and
   // proof_deadline_height count from it.
   uint64 positions_height = 89;
+
+  // Fields 90-94: encrypted anchor-audit commitments and epoch-shared panel
+  // metadata. All absent/zero on plaintext tasks and before recording.
+
+  // Per-task anchor material key commitment recorded by MsgSubmitAnchorOpening
+  // (TRUEOPEN_DATA_KEY_COMMITMENT_V1 with usage ANCHOR_MATERIAL). Immutable
+  // once accepted (late opening attempt 1 reuses the same K_mat under disjoint
+  // artifact_index 3 so anchor_commit and commitment_list remain decryptable).
+  optional bytes material_key_commitment = 90 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Per-epoch key commitment recorded by MsgSubmitAnchorProof
+  // (TRUEOPEN_DATA_KEY_COMMITMENT_V1 with usage ANCHOR_EPOCH).
+  optional bytes epoch_key_commitment = 91 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Consensus-validator mode only: snapshot height of the validator set and
+  // AuditRecipientKeyState entries used to seal epoch_key_commitment. Zero in
+  // panel mode and on plaintext tasks.
+  uint64 recipient_set_height = 92;
+  // Hash of the active on-chain AnchorKeyPackageManifestV1 (recorded with
+  // MsgSubmitAnchorProof in validator mode, or updated per panel round by
+  // MsgSubmitAnchorEpochKeyPackages in panel mode). Absent until delivered.
+  optional bytes key_package_manifest_hash = 93 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Panel mode epoch-shared audit: canonical lead task_id owning the shared
+  // Verifier panel round for all tasks sharing (winner_worker,
+  // epoch_manifest_hash, epoch_key_commitment, worker_proof_hash). Equals
+  // task_id on the lead task itself; absent on plaintext per-task panel audits.
+  optional bytes panel_lead_task_id = 94 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted audits only: 48-byte AES-256-GCM ciphertext wrapping this task's
+  // 32-byte K_mat under K_epoch (nonce = uint32_be(2) || uint64_be(member_index),
+  // AAD = TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1). Stored per atomically
+  // frozen member on chain so no unjoined task's K_mat can ever be wrapped or
+  // disclosed upon K_epoch release. Absent on plaintext tasks.
+  optional bytes wrapped_material_key = 95 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // AnchorVoteKeyState delegates anchor votes of one validator to a hot vote address,
@@ -382,6 +505,14 @@ message MsgSubmitAnchorOpening {
   string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // anchor_commit_uri locates the anchor_commit artifact in DA (ADR-0040 v6).
   string anchor_commit_uri = 7;
+  // Encrypted tasks only: non-zero 32-byte TRUEOPEN_DATA_KEY_COMMITMENT_V1 over
+  // the per-task anchor material key (usage ANCHOR_MATERIAL, evidence_kind 5).
+  // Must be absent on plaintext tasks. Immutable once recorded; a late opening
+  // (attempt 1) MUST reuse the same K_mat under disjoint artifact_index 3
+  // ("anchor_opening:1") so anchor_commit (index 0) and commitment_list (index 1)
+  // remain decryptable under the single K_mat wrapped on chain in
+  // AnchorAuditState.wrapped_material_key.
+  optional bytes material_key_commitment = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MsgSubmitAnchorOpeningResponse defines the MsgSubmitAnchorOpeningResponse wire type.
@@ -389,9 +520,34 @@ message MsgSubmitAnchorOpeningResponse {
   shared.v1.MutationStatusV1 status = 1;
 }
 
+// AnchorEpochAdditionalMemberV1 names an additional member task submitted
+// atomically together with the lead task in one encrypted MsgSubmitAnchorProof
+// transaction so epoch membership freezes all-or-nothing in one block and each
+// frozen member carries its own 48-byte K_epoch-wrapped material key on chain.
+message AnchorEpochAdditionalMemberV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes opening_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // 48-byte AES-256-GCM ciphertext wrapping this member's 32-byte K_mat under
+  // K_epoch (nonce = uint32_be(2) || uint64_be(member_index), AAD =
+  // TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1).
+  bytes wrapped_material_key = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
 // MsgSubmitAnchorProof records the Worker's proof package over its recorded
 // opening: the proof hash, its size and where it can be fetched. The outer
 // Cosmos signer is the winner Worker's current service address.
+//
+// Encrypted tasks (PAYLOAD_MODE_V1_ENCRYPTED) submit ALL member tasks sharing
+// epoch_manifest_hash atomically in ONE MsgSubmitAnchorProof (with task_id as
+// the lowest raw 32-byte task_id and additional_epoch_members strictly
+// ascending by raw 32-byte task_id; total members <= max_anchor_epoch_members).
+// If any member fails validation, the entire transaction reverts. Once
+// accepted, epoch membership is immediately frozen per worker_operator_address
+// (no later attachment may reference (worker_operator_address,
+// epoch_manifest_hash), and (worker_operator_address, epoch_key_commitment) is
+// uniquely bound 1-to-1 to epoch_manifest_hash in AnchorEpochKeyLockState
+// across all encrypted epochs of that Worker, preventing cross-Worker
+// preemption while preserving uniqueness across panel timeouts and late proofs).
 // MsgSubmitAnchorProof defines the MsgSubmitAnchorProof wire type.
 message MsgSubmitAnchorProof {
   option (cosmos.msg.v1.signer) = "submitter_address";
@@ -399,14 +555,57 @@ message MsgSubmitAnchorProof {
 
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes opening_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Plaintext tasks: SHA-256 of the plaintext proof package.
+  // Encrypted tasks: SHA-256 of the K_epoch-encrypted proof_package ciphertext
+  // stored in DA (plaintext proof hash is inside encrypted AnchorEpochManifestV1).
   bytes proof_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Plaintext tasks: plaintext proof byte length.
+  // Encrypted tasks: exact K_epoch-encrypted ciphertext byte length in DA.
   uint64 proof_size_bytes = 4;
   string proof_uri = 5;
   string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // epoch_manifest_hash is sha256 of the canonical epoch manifest (ADR-0040 v6).
+  // Plaintext tasks: SHA-256 of canonical plaintext epoch manifest.
+  // Encrypted tasks: SHA-256 of the K_epoch-encrypted AnchorEpochManifestV1
+  // ciphertext stored in DA.
   bytes epoch_manifest_hash = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // epoch_manifest_uri locates the epoch manifest in DA.
   string epoch_manifest_uri = 8;
+  // Encrypted tasks only: non-zero 32-byte TRUEOPEN_DATA_KEY_COMMITMENT_V1 over
+  // the per-epoch key (usage ANCHOR_EPOCH, evidence_kind 5). Required in both
+  // consensus-validator mode and Verifier-panel mode for encrypted tasks; must
+  // be absent on plaintext tasks. Uniquely bound 1-to-1 per
+  // worker_operator_address to epoch_manifest_hash in AnchorEpochKeyLockState:
+  // reusing an already-recorded (worker_operator_address, epoch_key_commitment)
+  // with a different epoch_manifest_hash is strictly refused (scoping per
+  // Worker prevents cross-Worker mempool preemption).
+  optional bytes epoch_key_commitment = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted tasks in consensus-validator mode (audit_mode 0 or 1) only:
+  // validator-set snapshot height satisfying
+  // max_{m in epoch}(m.sample_height) <= recipient_set_height <= tx_height.
+  // Must be zero in panel mode and on plaintext tasks.
+  uint64 recipient_set_height = 10;
+  // Encrypted tasks in consensus-validator mode only: canonical
+  // TRUEOPEN_ANCHOR_KEY_PACKAGE_MANIFEST_V1 hash of the epoch's validator
+  // key-package manifest. Must be absent in panel mode (where key packages are
+  // submitted after panel draw via MsgSubmitAnchorEpochKeyPackages) and on
+  // plaintext tasks.
+  optional bytes key_package_manifest_hash = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted tasks in consensus-validator mode only: full key-package manifest
+  // submitted atomically with the epoch proof transaction. Must be absent in
+  // panel mode and on plaintext tasks.
+  optional AnchorKeyPackageManifestV1 key_package_manifest = 12;
+  // Encrypted tasks only: additional member tasks sharing this exact
+  // epoch_manifest_hash and proof_hash, strictly sorted ascending by raw
+  // 32-byte task_id with every entry > task_id (total members = 1 +
+  // len(additional_epoch_members) <= max_anchor_epoch_members). In panel mode,
+  // all members MUST share the same (model_id, profile_version) so drawn panel
+  // eligibility covers every member task. Must be empty on plaintext tasks.
+  repeated AnchorEpochAdditionalMemberV1 additional_epoch_members = 13 [(gogoproto.nullable) = false];
+  // Encrypted tasks only: 48-byte AES-256-GCM ciphertext wrapping the lead
+  // task's 32-byte K_mat under K_epoch (nonce = uint32_be(2) || uint64_be(0),
+  // AAD = TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1). Must be absent on
+  // plaintext tasks.
+  optional bytes wrapped_material_key = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // MsgSubmitAnchorProofResponse defines the MsgSubmitAnchorProofResponse wire type.
@@ -429,10 +628,14 @@ message MsgSubmitAnchorCommitmentList {
   option (amino.name) = "trueopen/x/task/MsgSubmitAnchorCommitmentList";
 
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // list_hash is defined in docs/ANCHOR_TWO_STEP_SAMPLING_V1.md. The chain
+  // list_hash is TRUEOPEN_ANCHOR_KV_LIST_V1 on plaintext tasks (see
+  // docs/ANCHOR_TWO_STEP_SAMPLING_V1.md), or TRUEOPEN_SALTED_ANCHOR_KV_LIST_V1
+  // on encrypted tasks (see docs/CONTENT_ENCRYPTION_CONTRACT_V1.md). The chain
   // stores it as an opaque 32-byte value and never reads the list.
   bytes list_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // list_size_bytes must equal 32 x the chain's row count of the task.
+  // list_size_bytes must equal 32 x rows on plaintext tasks, or the exact
+  // AES-256-GCM segmented ciphertext length
+  // (32*rows + 16*max(1, ceil(32*rows/65536))) on encrypted tasks.
   uint64 list_size_bytes = 3;
   // list_uri locates the list; it must lie under the audit's da_uri_prefix.
   string list_uri = 4;
@@ -471,10 +674,14 @@ message MsgSubmitAnchorAuditResultResponse {
 // MsgSubmitAnchorValidatorVote is a bonded consensus validator's verdict on the Worker's
 // recorded anchor proof (ADR-0040 v4). The signer must be the validator operator's account
 // or the vote address it registered with MsgRegisterAnchorVoteKey (v6).
-// The verdict is final once PASS or REJECT holds >= 2/3 of the last bonded voting power.
-// UNAVAILABLE is accepted only in the second half of the verdict window, is only
-// counted at verdict_deadline_height (see ANCHOR_VERDICT_V1_UNAVAILABLE), and a
-// validator may replace its own UNAVAILABLE vote with PASS or REJECT before then.
+// Plaintext tasks tally votes against live bonded voting power (final once PASS or REJECT
+// holds >= 2/3 of the last bonded voting power). Encrypted tasks accept votes only from
+// validators covered in AnchorKeyPackageManifestState.manifest.entries and tally strictly
+// against frozen AnchorKeyPackageManifestState.recipient_powers and
+// recipient_set_total_bonded_power. UNAVAILABLE is accepted only in the second half of the
+// verdict window, is only counted at verdict_deadline_height (see
+// ANCHOR_VERDICT_V1_UNAVAILABLE), and a validator may replace its own UNAVAILABLE vote
+// with PASS or REJECT before then.
 message MsgSubmitAnchorValidatorVote {
   option (cosmos.msg.v1.signer) = "submitter_address";
   option (amino.name) = "trueopen/x/task/MsgSubmitAnchorValidatorVote";

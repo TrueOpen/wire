@@ -6,6 +6,7 @@ import "cosmos_proto/cosmos.proto";
 import "nexus/v1/sdk_auth.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
+import "task/v1/encryption.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/open_verify.proto";
 
@@ -91,6 +92,27 @@ message DispatchInputResponseV1 {
   // service key cutover; verified by this nonce, never re-signed. A new live copy
   // is accepted only while the Builder's current key is ACTIVE.
   uint64 service_authorization_nonce = 9;
+  // Encrypted orders only: TRUEOPEN_KEY_PACKAGE_V1 digest of key_package,
+  // REQUIRED on EVERY chunk (chunk_index >= 0) of an encrypted order and
+  // included in builder_service_signature. Must be absent on plaintext orders.
+  optional bytes key_package_hash = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted orders only, carried on chunk_index 0 only: the input HPKE key
+  // package committed by key_package_hash. Excluded from the signing preimage
+  // because key_package_hash binds it.
+  optional task.v1.KeyPackageV1 key_package = 11;
+  // Encrypted orders only, carried on chunk_index 0 only: compact
+  // Builder-signed delivery receipt used for on-chain compensation claims,
+  // double-dispatch challenges, and false-unavailable evidence. Excluded from
+  // the DispatchInputResponseV1 signing preimage (carries its own signature).
+  optional task.v1.BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 12;
+  // Encrypted orders only, carried on chunk_index 0 only: user-signed
+  // post-encryption SaltedGenerationParamsAttestationV1 forwarded from
+  // OpenTaskHeader so the Worker verifies order_digest == ticket.task_hash,
+  // salted_generation_params_digest against decrypted EncryptedInputEnvelopeV1,
+  // and redacted parameter projection before executing inference. Excluded from
+  // the DispatchInputResponseV1 signing preimage (carries its own user EIP-712
+  // signature bound to order_digest).
+  optional task.v1.SaltedGenerationParamsAttestationV1 salted_generation_params_attestation = 13;
 }
 // DispatchRevokeReasonV1 is closed; Phase 1 only permits pre-acceptance RBF.
 enum DispatchRevokeReasonV1 {
@@ -234,6 +256,10 @@ message DispatchStreamFrameV1 {
     VerifyResultSubmittedNoticeV1 verify_result_submitted = 16;
     StreamAckV1 ack = 17;
     StreamKeepaliveV1 keepalive = 18;
+    task.v1.InputReadyAckV1 input_ready_ack = 19;
+    task.v1.InputUnavailableClaimV1 input_unavailable_claim = 20;
+    task.v1.VerifierKeyPackageManifestV1 verifier_key_manifest = 21;
+    task.v1.BuilderKeyPackageReceiptV1 builder_key_receipt = 22;
   }
 }
 

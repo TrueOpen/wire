@@ -5,6 +5,7 @@ package task.v1;
 import "google/api/annotations.proto";
 import "task/v1/anchor.proto";
 import "task/v1/anchor_panel.proto";
+import "task/v1/encryption.proto";
 import "task/v1/query_dispatch.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
@@ -218,6 +219,26 @@ service Query {
   // DispatchCompensationClaimsByBuilder pages claims pending that Builder's rebuttal.
   rpc DispatchCompensationClaimsByBuilder(QueryDispatchCompensationClaimsByBuilderRequest) returns (QueryDispatchCompensationClaimsByBuilderResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/builder/{builder_address}/dispatch_compensation_claims";
+  }
+
+  // AuditRecipientKey returns one consensus validator's audit recipient key at a height.
+  rpc AuditRecipientKey(QueryAuditRecipientKeyRequest) returns (QueryAuditRecipientKeyResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/audit_recipient_key/{validator_operator_address}";
+  }
+
+  // AuditRecipientKeys pages over consensus validator audit recipient keys active at a height.
+  rpc AuditRecipientKeys(QueryAuditRecipientKeysRequest) returns (QueryAuditRecipientKeysResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/audit_recipient_keys";
+  }
+
+  // AnchorKeyPackageManifest returns one persisted on-chain anchor epoch key-package manifest.
+  rpc AnchorKeyPackageManifest(QueryAnchorKeyPackageManifestRequest) returns (QueryAnchorKeyPackageManifestResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/anchor_key_package_manifest/{manifest_hash}";
+  }
+
+  // KeyComplaint returns one resolved key-complaint record.
+  rpc KeyComplaint(QueryKeyComplaintRequest) returns (QueryKeyComplaintResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/key_complaint/{complaint_id}";
   }
 }
 

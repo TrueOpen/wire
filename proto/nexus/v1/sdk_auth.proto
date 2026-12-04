@@ -34,7 +34,7 @@ option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
 //     max_session_grant_blocks is off-chain configuration that every Task
 //     Builder must set to the same value;
 //   - the request is in the session-allowed set: OpenTask, ResumeOutput, GetDispatchRoster, SubscribeOutput,
-//     AckOutput, GetTaskEvents and PrepareChallenge on SDKRequestEnvelopeV2,
+//     AckOutput, GetTaskEvents, PrepareChallenge, SubscribeDispatchOffers and DeliverInputKey on SDKRequestEnvelopeV2,
 //     and GetTaskDataMetadata and FetchTaskData of an OUTPUT object on
 //     TaskDataRequestAuthV1. Every other request must be signed by the wallet
 //     directly and is rejected when it carries a grant;
@@ -64,7 +64,8 @@ message SessionGrantV1 {
 }
 
 // SDKRequestEnvelopeV2 authenticates a user request to Builder Ingress:
-// OpenTask, ResumeOutput, GetDispatchRoster, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
+// OpenTask, ResumeOutput, GetDispatchRoster, SubscribeOutput, AckOutput,
+// GetTaskEvents, PrepareChallenge, SubscribeDispatchOffers and DeliverInputKey. It
 // carries no Task input, output or evidence.
 //
 // The signature is EIP-712 under the SDK Request domain
@@ -168,8 +169,10 @@ message SessionGrantV1 {
 //
 // body_digest is H_FIELDS_V1 under the body domain of the method called:
 // TRUEOPEN_SDK_BODY_OPEN_TASK_V1, TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
-// TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1 or
-// TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1 (registry/v1/domains.json lists the
+// TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1,
+// TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1,
+// TRUEOPEN_SDK_BODY_SUBSCRIBE_DISPATCH_OFFERS_V1 or
+// TRUEOPEN_SDK_BODY_DELIVER_INPUT_KEY_V1 (registry/v1/domains.json lists the
 // fields).
 //
 // Replay key: request_domain \x00 chain_id \x00 signer_address \x00 hex(request_nonce),

@@ -133,6 +133,12 @@ message TaskOrderV3 {
   uint32 profile_version = 7;
   shared.v1.TaskType task_type = 8;
   bytes input_hash = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // On PAYLOAD_MODE_V1_ENCRYPTED orders, input_size_bytes MUST satisfy
+  // 16 <= input_size_bytes <= max_worker_evidence_bytes_v1 at both OpenTask
+  // and MsgRecordDispatch admission (and governance MUST NOT decrease
+  // max_worker_evidence_bytes_v1 while encryption is active) so any valid
+  // encrypted order's ciphertext always fits within delayed
+  // MsgSubmitFalseInputUnavailableEvidence filings.
   uint64 input_size_bytes = 10;
   uint32 input_bucket = 11;
   uint32 output_budget_bucket = 12;

@@ -13,13 +13,32 @@ option go_package = "github.com/TrueOpen/node/x/task/types";
 // MsgSubmitInferReceipt. Field numbers, types and order are frozen by
 // the wire API; the same order is the length-framed preimage of
 //
+// Plaintext orders (PAYLOAD_MODE_V1_PLAINTEXT) use:
 //   infer_receipt_hash = infer_receipt_signing_digest =
 //     H_FIELDS_V1("TRUEOPEN_INFER_RECEIPT_V3", schema_version, chain_id, task_id,
 //       task_hash, worker_operator_address, service_authorization_nonce,
 //       generation_params_digest, output_hash, output_size_bytes,
 //       evidence_commitments_hash, expiry_height, generated_token_count,
 //       output_leaf_count, output_key_commitment, worker_token_key_commitment,
-//       worker_value_key_commitment, ciphertext_output_root)
+//       worker_value_key_commitment, ciphertext_output_root,
+//       dispatch_ticket_hash)
+// with output_stream_header_digest absent and
+// output_stream_header_service_authorization_nonce == 0.
+//
+// Encrypted orders (PAYLOAD_MODE_V1_ENCRYPTED) use:
+//   infer_receipt_hash = infer_receipt_signing_digest =
+//     H_FIELDS_V1("TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1", schema_version,
+//       chain_id, task_id, task_hash, worker_operator_address,
+//       service_authorization_nonce, generation_params_digest, output_hash,
+//       output_size_bytes, evidence_commitments_hash, expiry_height,
+//       generated_token_count, output_leaf_count, output_key_commitment,
+//       worker_token_key_commitment, worker_value_key_commitment,
+//       ciphertext_output_root, dispatch_ticket_hash,
+//       output_stream_header_digest,
+//       uint64_be(output_stream_header_service_authorization_nonce))
+// so the Worker itself cryptographically commits to the exact accepted output
+// stream header and upload key generation, preventing a relayer from freezing
+// an alternate header.
 //
 // Note that service_signature (field 12) is excluded and that
 // evidence_commitments_hash is NOT a wire field: it is derived by the Keeper from
@@ -45,7 +64,15 @@ message InferReceiptV3 {
   string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 service_authorization_nonce = 6;
   bytes generation_params_digest = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Plaintext orders: final TRUEOPEN_OUTPUT_MMR_V1 root over UTF-8 output chunks.
+  // Encrypted orders (PAYLOAD_MODE_V1_ENCRYPTED): MUST equal
+  // ciphertext_output_root (final TRUEOPEN_CIPHERTEXT_OUTPUT_MMR_V1 root over
+  // encrypted output frames) so no plaintext output fingerprint appears on chain.
   bytes output_hash = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Plaintext orders: total UTF-8 output byte length.
+  // Encrypted orders: total byte length of the encrypted output frames.
+  // Note: V1 AES-256-GCM framing is unpadded, so output_size_bytes -
+  // 16 * output_leaf_count equals the exact total plaintext output byte length.
   uint64 output_size_bytes = 9;
   repeated EvidenceCommitmentV1 required_evidence_commitments = 10 [(gogoproto.nullable) = false];
   uint64 expiry_height = 11;
@@ -61,6 +88,12 @@ message InferReceiptV3 {
   bytes ciphertext_output_root = 18 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 
   bytes dispatch_ticket_hash = 19 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted tasks (PAYLOAD_MODE_V1_ENCRYPTED) only: exact
+  // TRUEOPEN_OUTPUT_STREAM_HEADER_V1 digest of the accepted output stream header
+  // and its upload service_authorization_nonce, signed inside
+  // TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1. Absent/zero on plaintext tasks.
+  optional bytes output_stream_header_digest = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 output_stream_header_service_authorization_nonce = 21;
 }
 
 // evidence_commitments_hash is the Keeper-derived commitment over
@@ -169,4 +202,16 @@ message InferReceiptState {
   bytes worker_token_key_commitment = 17 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes worker_value_key_commitment = 18 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes ciphertext_output_root = 19 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Frozen from accepted InferReceiptV3.service_authorization_nonce so
+  // MsgSubmitOutputKeyComplaint bounds the Worker's output stream header key
+  // generation across service key rotation.
+  uint64 service_authorization_nonce = 20;
+  // Encrypted tasks only: frozen from the verified OutputStreamHeaderProofV1
+  // submitted with MsgSubmitInferReceipt so MsgSubmitOutputKeyComplaint binds
+  // strictly to the accepted stream header and retains its verified signer
+  // pubkey across later service key rotations. Absent/zero on plaintext tasks.
+  optional bytes output_stream_header_digest = 21 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes output_key_package_hash = 22 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 output_stream_header_service_authorization_nonce = 23;
+  optional bytes output_stream_header_signer_pubkey = 24 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }

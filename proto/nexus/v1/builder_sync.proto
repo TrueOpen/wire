@@ -7,6 +7,7 @@ import "nexus/v1/dispatch.proto";
 import "nexus/v1/ingress.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
+import "task/v1/encryption.proto";
 import "task/v1/msg_assignment.proto";
 
 option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
@@ -115,7 +116,18 @@ message BuilderSyncInputChunkV1 {
 }
 
 // BuilderSyncAttemptV1 publishes a ticket and each outcome transition.
-// UNSPECIFIED denotes an outstanding ticket, never a retained chain outcome.
+// UNSPECIFIED (0) denotes an outstanding ticket, never a retained chain
+// outcome. On encrypted orders (PAYLOAD_MODE_V1_ENCRYPTED):
+//   - Prior to DispatchAcceptV1, an outstanding attempt syncs with
+//     outcome = UNSPECIFIED (0) and accept absent.
+//   - Once DispatchAcceptV1 arrives and prior to InputReadyAckV1, that
+//     provisional acceptance MUST be synced with outcome = UNSPECIFIED (0)
+//     carrying accept (field 6).
+//   - An encrypted attempt transitions from UNSPECIFIED (0) to ACCEPTED (1)
+//     ONLY once InputReadyAckV1 is verified, or from UNSPECIFIED (0) to
+//     NO_KEY_DELIVERED (6), INPUT_UNAVAILABLE (7), REJECTED (2), or pre-accept
+//     TIMEOUT (3). Once any nonzero outcome is synced for a ticket, it is
+//     immutable.
 message BuilderSyncAttemptV1 {
   task.v1.DispatchTicketV1 ticket = 1;
   bool sent = 2;
@@ -126,6 +138,11 @@ message BuilderSyncAttemptV1 {
   optional task.v1.DispatchAcceptV1 late_accept = 5;
   // Required for ACCEPTED. Other known proofs never rewrite chain authority.
   optional task.v1.DispatchAcceptV1 accept = 6;
+  // Required for INPUT_UNAVAILABLE (encrypted orders only): Worker-signed
+  // InputUnavailableClaimV1 substantiating the attempt's recorded digest.
+  // Absent on plaintext attempts and omitted from TRUEOPEN_NEXUS_BUILDER_SYNC_V1
+  // when absent.
+  optional task.v1.InputUnavailableClaimV1 input_unavailable_claim = 7;
 }
 
 // BuilderSyncRecordV1 may contain an unfinished record with no accepted winner.
@@ -143,10 +160,19 @@ message BuilderSyncOrderV1 {
 // BuilderSyncOutputV1 is the admitted winner's output only. The receiver must
 // already hold, or apply earlier in this batch, the admitted order item. Frames
 // retain their Worker signatures and ticket scope; a replica never re-signs them.
+// On encrypted tasks, output_stream_header and output_key_package are carried
+// together so replicated Builders serve identical decryption and complaint
+// material; on plaintext tasks both are absent and omitted from
+// TRUEOPEN_NEXUS_BUILDER_SYNC_V1.
 message BuilderSyncOutputV1 {
   bytes dispatch_ticket_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   task.v1.DispatchTicketV1 winner_ticket = 2;
   bytes dispatch_accept_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   repeated OutputChunkV1 chunks = 4;
   optional OutputFinV1 fin = 5;
+  // Encrypted tasks only: Worker-signed output stream header proof and HPKE
+  // output key package. Must be present together on encrypted tasks and both
+  // absent on plaintext tasks.
+  optional task.v1.OutputStreamHeaderProofV1 output_stream_header = 6;
+  optional task.v1.KeyPackageV1 output_key_package = 7;
 }

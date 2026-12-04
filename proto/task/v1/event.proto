@@ -12,6 +12,7 @@ import "task/v1/anchor.proto";
 import "task/v1/assignment.proto";
 import "task/v1/deadline.proto";
 import "task/v1/dispatch_event.proto";
+import "task/v1/encryption.proto";
 import "task/v1/settlement.proto";
 import "task/v1/value_evidence.proto";
 
@@ -409,6 +410,12 @@ message TaskProtocolEventPayloadV1 {
     EventSessionWithdrawEffective session_withdraw_effective = 140;
     EventSessionKeyChangeRequested session_key_change_requested = 141;
     EventOrderCancelRequested order_cancel_requested = 142;
+    EventAuditRecipientKeyRegistered audit_recipient_key_registered = 160;
+    EventAnchorEpochKeyPackagesRecorded anchor_epoch_key_packages_recorded = 161;
+    EventAuditKeyComplaintResolved audit_key_complaint_resolved = 162;
+    EventFalseInputUnavailableRecorded false_input_unavailable_recorded = 163;
+    EventOutputKeyComplaintResolved output_key_complaint_resolved = 164;
+    EventVerifierKeyComplaintResolved verifier_key_complaint_resolved = 165;
   }
 }
 
