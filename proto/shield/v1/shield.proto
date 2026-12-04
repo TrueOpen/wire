@@ -78,6 +78,9 @@ message ShieldTreeState {
   bytes current_root = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // Exactly depth canonical BN254 Fr hashes representing the incremental left frontier.
   repeated bytes filled_subtrees = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Leaf slots reserved for open shielded-funded isolated sessions' eventual final close payouts
+  // (+1 on MsgCreateShieldedSession, -1 when final close queues or inserts its refund leaf).
+  uint64 reserved_close_leaf_slots = 5;
 }
 
 // ShieldRefundProvenanceV1 identifies the session payout that produced a refund note leaf,

@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
+	"math/big"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,6 +13,14 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 	"golang.org/x/crypto/sha3"
 )
+
+var bn254FrModulus = func() *big.Int {
+	v, ok := new(big.Int).SetString("21888242871839275222246405745257275088548364400416034343698204186575808495617", 10)
+	if !ok {
+		panic("invalid BN254 Fr modulus")
+	}
+	return v
+}()
 
 func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 	doc := loadIntegratedFixture(t, "task", "isolated_session_owner_proof_v1.json")
@@ -62,6 +72,29 @@ func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 			wantAddr := keccak.Sum(nil)[12:]
 			if gotAddr := fieldHex("owner_address"); !bytes.Equal(gotAddr, wantAddr) {
 				t.Fatalf("owner_address = %x, want %x", gotAddr, wantAddr)
+			}
+
+			for _, rf := range fields {
+				fm := rf.(map[string]any)
+				if fm["name"] == "refund_kind" {
+					var isShield bool
+					switch v := fm["value"].(type) {
+					case json.Number:
+						isShield = v.String() == "2"
+					case float64:
+						isShield = v == 2
+					}
+					if isShield {
+						rt := fieldHex("refund_target")
+						if len(rt) != 32 {
+							t.Fatalf("SHIELD_NOTE refund_target must be 32 bytes, got %d", len(rt))
+						}
+						val := new(big.Int).SetBytes(rt)
+						if val.Sign() == 0 || val.Cmp(bn254FrModulus) >= 0 {
+							t.Fatalf("SHIELD_NOTE refund_target %x must satisfy 0 < x < BN254 r", rt)
+						}
+					}
+				}
 			}
 
 			digest, err := hex.DecodeString(vec["digest_hex"].(string))
@@ -152,11 +185,15 @@ func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 			note, _ := obj["note_commitment"].(string)
 			validHash32 := strings.HasPrefix(note, "0x") && len(note) == 66
 			if validHash32 {
-				_, err := hex.DecodeString(note[2:])
+				raw, err := hex.DecodeString(note[2:])
 				validHash32 = err == nil && note == strings.ToLower(note)
+				if validHash32 {
+					val := new(big.Int).SetBytes(raw)
+					validHash32 = val.Sign() > 0 && val.Cmp(bn254FrModulus) < 0
+				}
 			}
 			if expect == "accept" && !validHash32 {
-				t.Fatalf("%v: expected valid hash32 note_commitment, got %q", rm["name"], note)
+				t.Fatalf("%v: expected valid nonzero canonical BN254 Fr note_commitment, got %q", rm["name"], note)
 			}
 			if expect == "reject" && validHash32 {
 				t.Fatalf("%v: expected invalid note_commitment, got %q", rm["name"], note)

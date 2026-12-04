@@ -452,8 +452,8 @@
       "path": "task/isolated_session_owner_proof_v1.json",
       "origin": "wire",
       "contract_section": "Isolated session owner possession proof",
-      "bytes": 13021,
-      "sha256": "be80d0c05ac6c51ec4cc45f7c44699dbb41342b366f0da2738b3195912fba9bf"
+      "bytes": 13457,
+      "sha256": "6b96a883bca040c2bf17a9df12abcfdc6f78c309916205010fd37cdcafefd665"
     },
     {
       "path": "shield/shield_pool_v1.json",

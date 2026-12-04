@@ -89,9 +89,10 @@ Why `leaf_index` enters `nullifier`:
 - Every inserted leaf in the append-only depth-32 tree receives a strictly unique
   `leaf_index` (`0 <= leaf_index < 2^32`), which is already a private Merkle-path
   witness inside every spend circuit.
-- Binding `leaf_index` into `nullifier` mathematically guarantees that two distinct
-  leaves in the tree can NEVER collide on nullifier, even if a faulty client reused
-  `rho` across ordinary notes (`salt = 0`) or across refunds. Duplicate identical
+- Binding `leaf_index` into `nullifier` guarantees distinct nullifier preimages
+  across all leaves in the tree even if a faulty client reused `rho` across
+  ordinary notes (`salt = 0`) or across refunds; uniqueness of the resulting
+  nullifiers rests on Poseidon collision resistance. Duplicate identical
   commitments inserted at different indices remain independently spendable.
 
 Salt and refund provenance rules:
@@ -117,9 +118,22 @@ Salt and refund provenance rules:
   as a real note commitment leaf.
 - Level `d` empty subtree hash: `zero[0] = 0`, `zero[d+1] = Poseidon2(zero[d], zero[d])`.
 - Internal node hash: `Poseidon2(left, right)`.
-- **Capacity Reservation**: Before accepting any deposit or spend that inserts `L`
-  new leaves, admission MUST verify `next_leaf_index + pending_refund_count + L <= 2^32`
-  so queued session refunds can always be inserted without overflowing tree capacity.
+- **Capacity Reservation**: `ShieldTreeState.reserved_close_leaf_slots` tracks one
+  reserved leaf slot for every open shielded-funded isolated session (`+1` on
+  `MsgCreateShieldedSession`, `-1` when that session's final close converts its
+  reserved slot into a queued or inserted refund leaf).
+  - Before accepting any deposit or spend that inserts `L` immediate leaves and
+    opens `C` new shielded sessions (`C = 1` for `MsgCreateShieldedSession`, `0`
+    otherwise), admission MUST verify:
+    `next_leaf_index + pending_refund_count + reserved_close_leaf_slots + L + C <= 2^32`.
+  - A **partial withdrawal** (`MsgWithdrawSession(AMOUNT)`) of a shielded session
+    consumes an additional unreserved slot (requiring
+    `next_leaf_index + pending_refund_count + reserved_close_leaf_slots + 1 <= 2^32`)
+    while leaving `reserved_close_leaf_slots` intact for the eventual final close.
+  - A **final close** (`MsgWithdrawSession(CLOSE)` or lifecycle idle-to-close sweep)
+    consumes its pre-reserved slot (`reserved_close_leaf_slots -= 1`, converting to
+    `pending_refund_count += 1` or direct leaf insertion), so final close can never
+    be stranded by tree capacity exhaustion.
 - **Root History & Minimum Note Age Liveness**:
   - Every distinct committed root is stored with its immutable
     `first_committed_height` (never overwritten if the same root is ever re-observed;
@@ -151,14 +165,38 @@ Admission requirements common to ALL FOUR spend messages
    all nullifiers in the message are **pairwise distinct**, and none exists in the
    single pool-wide `ShieldNullifierEntryV1` spent set (shared across all actions
    and circuit versions). Check-and-mark is atomic within the message transaction.
-4. Every amount (`initial_deposit`, `admin_reserve`, `deposit_amount`, `withdraw_amount`,
-   `relay_fee`, and all private input/output note amounts) is constrained in-circuit
-   to `uint64` (`Num2Bits(64)`).
-5. **Zero-Output Biconditional**: Every change or merge-split output slot MUST
+4. **Mandatory In-Circuit Ownership, Membership, and Same-Deposit-Address Constraints**:
+   Every spend circuit MUST enforce all of the following using a single shared
+   private `deposit_addr_fr` witness across the entire proof:
+   - **Per-input ownership & membership (`i = 0 .. k-1`)**:
+     - Derive `pk_i = Poseidon2(DOMAIN_SPEND_PK, sk_i)` and
+       `nk_i = Poseidon2(DOMAIN_NULLIFIER_KEY, sk_i)`.
+     - Derive `note_secret_i = Poseidon3(DOMAIN_NOTE_SECRET, pk_i, rho_i)`,
+       `owner_binding_i = Poseidon2(deposit_addr_fr, note_secret_i)`, and
+       `cm_i = Poseidon3(amount_i, owner_binding_i, salt_i)`.
+     - Decompose `leaf_index_bits_i = Num2Bits(32)(leaf_index_i)` and constrain the
+       depth-32 Poseidon Merkle root computed from `(cm_i, leaf_index_bits_i, path_i[0..31])`
+       to equal the public `merkle_root`.
+     - Derive `nullifier_i = Poseidon4(DOMAIN_NULLIFIER, nk_i, rho_i, leaf_index_i)`
+       using that **exact same constrained `leaf_index_i`** (from the same 32 path
+       bits) and constrain `nullifier_i === public_nullifier_i`.
+   - **Output & change address binding**: Every nonzero output/change note MUST
+     derive `out_owner_binding = Poseidon2(deposit_addr_fr, Poseidon3(DOMAIN_NOTE_SECRET, out_pk, out_rho))`
+     and `out_cm = Poseidon3(out_amount, out_owner_binding, 0)` using that exact
+     same private `deposit_addr_fr`.
+   - **Session refund binding (`CREATE_SESSION` and `DEPOSIT_SESSION`)**: Constrain
+     `public_refund_owner_binding === Poseidon2(deposit_addr_fr, Poseidon3(DOMAIN_NOTE_SECRET, refund_pk, refund_rho))`
+     using that exact same private `deposit_addr_fr`.
+   - **Withdrawal address binding (`WITHDRAW`)**: Constrain
+     `deposit_addr_fr === public_recipient_addr_fr`.
+5. **Amount Range Checks**: Every amount (`initial_deposit`, `admin_reserve`,
+   `deposit_amount`, `withdraw_amount`, `relay_fee`, and all private input/output
+   note amounts) is constrained in-circuit to `uint64` (`Num2Bits(64)`).
+6. **Zero-Output Biconditional**: Every change or merge-split output slot MUST
    enforce `out_amount == 0 <=> out_commitment == 0` in-circuit. On chain, an
    all-zero commitment skips tree insertion and requires its corresponding encrypted
    memo to be empty; any nonzero commitment MUST be canonical `< r` and inserted.
-6. **Value Conservation**:
+7. **Value Conservation & Fixed-Denomination Dust Policy**:
    - `MsgCreateShieldedSession`:
      `sum(in_amounts) == initial_deposit + admin_reserve + relay_fee + change_amount`
      (`initial_deposit` transfers from shield pool to `task_escrow`; `admin_reserve`
@@ -185,11 +223,22 @@ Admission requirements common to ALL FOUR spend messages
      (`withdraw_amount` transfers from shield pool to `recipient_address`; `relay_fee`
      transfers to `signer_address` when relayed, or must be `0` when
      `signer_address == recipient_address`).
-7. **Pool Accounting**: `pool_balance_total` tracks active notes plus queued
+   - **Sub-minimum-denomination residual dust**: By privacy design, `MsgWithdrawShield`
+     only accepts fixed amounts in `shield_denominations` so withdrawal values do not
+     become a linkability fingerprint. Non-denomination refunds from session close and
+     sub-minimum-denomination residual change (`< min(shield_denominations)`) cannot
+     be withdrawn standalone; they remain fully spendable inside the pool by merging
+     with other deposits or refund notes (via `MsgMergeSplitShield` or multi-input
+     `MsgCreateShieldedSession` / `MsgDepositShieldedSession` / `MsgWithdrawShield`).
+     A user exiting completely may merge residual dust with an additional fixed deposit
+     to withdraw an exact denomination, leaving at most `< min(shield_denominations)`
+     in-pool; governance sets the lowest tier in `shield_denominations` to bound this
+     residual.
+8. **Pool Accounting**: `pool_balance_total` tracks active notes plus queued
    `pending_refunds` and equals the shield pool module account balance. Returning
    session refunds from `task_escrow` are exempt from `shield_pool_cap` and
    `shield_paused`.
-8. **Public Input Binding**: `binding_hash_fr` is constrained in-circuit (quadratic
+9. **Public Input Binding**: `binding_hash_fr` is constrained in-circuit (quadratic
    constraint `binding_hash_fr * binding_hash_fr === binding_sq`) so proofs are
    non-malleable over all transaction metadata, circuit version, and memos.
 

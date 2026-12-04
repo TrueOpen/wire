@@ -56,7 +56,7 @@ message MsgUpdateShieldCircuitStatusResponse {
 // MsgDepositShield deposits a fixed denomination from depositor_address into the shielded pool.
 // Rejected when shield_paused is true, amount is not in shield_denominations,
 // shield_pool_cap or shield_deposit_cap_per_address would be exceeded, or tree capacity
-// (next_leaf_index + pending_refund_count + 1 <= 2^32) would be exceeded.
+// (next_leaf_index + pending_refund_count + reserved_close_leaf_slots + 1 <= 2^32) would be exceeded.
 //
 // No zero-knowledge proof is required: the chain computes
 //   owner_binding   = Poseidon2(depositor_addr_fr, note_secret_commitment)
@@ -99,8 +99,10 @@ message MsgDepositShieldResponse {
 //   where initial_deposit moves from shield pool to task_escrow, admin_reserve moves from shield pool
 //   to the newly created one-time owner account, and relay_fee moves from shield pool to relayer_address.
 // - change_commitment == 0 iff change_amount == 0; when all-zero, no change leaf is inserted and
-//   change_encrypted_memo must be empty. Tree capacity must accommodate any inserted change leaf plus
-//   pending_refund_count <= 2^32.
+//   change_encrypted_memo must be empty. Admission reserves 1 close-leaf slot
+//   (reserved_close_leaf_slots += 1) and requires
+//   next_leaf_index + pending_refund_count + reserved_close_leaf_slots + new_change_leaves + 1 <= 2^32
+//   so every open shielded session is guaranteed a leaf slot on eventual final close.
 // - The Groth16 proof binds circuit_version, relayer_address, owner_pubkey, initial_builder, session_key,
 //   refund_owner_binding, initial_deposit, admin_reserve, relay_fee, change_commitment,
 //   change_encrypted_memo, and refund_encrypted_memo via TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1.
@@ -252,6 +254,11 @@ message MsgMergeSplitShieldResponse {
 //   BuilderSet relayer signs and receives relay_fee <= shield_relay_fee_max.
 // - len(nullifiers) must equal circuit.input_count; all nullifiers must be canonical BN254 Fr (< r),
 //   pairwise distinct, and unused in the pool-wide spent set (atomically checked and marked).
+// - Fixed-denomination privacy rule: withdraw_amount MUST match an entry in
+//   shield_denominations; arbitrary sub-minimum-denomination residual balances
+//   cannot be withdrawn standalone (to prevent amount fingerprinting) and remain
+//   spendable in-pool by merging with other notes via MsgMergeSplitShield or
+//   multi-input spends/withdrawals.
 // - Conservation: sum(input_amounts) == withdraw_amount + relay_fee + change_amount.
 // - change_commitment == 0 iff change_amount == 0; when all-zero, no leaf is inserted and
 //   change_encrypted_memo must be empty.

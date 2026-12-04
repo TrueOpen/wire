@@ -36,10 +36,10 @@
       "expect": "accept",
       "json": {
         "kind": "SESSION_REFUND_KIND_V1_SHIELD_NOTE",
-        "note_commitment": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        "note_commitment": "0x211e6c6b5b521ce309a83bc204bf858fe46deb72570ae3fbe82628e68d8dd220"
       },
       "name": "shield_note_refund_encodes_hash32",
-      "reason": "shielded note refund selects note_commitment branch encoded as 0x + 64 lowercase hex"
+      "reason": "shielded note refund selects note_commitment branch encoded as 0x + 64 lowercase hex representing a nonzero canonical BN254 Fr scalar (< r)"
     },
     {
       "expect": "reject",
@@ -49,6 +49,15 @@
       },
       "name": "shield_note_refund_rejects_short_hash",
       "reason": "selected HASH32_LOWER_HEX branch must be exactly 32 bytes"
+    },
+    {
+      "expect": "reject",
+      "json": {
+        "kind": "SESSION_REFUND_KIND_V1_SHIELD_NOTE",
+        "note_commitment": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "name": "shield_note_refund_rejects_above_bn254_r",
+      "reason": "shielded note refund_owner_binding must be strictly below the BN254 scalar field modulus r"
     }
   ],
   "schema": "trueopen.task.isolated_session_owner_proof.v1",
@@ -211,7 +220,7 @@
     },
     {
       "contract_section": "Isolated session owner possession proof",
-      "digest_hex": "00ce7df4ea402b57cf734a09e6e1b8e74cbd736fe799c151f8223490c70537bf",
+      "digest_hex": "ecf6e3962f51a53dc35caec0213b3aff309f12721f0c4216d5487002fc539dd4",
       "domain": "TRUEOPEN_ISOLATED_SESSION_OWNER_PROOF_V1",
       "fields": [
         {
@@ -250,7 +259,7 @@
           "value": 2
         },
         {
-          "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "hex": "211e6c6b5b521ce309a83bc204bf858fe46deb72570ae3fbe82628e68d8dd220",
           "name": "refund_target",
           "type": "bytes"
         },
@@ -293,14 +302,14 @@
       "framing": "H_FIELDS_V1",
       "name": "shield_pool_funded_no_session_key_v1",
       "owner_private_key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
-      "owner_proof_signature_hex": "d265190767d9e856646588d2a181bd8efb5bd5cb3ce57862e7a57cf56ebf25c86db576f0d56b259efc2c4e9742b6b3eaf34a1b403586c4f62279daaa1d1d44fd",
-      "preimage_hex": "0000000000000028545255454f50454e5f49534f4c415445445f53455353494f4e5f4f574e45525f50524f4f465f56310000000000000004000000010000000000000013747275656f70656e2d6c6f63616c6e65742d310000000000000021034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa000000000000001419e7e376e7c213b7e7e7e46cc70a5dd086daff2a00000000000000040000000200000000000000000000000000000004000000020000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000014bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000000800000000000f42400000000000000008000000000000c35000000000000000010000000000000000000000000000000008000000000000000000000000000000080000000000000000",
+      "owner_proof_signature_hex": "6a720e52a06555c69e20bf859d9550ce9b46c86fecb64d2310bacf22644b94c129a25d08dd49beb7c3e09194a9d4dc8f3e7461f5d10843fabb9f1985f9514d0b",
+      "preimage_hex": "0000000000000028545255454f50454e5f49534f4c415445445f53455353494f4e5f4f574e45525f50524f4f465f56310000000000000004000000010000000000000013747275656f70656e2d6c6f63616c6e65742d310000000000000021034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa000000000000001419e7e376e7c213b7e7e7e46cc70a5dd086daff2a00000000000000040000000200000000000000000000000000000004000000020000000000000020211e6c6b5b521ce309a83bc204bf858fe46deb72570ae3fbe82628e68d8dd2200000000000000014bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000000800000000000f42400000000000000008000000000000c35000000000000000010000000000000000000000000000000008000000000000000000000000000000080000000000000000",
       "preimage_size_bytes": 337,
       "producer": "isolated_session_owner_proof_v1",
       "replay": [
         {
           "chain_id": "trueopen-localnet-2",
-          "digest_hex": "b752dad5a7952cda6fa543e8acb10da730092ed926fa1014ed04a37f1ccd8761",
+          "digest_hex": "ce2fa87360087aa33ff1f537a7139360a0730e7fe291dd390b295ef651d22486",
           "name": "cross_chain",
           "reason": "an isolated session owner possession proof is scoped to one chain"
         }
@@ -309,35 +318,35 @@
         {
           "bit": 0,
           "byte": 0,
-          "digest_hex": "1349ff4902547d7c53bb84490221eb649f362fe5501b30454dda82f69945d840",
+          "digest_hex": "da6d86dfd1b1ec01cdd6c7ecb6a3e1a168a7478a26a9dec6915c65960298a567",
           "field": 2,
           "name": "owner_pubkey_first_byte"
         },
         {
           "bit": 0,
           "byte": 0,
-          "digest_hex": "13f7b57e24dcf653cc9e042303c1e0953d8675c9448d126269adcb779598ad5e",
+          "digest_hex": "db62bf42b3ccd899a752f4abd5f4a569dce2b6e5225f956f5a964149b55cba41",
           "field": 7,
           "name": "refund_target_first_byte"
         },
         {
           "bit": 0,
           "byte": -1,
-          "digest_hex": "ed6c0593f599bd782fbc32a71146d1c8115dae188fe088def340ea2bd40a345f",
+          "digest_hex": "7773e20b2bc6a29636ebb27becd1603addadd0a9393062907a9b635a387f1409",
           "field": 9,
           "name": "initial_deposit_last_byte"
         },
         {
           "bit": 0,
           "byte": -1,
-          "digest_hex": "e51c672b3b08abd77d02db6046b7103e5e4f64dd451ae0d1fde62de99e08daea",
+          "digest_hex": "472f396f549b60390407edb71632a34a4f98a0d412262d89303398d392446b33",
           "field": 10,
           "name": "admin_reserve_last_byte"
         },
         {
           "bit": 0,
           "byte": 0,
-          "digest_hex": "792e41ccbfd83e59e949787024cd706bde810259a84560b948e6f11e40a64504",
+          "digest_hex": "2e3d27787ea85cc74be4bece28187c743984684381cfa68dfdec476eab055141",
           "field": 11,
           "name": "has_session_key_flag"
         }
