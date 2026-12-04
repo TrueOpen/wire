@@ -137,7 +137,9 @@ message ProofVerdictResultV1 {
   // PASS lists exactly the sampled positions, all PASS. REJECT lists the same
   // positions with at least one REJECT; for commitment schema version 3 each
   // REJECT position verdict is PASS, REJECT or NO_VERDICT, and none needs to
-  // be REJECT. UNAVAILABLE and an abstention have no position verdicts.
+  // be REJECT; the entries name the audit's two raw values in recorded order,
+  // equal values included. UNAVAILABLE and an abstention have no position
+  // verdicts.
   repeated AnchorPositionVerdictV1 verdicts = 4 [(gogoproto.nullable) = false];
   // Set exactly when verdict is NO_VERDICT.
   AnchorAbstainReasonV1 abstain_reason = 5;

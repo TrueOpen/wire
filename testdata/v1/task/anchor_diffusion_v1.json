@@ -6,7 +6,7 @@
     "model_id of an entry = SHA-256(checker canonical JSON of [env_class_id, entry]); checker canonical JSON sorts keys, writes no whitespace, allows null and writes non-ASCII characters, including U+2028 and U+2029, as raw UTF-8. Entry image-a carries a U+2028 to tell it apart from wire canonical JSON, which escapes it.",
     "registry_file_utf8 is the registry file exactly as served; registry_sha256 covers those bytes, whatever their layout.",
     "Input cases: a valid case parses to the four fields; an invalid one names the first rule it breaks, in the order of the contract. input_hash is SHA-256 of the exact bytes.",
-    "Request cases build the step checker request from the chain facts and the input; request_json is that request in checker canonical JSON, where seed is an integer. guidance is guidance_milli / 1000 as an IEEE 754 binary64 number. A case whose work units name no spec of the entry has no request.",
+    "Request cases build the step checker request from the chain facts and the input: the spec is the one whose work_units equal the order's W and whose frames are null for IMAGE_GENERATION and non-null for VIDEO_GENERATION. request_json is that request in checker canonical JSON only to compare values; the request is never hashed and its JSON form is free. seed is an integer and guidance is guidance_milli / 1000 as an IEEE 754 binary64 number. A case whose work units name no spec of the entry, or a spec of the other task type, has no request.",
     "Every 64-bit value above 2^53 is written as a decimal string (positions) or sits inside a string (request_json, inputs), so a reader with double-precision numbers reads this file exactly.",
     "positions = [u64_be(h[0:8]), u64_be(h[8:16])], h = SHA-256(\"IVC-SAMPLE-1\" || sample_beacon || ascii(lowercase hex of task_id)); half = floor(S / 2); sampled_steps = [positions[0] mod half, half + positions[1] mod (S - half)].",
     "File path cases: the delivered file's leaf is SHA-256(0x00 || \"IVC1\" || 0x04 || u32_be(len(request_id)) || request_id || u32_be(0) || SHA-256(file)); the tree is the RFC 6962 Merkle tree with node SHA-256(0x01 || left || right); the other leaves are synthetic.",
@@ -231,6 +231,7 @@
     {
       "name": "image_spec_by_work_units",
       "registration_hash_hex": "23d9c37720f6ed0da5506e728e8ccd7ae91a628d4f396e5a1ee309e1360a00c8",
+      "task_type": "IMAGE_GENERATION",
       "max_output_tokens": 420,
       "task_id_hex": "1111111111111111111111111111111111111111111111111111111111111111",
       "input_case": "valid_compact",
@@ -239,6 +240,7 @@
     {
       "name": "video_largest_spec",
       "registration_hash_hex": "0f03c5e803c722b25301979960ff40ff6e04429a4cfe27c7a57068b14ca5acea",
+      "task_type": "VIDEO_GENERATION",
       "max_output_tokens": 74000,
       "task_id_hex": "a0b1c2d3e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b6c7d8e9f",
       "input_case": "valid_whitespace_escapes_any_key_order",
@@ -247,6 +249,7 @@
     {
       "name": "video_smaller_spec_lower_bounds",
       "registration_hash_hex": "0f03c5e803c722b25301979960ff40ff6e04429a4cfe27c7a57068b14ca5acea",
+      "task_type": "VIDEO_GENERATION",
       "max_output_tokens": 4300,
       "task_id_hex": "00000000000000000000000000000000000000000000000000000000000000ff",
       "input_case": "valid_lower_bounds",
@@ -255,6 +258,7 @@
     {
       "name": "work_units_of_an_unopened_spec",
       "registration_hash_hex": "23d9c37720f6ed0da5506e728e8ccd7ae91a628d4f396e5a1ee309e1360a00c8",
+      "task_type": "IMAGE_GENERATION",
       "max_output_tokens": 0,
       "task_id_hex": "1111111111111111111111111111111111111111111111111111111111111111",
       "input_case": "valid_compact",
@@ -264,11 +268,22 @@
     {
       "name": "work_units_of_another_entry",
       "registration_hash_hex": "23d9c37720f6ed0da5506e728e8ccd7ae91a628d4f396e5a1ee309e1360a00c8",
+      "task_type": "IMAGE_GENERATION",
       "max_output_tokens": 4300,
       "task_id_hex": "1111111111111111111111111111111111111111111111111111111111111111",
       "input_case": "valid_compact",
       "request_json": null,
       "reason": "work_units_not_registered"
+    },
+    {
+      "name": "spec_does_not_match_task_type",
+      "registration_hash_hex": "0f03c5e803c722b25301979960ff40ff6e04429a4cfe27c7a57068b14ca5acea",
+      "task_type": "IMAGE_GENERATION",
+      "max_output_tokens": 4300,
+      "task_id_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "input_case": "valid_compact",
+      "request_json": null,
+      "reason": "spec_does_not_match_task_type"
     }
   ],
   "sample_cases": [

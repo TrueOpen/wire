@@ -389,8 +389,8 @@
       "path": "task/anchor_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
-      "bytes": 27088,
-      "sha256": "e926ef59178b9fbb73235adfacc7c029bb70d7567147f25edcc283b4e7840e65"
+      "bytes": 27965,
+      "sha256": "f324fe9c17820dc57cfe7ccf7e3c6670b349fbacf762b70ff01513b55a983f44"
     },
     {
       "path": "task/anchor_panel_round_v1.json",

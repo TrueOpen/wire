@@ -37,6 +37,9 @@ Orders, receipts and delivery
   neutral values and `max_output_duration` is W x 10 ms. The input is a
   four-member JSON object (`prompt`, `negative_prompt`, decimal-string
   `seed`, integer `guidance_milli`) with an ordered list of rejection rules.
+  The spec must also match the task type (no frames for an image, frames for
+  a video); the checker request built from chain facts and input is never
+  hashed, so its JSON form is free.
 - A version-3 receipt carries the delivered file's SHA-256 as `output_hash`,
   `output_leaf_count` 1, W as `generated_token_count` and the step checker's
   Merkle root as its only evidence commitment. Only a Task Builder submits
@@ -44,13 +47,18 @@ Orders, receipts and delivery
   `task/v1/infer_receipt.proto`).
 - Add `nexus.v1.UploadTaskResultObjectHeaderV1.infer_receipt` (5) and
   `output_file_path` (6): a version-3 Worker uploads the delivered file whole
-  as OUTPUT with its signed receipt and the file leaf's RFC 6962 audit path.
-  Neither enters `TRUEOPEN_TASK_DATA_UPLOAD_BODY_V2`. A Builder that accepts
-  the file returns its signed storage confirmation in the new
-  `UploadTaskResultObjectResponse.output_confirmation` (4), the Worker's
-  evidence of delivery. The Builder releases the file only after the receipt
-  is accepted, and serves the task's INPUT and OUTPUT to the members of its
-  anchor panel rounds as well as to the user.
+  as OUTPUT (`image/png` or `video/mp4` by task type) with its signed
+  receipt and the file leaf's RFC 6962 audit path. Neither enters
+  `TRUEOPEN_TASK_DATA_UPLOAD_BODY_V2`. Before the dispatch record the
+  dispatch Builder accepts it only for its live attempt and holds the
+  receipt until the record is accepted.
+- Add `UploadTaskResultObjectResponse.output_confirmation` (4): the
+  Builder's signed storage confirmation of the verified file, returned again
+  on an idempotent retry. It is off-chain evidence of delivery; if no Task
+  Builder submits the receipt the task still fails as a Worker timeout. The
+  object stays STORED until the receipt is accepted, when the file is
+  released, and the Builder serves the task's INPUT and OUTPUT to the
+  members of its anchor panel rounds as well as to the user.
 - `dispatch` admits `task_type` 7 when decoding a `TaskOrderV3`.
 
 Sampling, opening and panel votes (`task/v1/anchor.proto`,
@@ -63,7 +71,16 @@ Sampling, opening and panel votes (`task/v1/anchor.proto`,
 - `MsgSubmitAnchorOpening` is the whole version-3 submission: every accepted
   opening, a late one included, is recorded as the proof too and emits
   `EventAnchorProofRecorded`; its deadline is the opening plus the proof
-  window, and `MsgSubmitAnchorProof` is refused.
+  window, and `MsgSubmitAnchorProof` is refused. Its `anchor_commit_uri` is
+  where the Worker serves the order input, so the Builders cannot block an
+  audit by withholding the input.
+- The docs fix the order of a member's checks: input, request, opening file,
+  opening and structure, the two sampled steps, frames, the receipt's
+  `output_hash` against the committed file hash, the delivered file and its
+  encoding. A missing delivered file never stops the step checks, so
+  GATEWAY_FILE and ENCODING_ENV abstentions always follow passed steps.
+- Readers that rely on `env_class` check that `env_class_id` is its checker
+  canonical JSON hash.
 - `task/v1/params.proto` documents the panel-mode bounds a version-3 order
   needs whatever the audit mode: `anchor_panel_size` 1..15, the threshold
   ceil(2 x size / 3) and `anchor_panel_vote_window_blocks` at least 2.
@@ -71,7 +88,8 @@ Sampling, opening and panel votes (`task/v1/anchor.proto`,
   and `abstain_reason` on `ProofVerdictResultV1` (5), `AnchorPanelVoteState`
   (5) and `EventAnchorPanelVote` (5). A version-3 reveal may be NO_VERDICT
   with a reason (an abstention, counted toward no side and paid no seat), and
-  a version-3 REJECT may mark a position NO_VERDICT.
+  a version-3 REJECT may mark a position NO_VERDICT. Version-3 position
+  entries may repeat a value and are matched entry by entry.
 - `TRUEOPEN_PROOF_VERDICT_RESULT_V1` appends `uint32_be(abstain_reason)` only
   for an abstention; every other verdict keeps its eight-field preimage and
   digest.

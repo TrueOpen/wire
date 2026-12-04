@@ -168,8 +168,13 @@ func loadDiffusionRegistry(t *testing.T, doc map[string]any) diffusionRegistry {
 		t.Fatalf("registry format %v", registry["format"])
 	}
 	envID := registry["env_class_id"].(string)
-	if len(envID) != 64 || strings.ToLower(envID) != envID {
-		t.Fatal("env_class_id must be 64 lowercase hex characters")
+	checkEntryPortable(t, "env_class", registry["env_class"])
+	envCanonical, err := checkerCanonicalJSON(registry["env_class"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if envSum := sha256.Sum256(envCanonical); hex.EncodeToString(envSum[:]) != envID {
+		t.Fatal("env_class_id must be the checker canonical JSON hash of env_class")
 	}
 	out := diffusionRegistry{sha: doc["registry_sha256_hex"].(string), envID: envID,
 		models: registry["models"].(map[string]any), idOf: map[string]string{}, entryOf: map[string]string{}}
@@ -617,6 +622,10 @@ func TestAnchorDiffusionRequests(t *testing.T) {
 			t.Fatalf("%s: registration hash names no registry entry", name)
 		}
 		w := row["max_output_tokens"].(json.Number).String()
+		taskType := row["task_type"].(string)
+		if taskType != "IMAGE_GENERATION" && taskType != "VIDEO_GENERATION" {
+			t.Fatalf("%s: task type %s", name, taskType)
+		}
 		var spec map[string]any
 		for _, rawSpec := range registry.models[entryName].(map[string]any)["specs"].([]any) {
 			candidate := rawSpec.(map[string]any)
@@ -624,9 +633,17 @@ func TestAnchorDiffusionRequests(t *testing.T) {
 				spec = candidate
 			}
 		}
-		if spec == nil {
-			if row["request_json"] != nil || row["reason"] != "work_units_not_registered" {
-				t.Fatalf("%s: work units %s name no spec, so there is no request", name, w)
+		reason := ""
+		switch {
+		case spec == nil:
+			reason = "work_units_not_registered"
+		case (spec["frames"] == nil) != (taskType == "IMAGE_GENERATION"):
+			// An image order takes a spec without frames, a video order one with them.
+			reason = "spec_does_not_match_task_type"
+		}
+		if reason != "" {
+			if row["request_json"] != nil || row["reason"] != reason {
+				t.Fatalf("%s: there is no request (%s), vector says %v", name, reason, row["reason"])
 			}
 			continue
 		}

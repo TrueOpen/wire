@@ -135,7 +135,11 @@ software or flags) changes the model id and needs a new profile version. A
 reader takes the registry from the manifest's `ivc_registry` block, checks the
 SHA-256 of the file bytes, recomputes the model id of the named entry and uses
 it only when it equals `registration_hash`. The download follows the
-obligations of `docs/MANIFEST_RETRIEVAL_V1.md`.
+obligations of `docs/MANIFEST_RETRIEVAL_V1.md`. The model id commits to
+`env_class_id` only, so a reader that relies on `env_class` (a panel member
+deciding whether it can check the class) first checks that `env_class_id` is
+the SHA-256 of the checker canonical JSON of `env_class`; `env_class` obeys the
+same restrictions as an entry.
 
 ## 4. Orders, receipts and delivery
 
@@ -159,13 +163,14 @@ timeout and Worker liability follow W exactly as they follow
 as work units, never as tokens.
 
 The dispatch Builder dispatches an order only when W is the W of a spec of the
-profile's entry, the input is valid (section 4.2), the full request passes the
-checker's request check, and the timeout found for W covers generation, upload
-and check and the receipt's inclusion at the current block time. A Worker that
-receives an order whose W names no spec of the entry rejects it with
-`INVALID_TICKET`, which the performance counters do not count as a reject; a
-Worker that cannot run the spec rejects it with `PROFILE_UNAVAILABLE`, which
-they count.
+profile's entry and that spec matches the task type (section 4.3), the input is
+valid (section 4.2), the full request passes the checker's request check, and
+the timeout found for W covers generation, upload and check and the receipt's
+inclusion at the current block time. A Worker that receives an order with no
+full request (W names no spec of the entry, or a spec of the other task type)
+rejects it with `INVALID_TICKET`, which the performance counters do not count
+as a reject; a Worker that cannot run the spec rejects it with
+`PROFILE_UNAVAILABLE`, which they count.
 
 ### 4.2 Input
 
@@ -205,13 +210,16 @@ input members comes from the input:
 | Request member | Source |
 |---|---|
 | `model` | the name of the registry entry whose model id is the profile's `registration_hash` |
-| `width`, `height`, `frames`, `steps` | the spec of that entry whose `work_units` equals the order's W |
+| `width`, `height`, `frames`, `steps` | the spec of that entry whose `work_units` equals the order's W; it must match the task type: `frames` null for `IMAGE_GENERATION`, not null for `VIDEO_GENERATION` |
 | `request_id` | the 64 lowercase hex characters of `task_id`, without `0x` |
 | `prompt`, `negative_prompt` | the input |
 | `seed` | the input's decimal string, as a JSON integer |
 | `guidance` | `guidance_milli / 1000` as an IEEE 754 binary64 number |
 
-A task whose W names no spec has no request.
+A task whose W names no spec of the entry, or a spec of the other task type,
+has no request. The request is never hashed, so its JSON form is free (member
+order, whitespace, `20` or `20.0` for guidance); only the values above matter.
+The vectors write it in checker canonical JSON to compare values.
 
 ### 4.4 Receipt and delivery
 
@@ -227,11 +235,15 @@ The receipt is an ordinary `InferReceiptV3`:
 
 The Worker never submits the receipt itself. It uploads the delivered file
 whole with `nexus.v1.IngressAPI/UploadTaskResultObject` as OUTPUT
-(`content_hash` = `output_hash`, `media_type` `image/png` or `video/mp4`),
-with the signed receipt in `infer_receipt` and the file's audit path in
-`output_file_path`: to the dispatch Builder before the dispatch record is
-accepted (no other Builder can authenticate it yet), and to every Task Builder
-after it. A Task Builder:
+(`content_hash` = `output_hash`; `media_type` `image/png` for
+`IMAGE_GENERATION`, `video/mp4` for `VIDEO_GENERATION`), with the signed receipt
+in `infer_receipt` and the file's audit path in `output_file_path`: to the
+dispatch Builder before the dispatch record is accepted, and to every Task
+Builder after it. The dispatch Builder is always the first Task Builder, so it
+never needs a second upload. Before the record it accepts the upload only when
+the receipt's `task_hash` and `dispatch_ticket_hash` name its live dispatch
+attempt, holds the receipt until the record is accepted, and discards file and
+receipt if the record is refused or the attempt replaced. A Task Builder:
 
 1. checks that the file's SHA-256 and size equal `output_hash` and
    `output_size_bytes`;
@@ -243,9 +255,13 @@ after it. A Task Builder:
 and only then answers the upload with `output_confirmation`, its signed storage
 confirmation of the OUTPUT object (its `retention_until_height` at least the
 usual retention), submits `MsgSubmitInferReceipt` and keeps the file unchanged.
-The confirmation is the Worker's evidence of delivery should no Task Builder
-submit the receipt before the inference deadline, in which case the Worker
-times out as for any task. The chain accepts such a receipt only from a Task
+The confirmation is signed over the verified object, which stays `STORED` in
+the metadata until the chain accepts the receipt and is `READY` after. A retry
+of the same object and receipt is idempotent and returns the same confirmation;
+another `output_hash` or receipt for the task is refused once one is accepted.
+The confirmation is off-chain evidence of delivery for governance: nothing on
+chain reads it, and if no Task Builder submits the receipt before the inference
+deadline the task fails as a Worker timeout, as for any task. The chain accepts such a receipt only from a Task
 Builder's current service address. The file is released to the user only after
 the chain has accepted the receipt, and kept until the task's anchor audit ends
 (for an unselected task, until the coin is drawn), never shorter than the usual
@@ -257,7 +273,8 @@ such a task. The user checks the file's SHA-256 against the accepted
 INPUT and OUTPUT to every member drawn into a panel round of the task's anchor
 audit (the `members` of `AnchorAuditState.panel_rounds`, as `QueryAnchorAudit`
 returns them), authenticated as CORTEX_SERVICE: a member needs the input to
-build the request and the file to check it.
+build the request and the file to check it. The Worker serves the input too
+(section 6), so withholding it cannot block an audit.
 
 The file leaf and its path:
 
@@ -315,7 +332,10 @@ There is one submission. By `opening_deadline_height`, which for version
 - `opening_uri`: where the file is served, under the audit's `da_uri_prefix`
   when one was frozen (with none frozen the URI is free, but a file that cannot
   be fetched is still the Worker's);
-- `anchor_commit_uri` equal to `opening_uri`.
+- `anchor_commit_uri`: where the Worker serves the order's input bytes, under
+  the same prefix rule. Version 3 has no separate anchor material, so the field
+  carries the input's location; a member checks the bytes against the order's
+  `input_hash`.
 
 Every accepted opening also writes `worker_proof_hash`,
 `worker_proof_size_bytes`, `worker_proof_uri` and `worker_proof_height` from
@@ -324,8 +344,8 @@ the panel starts. `MsgSubmitAnchorProof` is refused for version 3. After a
 Worker timeout, within the late window, a Worker that never recorded an opening
 may record one, and a Worker whose opening is recorded may send it again with
 new URIs (hash and size unchanged); either is the late proof and opens the late
-round. The opening file is served by the Worker, never by a Builder, and kept
-until the audit is final.
+round. The opening file and the input are served by the Worker, never by a
+Builder, and kept until the audit is final.
 
 ## 7. Panel votes
 
@@ -333,9 +353,31 @@ Panel candidates, the draw, commit and reveal, closing, thresholds and the
 reject backing rule are those of every panel round. A member raises its hand
 only for a task it can check: its step checker runs the profile's environment
 class, it can run the spec, and it can finish within the vote window. It reads
-the input and the delivered file from the Task Builders (section 4.4) and the
-opening file from `opening_uri`, checking each against the chain's hash. A
-version-3 reveal may carry, in `ProofVerdictResultV1`:
+the input from the Task Builders or `anchor_commit_uri`, the opening file from
+`opening_uri` and the delivered file from the Task Builders, checking each
+against the chain's hash, and checks in this order; the first check that does
+not hold decides the vote:
+
+1. input: none matching `input_hash` from either source: UNAVAILABLE.
+2. request (section 4.3): none can be built, or the checker refuses it:
+   abstain, REQUEST_INVALID.
+3. opening file: cannot be fetched after retries, or does not match
+   `opening_hash` and `opening_size_bytes`: UNAVAILABLE.
+4. opening: does not parse or does not rebuild the anchor root, or its
+   structure does not match the registry: REJECT.
+5. the two sampled steps: REJECT if one differs.
+6. the pixels or frames the member decodes: REJECT if they differ from the
+   committed hash.
+7. the receipt's `output_hash` against the file hash the opening commits:
+   REJECT if they differ, since the Worker signed both.
+8. delivered file: no Task Builder serves one matching `output_hash`: abstain,
+   GATEWAY_FILE.
+9. the file's content against the member's own pixels or frames: REJECT if the
+   content differs; abstain, ENCODING_ENV, if only the encoder output differs.
+
+Otherwise PASS. A missing delivered file therefore never stops checks 4 to 7,
+and an abstention for GATEWAY_FILE or ENCODING_ENV always follows passed step
+and frame checks. A version-3 reveal may carry, in `ProofVerdictResultV1`:
 
 | verdict | Position verdicts | `abstain_reason` |
 |---|---|---|
@@ -344,21 +386,20 @@ version-3 reveal may carry, in `ProofVerdictResultV1`:
 | UNAVAILABLE | none | unset |
 | NO_VERDICT (abstain) | none | ENCODING_ENV, GATEWAY_FILE or REQUEST_INVALID |
 
-UNAVAILABLE is the vote for an opening file that, after retries, cannot be
-fetched from `opening_uri` or does not match `opening_hash` and
-`opening_size_bytes`; the URI is the Worker's own, so a panel that agrees on it
-times the Worker out as for any panel audit. Position entries name the raw
-recorded values in recorded order. A NO_VERDICT position inside a REJECT marks
-a position the member did not reach after an earlier check of the same reveal
-had failed. `proof_hash` equals the opening hash. An abstention's
+UNAVAILABLE is the vote for the Worker's own material (checks 1 and 3), so a
+panel that agrees on it times the Worker out as for any panel audit. Position
+entries name the raw recorded values in recorded order, equal values included,
+and are matched entry by entry. A REJECT from check 5 marks the differing
+position REJECT, a checked equal one PASS and an unchecked one NO_VERDICT; a
+REJECT from any other check marks both positions NO_VERDICT. `proof_hash` equals the opening hash. An abstention's
 `TRUEOPEN_PROOF_VERDICT_RESULT_V1` preimage appends `uint32_be(abstain_reason)`
 as a ninth field; every other verdict keeps the eight-field preimage.
 
 | Abstain reason | When | Whose |
 |---|---|---|
 | ENCODING_ENV | the recomputed pixels or frames match but the member's encoder writes other file bytes | nobody's |
-| GATEWAY_FILE | no Task Builder serves a delivered file matching `output_hash`, or an input matching `input_hash` | the Builders' |
-| REQUEST_INVALID | W names no spec of the entry, or the input is invalid | the dispatch Builder's |
+| GATEWAY_FILE | every earlier check passed, but no Task Builder serves a delivered file matching `output_hash` | the Builders' |
+| REQUEST_INVALID | W names no spec of the entry or a spec of the other task type, or the input is invalid | the dispatch Builder's |
 
 An abstention counts as revealed, so the member is not absent, and counts
 toward no side: PASS, REJECT and UNAVAILABLE each still need the round's
@@ -403,7 +444,9 @@ is the reference.
 ## 9. Vectors
 
 - `testdata/v1/task/anchor_diffusion_v1.json`: a registry and its model ids,
-  input cases (valid and one per rejection), full checker requests, sample
+  input cases (valid and one per rejection), full checker requests and the
+  refusals for an unopened spec, another entry's W and a spec of the other task
+  type, sample
   positions and their steps, step mapping edges (equal values, a second value
   below the first, S = 2 and S = 3), file audit paths, and the generation
   params of an image and a video order.
