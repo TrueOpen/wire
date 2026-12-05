@@ -53,6 +53,39 @@ func validateBuilderSyncShape(name string, fields decoded) error {
 		if outcome == 1 && len(fields[6]) == 0 || outcome == 2 && len(fields[4]) == 0 {
 			return fmt.Errorf("%w: accepted/rejected sync attempt lacks its signed outcome", ErrDecode)
 		}
+		if outcome == 7 {
+			if len(fields[7]) == 0 {
+				return fmt.Errorf("%w: INPUT_UNAVAILABLE sync attempt lacks its signed InputUnavailableClaimV1", ErrDecode)
+			}
+			ticket, err := decode("task.v1.DispatchTicketV1", bytesAt(fields, 1), 1)
+			if err != nil {
+				return err
+			}
+			ticketDigest, err := SigningDigest("task.v1.DispatchTicketV1", bytesAt(fields, 1))
+			if err != nil {
+				return err
+			}
+			target, err := decode("task.v1.CandidateMemberRefV1", bytesAt(ticket, 18), 2)
+			if err != nil {
+				return err
+			}
+			claim, err := decode("task.v1.InputUnavailableClaimV1", bytesAt(fields, 7), 1)
+			if err != nil {
+				return err
+			}
+			reason := scalarAt(claim, 8)
+			if reason != 1 && reason != 3 && reason != 4 && reason != 5 {
+				return fmt.Errorf("%w: sync input_unavailable_claim forbids reason %d (CIPHERTEXT_HASH_MISMATCH cannot void an attempt)", ErrDecode, reason)
+			}
+			if !bytes.Equal(bytesAt(claim, 2), bytesAt(ticket, 2)) ||
+				!bytes.Equal(bytesAt(claim, 3), bytesAt(ticket, 3)) ||
+				!bytes.Equal(bytesAt(claim, 4), ticketDigest[:]) ||
+				!bytes.Equal(bytesAt(claim, 6), bytesAt(target, 4)) {
+				return fmt.Errorf("%w: sync input_unavailable_claim scope differs from ticket", ErrDecode)
+			}
+		} else if len(fields[7]) != 0 {
+			return fmt.Errorf("%w: input_unavailable_claim is permitted only for INPUT_UNAVAILABLE attempts", ErrDecode)
+		}
 	case "nexus.v1.OutputChunkV1":
 		if len(bytesAt(fields, 3)) != 32 || len(bytesAt(fields, 4)) != SignatureSize || len(bytesAt(fields, 8)) != 32 || len(bytesAt(fields, 5)) != 0 || len(bytesAt(fields, 6)) != 0 {
 			return fmt.Errorf("%w: output chunk commitment, signature or inactive attachment", ErrDecode)
@@ -102,6 +135,27 @@ func validateBuilderSyncShape(name string, fields decoded) error {
 		if !bytes.Equal(ticket[:], bytesAt(fields, 1)) {
 			return fmt.Errorf("%w: sync output winner ticket commitment differs", ErrDecode)
 		}
+		hasHdr, hasKP := len(fields[6]) > 0, len(fields[7]) > 0
+		if hasHdr != hasKP {
+			return fmt.Errorf("%w: encrypted sync output requires both output_stream_header and output_key_package", ErrDecode)
+		}
+		if hasHdr {
+			hdr, err := decode("task.v1.OutputStreamHeaderProofV1", bytesAt(fields, 6), 1)
+			if err != nil {
+				return err
+			}
+			if !bytes.Equal(bytesAt(hdr, 2), bytesAt(fields, 1)) {
+				return fmt.Errorf("%w: sync output stream header ticket mismatch", ErrDecode)
+			}
+			kp, err := decode("task.v1.KeyPackageV1", bytesAt(fields, 7), 1)
+			if err != nil {
+				return err
+			}
+			kpHash := keyPackageHashFromDecoded(kp)
+			if !bytes.Equal(kpHash[:], bytesAt(hdr, 6)) {
+				return fmt.Errorf("%w: sync output key_package digest differs from stream header", ErrDecode)
+			}
+		}
 	case "nexus.v1.SyncResponse":
 		received, sealed, notHeld := scalarAt(fields, 2) != 0, scalarAt(fields, 4) != 0, scalarAt(fields, 6) != 0
 		if !received && (scalarAt(fields, 3) != 0 || sealed) || received && notHeld {
@@ -128,6 +182,9 @@ func validateBuilderSyncScopes(batch decoded) error {
 		}
 		return nil
 	}
+	attemptOutcomes := make(map[[32]byte]uint64)
+	claimDigests := make(map[[32]byte][32]byte)
+	var records []decoded
 	for _, raw := range batch[9] {
 		item, err := decode("nexus.v1.BuilderSyncItemV1", raw.bytes, 1)
 		if err != nil {
@@ -158,6 +215,29 @@ func validateBuilderSyncScopes(batch decoded) error {
 			if err := checkDispatch("task.v1.DispatchTicketV1", bytesAt(attempt, 1)); err != nil {
 				return err
 			}
+			td, err := SigningDigest("task.v1.DispatchTicketV1", bytesAt(attempt, 1))
+			if err != nil {
+				return err
+			}
+			outcome := scalarAt(attempt, 3)
+			if prev, exists := attemptOutcomes[td]; exists && prev != 0 && prev != outcome {
+				return fmt.Errorf("%w: conflicting sync attempt outcomes for the same ticket", ErrDecode)
+			}
+			if outcome != 0 {
+				attemptOutcomes[td] = outcome
+			} else if _, exists := attemptOutcomes[td]; !exists {
+				attemptOutcomes[td] = 0
+			}
+			if outcome == 7 {
+				cd, err := SigningDigest("task.v1.InputUnavailableClaimV1", bytesAt(attempt, 7))
+				if err != nil {
+					return err
+				}
+				if prevCD, exists := claimDigests[td]; exists && prevCD != cd {
+					return fmt.Errorf("%w: conflicting INPUT_UNAVAILABLE claim digests for the same ticket", ErrDecode)
+				}
+				claimDigests[td] = cd
+			}
 		case len(item[5]) != 0:
 			record, err := decode("nexus.v1.BuilderSyncRecordV1", bytesAt(item, 5), 1)
 			if err != nil {
@@ -166,6 +246,11 @@ func validateBuilderSyncScopes(batch decoded) error {
 			if err := checkDispatch("task.v1.DispatchRecordV1", bytesAt(record, 1)); err != nil {
 				return err
 			}
+			recDec, err := decode("task.v1.DispatchRecordV1", bytesAt(record, 1), 2)
+			if err != nil {
+				return err
+			}
+			records = append(records, recDec)
 		case len(item[6]) != 0:
 			orderItem, err := decode("nexus.v1.BuilderSyncOrderV1", bytesAt(item, 6), 1)
 			if err != nil {
@@ -188,6 +273,50 @@ func validateBuilderSyncScopes(batch decoded) error {
 			}
 			if err := checkDispatch("task.v1.DispatchTicketV1", bytesAt(header, 2)); err != nil {
 				return err
+			}
+		}
+	}
+	// Reconcile within-batch records against both standalone synced attempts
+	// AND other records in the same batch (so record-only conflicting outcomes
+	// or INPUT_UNAVAILABLE claim digests are also caught). Consumers must also
+	// persist (dispatch_ticket_hash -> outcome, claim_digest) across batches and
+	// verify Worker signatures on input_unavailable_claim via VerifyDispatchProof.
+	recordOutcomes := make(map[[32]byte]uint64)
+	recordClaimDigests := make(map[[32]byte][32]byte)
+	for _, rec := range records {
+		for _, rRaw := range rec[18] {
+			rnd, err := decode("task.v1.DispatchRoundV1", rRaw.bytes, 3)
+			if err != nil {
+				return err
+			}
+			for _, aRaw := range rnd[4] {
+				att, err := decode("task.v1.DispatchAttemptV1", aRaw.bytes, 4)
+				if err != nil {
+					return err
+				}
+				var td [32]byte
+				copy(td[:], bytesAt(att, 1))
+				recOutcome := scalarAt(att, 4)
+				if prevRec, exists := recordOutcomes[td]; exists && prevRec != 0 && recOutcome != 0 && prevRec != recOutcome {
+					return fmt.Errorf("%w: conflicting recorded attempt outcomes for the same ticket", ErrDecode)
+				}
+				if recOutcome != 0 {
+					recordOutcomes[td] = recOutcome
+				}
+				if syncOutcome, ok := attemptOutcomes[td]; ok && syncOutcome != 0 && syncOutcome != recOutcome {
+					return fmt.Errorf("%w: recorded attempt outcome differs from sync attempt", ErrDecode)
+				}
+				if recOutcome == 7 {
+					var recDig [32]byte
+					copy(recDig[:], bytesAt(att, 5))
+					if prevDig, exists := recordClaimDigests[td]; exists && prevDig != recDig {
+						return fmt.Errorf("%w: conflicting recorded INPUT_UNAVAILABLE claim digests for the same ticket", ErrDecode)
+					}
+					recordClaimDigests[td] = recDig
+					if cd, ok := claimDigests[td]; ok && recDig != cd {
+						return fmt.Errorf("%w: recorded INPUT_UNAVAILABLE attempt digest differs from sync claim", ErrDecode)
+					}
+				}
 			}
 		}
 	}

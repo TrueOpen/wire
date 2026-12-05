@@ -60,18 +60,18 @@
       "sha256": "228e00e5d5fa42463921c506f6d30d40eeedc225f93b6b60d2c346d15c1fce9a"
     },
     {
-      "path": "hub/model_profile_diffusion_v1.json",
-      "origin": "wire",
-      "contract_section": "Diffusion profile registration: model id, evidence schema, DiffusionModelProfileManifestV1, projection and registration digest",
-      "bytes": 30098,
-      "sha256": "a7072327d9279a47e12dc216b069c2f5f63424e99cd23cf1962363efb04c5394"
-    },
-    {
       "path": "hub/model_profile_canonical_v3.json",
       "origin": "wire",
       "contract_section": "Model chain projection and registration digest V3",
       "bytes": 6239,
       "sha256": "dcdb9fe304022ad5878e44e12058dbb88368889cf7afea0139ff3fee7fe31a9d"
+    },
+    {
+      "path": "hub/model_profile_diffusion_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion profile registration: model id, evidence schema, DiffusionModelProfileManifestV1, projection and registration digest",
+      "bytes": 30098,
+      "sha256": "a7072327d9279a47e12dc216b069c2f5f63424e99cd23cf1962363efb04c5394"
     },
     {
       "path": "hub/model_registration_chain_v1.json",
@@ -86,6 +86,41 @@
       "contract_section": "Existing Hub confirmation transported through Nexus without a schema or signing change",
       "bytes": 3362,
       "sha256": "3c4c670f3b1faa41ad1c0f948e43182cb93120598a4efcc4b55c74e30dd3b15d"
+    },
+    {
+      "path": "parser/reasoning_glm47_v1.json",
+      "origin": "wire",
+      "contract_section": "Reasoning Parser V1: glm47@1 reasoning separation and its hand-off to the tool-call parsers",
+      "bytes": 7730,
+      "sha256": "2fc5dd289a1f2de6751e82ad2217a2ad63526c8ed68f1246206f111ba6993e69"
+    },
+    {
+      "path": "parser/reasoning_qwen3_v1.json",
+      "origin": "wire",
+      "contract_section": "Reasoning Parser V1: qwen3@1 reasoning separation and its hand-off to the tool-call parsers",
+      "bytes": 9534,
+      "sha256": "5a382ba632d436fa99af45d5e10e7ac37b603382e74f525158e13889bad72a9a"
+    },
+    {
+      "path": "parser/tool_call_glm47_v1.json",
+      "origin": "wire",
+      "contract_section": "Tool Call Parser V1: glm47@1 grammar, raw values and arguments encoding",
+      "bytes": 13240,
+      "sha256": "2d0bc79b21eeeefe89eec2ca69e4737c4a624fbaee1d42e41fb68753bff3acf2"
+    },
+    {
+      "path": "parser/tool_call_hermes_v1.json",
+      "origin": "wire",
+      "contract_section": "Tool Call Parser V1: hermes@1 blocks, payload rules, content layout and finish_reason-gated recovery",
+      "bytes": 18298,
+      "sha256": "e4bae61166591ae4ae7902e51ebaafc0e5c972de75e38d0122f8d320b6016922"
+    },
+    {
+      "path": "parser/tool_call_qwen3_coder_v1.json",
+      "origin": "wire",
+      "contract_section": "Tool Call Parser V1: qwen3_coder@1 grammar, value trimming and arguments encoding",
+      "bytes": 14421,
+      "sha256": "83310e3ad4f5cf3c350b289b9e4c3e3edc4bf196515693f85c63ebc3af12df99"
     },
     {
       "path": "shared/account_signing_v1.json",
@@ -111,15 +146,15 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 166213,
-      "sha256": "cc087a5305f4b850ea27132f87bf4a075db4bcba1690ea58c57fe52387368685"
+      "bytes": 206279,
+      "sha256": "bc395b52037d4c20713e1a338c37e9fde377e8e1ca03ac73b4180ccb99508d80"
     },
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub, Shield, and Task Query RPC",
-      "bytes": 64745,
-      "sha256": "2d8aa5ca80fe92a36dfb2e7e81e613b2a5aff995d4390c38fb28514eef7f7f93"
+      "bytes": 68279,
+      "sha256": "bf08a58d6529322cc56e88a0ad2694572369668498ddbcd2f3886a8e016e3e6f"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",
@@ -140,6 +175,34 @@
       "source_path": "x/shared/types/testdata/shared_domains_v1.json",
       "bytes": 3558,
       "sha256": "fe1bcc330aa5b2b0aec04172cdf6854b329526ea7be461e6031985c0d6adac9b"
+    },
+    {
+      "path": "shield/shield_pool_v1.json",
+      "origin": "wire",
+      "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
+      "bytes": 40643,
+      "sha256": "29de6479d43dfdfb8593d9feb756feb5c57878828af213dba6fb9bec5463deaf"
+    },
+    {
+      "path": "task/anchor_diffusion_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
+      "bytes": 27965,
+      "sha256": "f324fe9c17820dc57cfe7ccf7e3c6670b349fbacf762b70ff01513b55a983f44"
+    },
+    {
+      "path": "task/anchor_panel_round_v1.json",
+      "origin": "wire",
+      "contract_section": "The proof verdict, result commitment, commit and reveal signing digests of a panel round, and the version-3 reject and abstention proof verdicts",
+      "bytes": 15204,
+      "sha256": "b070f27d4fe77db8c51039ba1a985fa7ed64ed336ed5478b6a986f4847e6e69d"
+    },
+    {
+      "path": "task/anchor_two_step_sampling_v1.json",
+      "origin": "wire",
+      "contract_section": "Two-step anchor sampling: list hash, aggregated position beacon and position draw",
+      "bytes": 10440,
+      "sha256": "f00a89e827ba10cf9b2ff6e42e9c2f9aefa5a2a9be74c11916c57b4e07bf8d3e"
     },
     {
       "path": "task/builder_confirmation_v1.json",
@@ -163,6 +226,13 @@
       "sha256": "68a5c14659ba04c39bea24f6ceae16efd0332faf48a01108f470f09289607fc2"
     },
     {
+      "bytes": 149253,
+      "contract_section": "Content encryption and anchor audit encryption contract; see docs/CONTENT_ENCRYPTION_CONTRACT_V1.md",
+      "origin": "wire",
+      "path": "task/content_encryption_v1.json",
+      "sha256": "632877dd56b558870df6e61ace0d1f4d59f42db6d54dc9751dcf845fad8618fd"
+    },
+    {
       "path": "task/dispatch_compensation_v1.json",
       "origin": "wire",
       "contract_section": "Sequence compensation, binding-scoped round acceptors and bounded Session compaction",
@@ -175,13 +245,6 @@
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
       "bytes": 155604,
       "sha256": "8dcac46625034a40d555d699f3ddb266fe789406e1a2c9e304b556b0e6b974ff"
-    },
-    {
-      "path": "task/node_inventory_v1.json",
-      "origin": "wire",
-      "contract_section": "Node inventory report GPU UUID hash, mutations and stateless validation; docs/NODE_INVENTORY_REPORT.md",
-      "bytes": 25270,
-      "sha256": "7da5fd5bd91a0de42e9644614f6ebf5f8d515a2779490c70e14e337c02ce7830"
     },
     {
       "path": "task/generation_params_ranges_v1.json",
@@ -205,6 +268,13 @@
       "sha256": "d6c46c3fb7b426da1496907c1adc2ce711b6ce78af59cbf7469902211976d705"
     },
     {
+      "path": "task/isolated_session_owner_proof_v1.json",
+      "origin": "wire",
+      "contract_section": "Isolated session owner possession proof",
+      "bytes": 13457,
+      "sha256": "6b96a883bca040c2bf17a9df12abcfdc6f78c309916205010fd37cdcafefd665"
+    },
+    {
       "path": "task/metric_leaf_v3.json",
       "origin": "wire",
       "contract_section": "Metric leaf and root V3 conformance",
@@ -212,11 +282,32 @@
       "sha256": "f856e5c223303adf1babbe240ee9dfbd83309293bedfd2de05011b171f5beb4c"
     },
     {
+      "path": "task/node_inventory_v1.json",
+      "origin": "wire",
+      "contract_section": "Node inventory report GPU UUID hash, mutations and stateless validation; docs/NODE_INVENTORY_REPORT.md",
+      "bytes": 25270,
+      "sha256": "7da5fd5bd91a0de42e9644614f6ebf5f8d515a2779490c70e14e337c02ce7830"
+    },
+    {
       "path": "task/order_economics_v1.json",
       "origin": "wire",
       "contract_section": "TaskOrderV3 order_value derivation",
       "bytes": 8216,
       "sha256": "3ac29f590cad56bbfa9c8041a088ec801f03da2e8bedaf3699bcf3d0c0ca85c1"
+    },
+    {
+      "path": "task/order_input_tokens_eip712_v1.json",
+      "origin": "wire",
+      "contract_section": "Order input token count EIP-712 signing and replay boundaries",
+      "bytes": 2995,
+      "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
+    },
+    {
+      "path": "task/order_input_tokens_v1.json",
+      "origin": "wire",
+      "contract_section": "Order input token count attestation",
+      "bytes": 2626,
+      "sha256": "cab193eac47cfe06d95a8fcd78a076691d1d0bdf0e32cb8d9c414a1e5730e831"
     },
     {
       "path": "task/order_lifetime_v1.json",
@@ -261,18 +352,18 @@
       "sha256": "8dfa070e72c28dd64ffe026d69488ad64f4e9502f333ea74410b955f59d384f0"
     },
     {
-      "path": "task/round_settlement_v1.json",
-      "origin": "wire",
-      "contract_section": "Public wire conformance vectors for task/round_settlement_v1.json",
-      "bytes": 141026,
-      "sha256": "e2848aa446c6cb56104cec59c4889f1b4655e54c90a89c6dacb493f93acc1585"
-    },
-    {
       "path": "task/revenue_split_v1.json",
       "origin": "wire",
       "contract_section": "Fee rule 3 admission maxima and the SettlementItemV1 list of a settled task",
       "bytes": 20769,
       "sha256": "94905e6a24c1eb9516cda490530f6b0e0a7d784852036070deed08ea05117039"
+    },
+    {
+      "path": "task/round_settlement_v1.json",
+      "origin": "wire",
+      "contract_section": "Public wire conformance vectors for task/round_settlement_v1.json",
+      "bytes": 141026,
+      "sha256": "e2848aa446c6cb56104cec59c4889f1b4655e54c90a89c6dacb493f93acc1585"
     },
     {
       "path": "task/sdk_request_body_v1.json",
@@ -372,41 +463,6 @@
       "sha256": "de7ba9dd92785a926cbf3dace575019e7c8c885309deedf6cf9679771b12fc08"
     },
     {
-      "path": "task/order_input_tokens_v1.json",
-      "origin": "wire",
-      "contract_section": "Order input token count attestation",
-      "bytes": 2626,
-      "sha256": "cab193eac47cfe06d95a8fcd78a076691d1d0bdf0e32cb8d9c414a1e5730e831"
-    },
-    {
-      "path": "task/order_input_tokens_eip712_v1.json",
-      "origin": "wire",
-      "contract_section": "Order input token count EIP-712 signing and replay boundaries",
-      "bytes": 2995,
-      "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
-    },
-    {
-      "path": "task/anchor_diffusion_v1.json",
-      "origin": "wire",
-      "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
-      "bytes": 27965,
-      "sha256": "f324fe9c17820dc57cfe7ccf7e3c6670b349fbacf762b70ff01513b55a983f44"
-    },
-    {
-      "path": "task/anchor_panel_round_v1.json",
-      "origin": "wire",
-      "contract_section": "The proof verdict, result commitment, commit and reveal signing digests of a panel round, and the version-3 reject and abstention proof verdicts",
-      "bytes": 15204,
-      "sha256": "b070f27d4fe77db8c51039ba1a985fa7ed64ed336ed5478b6a986f4847e6e69d"
-    },
-    {
-      "path": "task/anchor_two_step_sampling_v1.json",
-      "origin": "wire",
-      "contract_section": "Two-step anchor sampling: list hash, aggregated position beacon and position draw",
-      "bytes": 10440,
-      "sha256": "f00a89e827ba10cf9b2ff6e42e9c2f9aefa5a2a9be74c11916c57b4e07bf8d3e"
-    },
-    {
       "path": "task/worker_token_commitment_v1.json",
       "origin": "wire",
       "contract_section": "A-level Worker token commitment",
@@ -426,55 +482,6 @@
       "contract_section": "Worker value leaves and Merkle root",
       "bytes": 11787,
       "sha256": "4d98003fe3cee9bae3ca49dda1550821b45a2b7d6aaf4562b9ecfcf6bfbdcfaa"
-    },
-    {
-      "path": "parser/reasoning_qwen3_v1.json",
-      "origin": "wire",
-      "contract_section": "Reasoning Parser V1: qwen3@1 reasoning separation and its hand-off to the tool-call parsers",
-      "bytes": 9534,
-      "sha256": "5a382ba632d436fa99af45d5e10e7ac37b603382e74f525158e13889bad72a9a"
-    },
-    {
-      "path": "parser/tool_call_hermes_v1.json",
-      "origin": "wire",
-      "contract_section": "Tool Call Parser V1: hermes@1 blocks, payload rules, content layout and finish_reason-gated recovery",
-      "bytes": 18298,
-      "sha256": "e4bae61166591ae4ae7902e51ebaafc0e5c972de75e38d0122f8d320b6016922"
-    },
-    {
-      "path": "parser/tool_call_qwen3_coder_v1.json",
-      "origin": "wire",
-      "contract_section": "Tool Call Parser V1: qwen3_coder@1 grammar, value trimming and arguments encoding",
-      "bytes": 14421,
-      "sha256": "83310e3ad4f5cf3c350b289b9e4c3e3edc4bf196515693f85c63ebc3af12df99"
-    },
-    {
-      "path": "parser/reasoning_glm47_v1.json",
-      "origin": "wire",
-      "contract_section": "Reasoning Parser V1: glm47@1 reasoning separation and its hand-off to the tool-call parsers",
-      "bytes": 7730,
-      "sha256": "2fc5dd289a1f2de6751e82ad2217a2ad63526c8ed68f1246206f111ba6993e69"
-    },
-    {
-      "path": "parser/tool_call_glm47_v1.json",
-      "origin": "wire",
-      "contract_section": "Tool Call Parser V1: glm47@1 grammar, raw values and arguments encoding",
-      "bytes": 13240,
-      "sha256": "2d0bc79b21eeeefe89eec2ca69e4737c4a624fbaee1d42e41fb68753bff3acf2"
-    },
-    {
-      "path": "task/isolated_session_owner_proof_v1.json",
-      "origin": "wire",
-      "contract_section": "Isolated session owner possession proof",
-      "bytes": 13457,
-      "sha256": "6b96a883bca040c2bf17a9df12abcfdc6f78c309916205010fd37cdcafefd665"
-    },
-    {
-      "path": "shield/shield_pool_v1.json",
-      "origin": "wire",
-      "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
-      "bytes": 40643,
-      "sha256": "29de6479d43dfdfb8593d9feb756feb5c57878828af213dba6fb9bec5463deaf"
     }
   ]
 }

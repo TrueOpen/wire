@@ -43,7 +43,8 @@ func TestVersionedFrameFramedThrough(t *testing.T) {
 		want  int
 	}{
 		{name: "schema_v1_frames_fields_1_to_13", frame: []fixtureField{{Name: "schema_version", Value: json.RawMessage("1")}}, want: 13},
-		{name: "schema_v2_frames_every_field", frame: []fixtureField{{Name: "schema_version", Value: json.RawMessage("2")}}, want: 0},
+		{name: "schema_v2_frames_fields_1_to_14", frame: []fixtureField{{Name: "schema_version", Value: json.RawMessage("2")}}, want: 14},
+		{name: "schema_v3_frames_every_field", frame: []fixtureField{{Name: "schema_version", Value: json.RawMessage("3")}}, want: 0},
 	}
 	for _, tc := range taskCases {
 		t.Run(tc.name, func(t *testing.T) {

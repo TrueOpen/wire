@@ -4,6 +4,7 @@ package task.v1;
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/common.proto";
+import "shared/v1/evidence.proto";
 import "shared/v1/rest_encoding.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -173,6 +174,11 @@ message SelectedVerifierV1 {
   string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint32 slot = 2;
   uint64 slot_version = 3;
+  // Encrypted tasks only: 65-byte uncompressed SEC1 P-256 recipient public key
+  // frozen from the selected Verifier's VerifierHandraiseV1.recipient_pubkey
+  // at selection time so producers and on-chain MsgSubmitVerifierKeyComplaint
+  // verify against one authoritative key. Empty on plaintext tasks.
+  bytes recipient_pubkey = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // VerifierAssignmentState is the formal verifier set and verification clock for
@@ -198,6 +204,11 @@ message VerifierAssignmentState {
   uint64 commit_deadline_height = 12;
   uint64 reveal_deadline_height = 13;
   uint64 verify_deadline_height = 14;
+  // Block height at which the reveal phase opened (zero until reveal opens,
+  // frozen together with reveal_deadline_height). Used by encrypted
+  // WORKER_REVEAL key-delivery deadlines (reveal_start_height +
+  // verifier_key_delivery_blocks).
+  uint64 reveal_start_height = 15;
 }
 
 // DataUnavailableReportState is one selected verifier's on-chain report that the
@@ -221,6 +232,11 @@ message DataUnavailableReportState {
   uint64 service_authorization_nonce_snapshot = 5;
   uint64 report_height = 6;
   bytes report_digest = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Persisted from MsgReportDataUnavailable (fields 5 and 6) for non-key-package
+  // reports. KEY_PACKAGE_MISSING reports are persisted separately in
+  // KeyPackageUnavailableReportState. Excluded from report_digest.
+  shared.v1.EvidenceKind evidence_kind = 8;
+  uint32 reason_code = 9;
 }
 
 // BuilderDataUnavailableSlotV1 is one selected-verifier slot of the

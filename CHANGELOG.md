@@ -2,6 +2,110 @@
 
 ## Unreleased
 
+### Content encryption and anchor audit encryption (V1)
+
+Additive wire contract for optional encrypted orders (`PAYLOAD_MODE_V1_ENCRYPTED`),
+fast-dispatch parallel input key delivery, and encrypted anchor-audit materials
+(including proof packages, consensus-validator recipient key registration,
+one configured Verifier panel per merged epoch, post-draw panel key delivery,
+and salted on-chain commitments). All new `EncryptionParamsV1` fields default
+to zero and remain inactive until governance sets `encryption_activation_height`
+and positive encryption parameters. Image and video orders remain plaintext-only.
+
+- Add `proto/task/v1/encryption.proto`: `KeyUsageV1`, `EncryptionParticipantKindV1`,
+  `AnchorRecipientScopeKindV1`, `InputUnavailableReasonV1`, `KeyComplaintKindV1`,
+  `KeyComplaintVerdictV1`, `KeyPackageV1` (RFC 9180 HPKE Base-mode under
+  `DHKEM(P-256, HKDF-SHA256) / HKDF-SHA256 / AES-256-GCM` with key-prefixed
+  P-256 Schnorr PoP), `SharedSecretProofV1` (P-256 Chaum-Pedersen DLEQ proof),
+  `AuditRecipientKeyState`, `AnchorValidatorPowerV1`, `AnchorKeyPackageManifestV1`,
+  `AnchorKeyPackageManifestState`, `AnchorEpochKeyLockState`,
+  `AnchorEpochManifestV1`, `EncryptedInputEnvelopeV1`,
+  `SaltedGenerationParamsForwardingV1`, `SaltedGenerationParamsAttestationV1`,
+  `InputKeyDeliveryAuthorizationV1`, `InputUnavailableAdmissionProofV1`,
+  `KeyDeliveryPhaseV1`, `KeyPackageCustodyState`,
+  `KeyPackageUnavailableReportState`, `KeyPackageUnavailableAggregateState`,
+  `BuilderInputKeyDeliveryReceiptV1`, `InputReadyAckV1`,
+  `InputUnavailableClaimV1`, `InputUnavailableRebuttalV1`,
+  `VerifierKeyPackageManifestV1`, `BuilderKeyPackageReceiptV1`,
+  `OutputStreamHeaderProofV1`, `CiphertextFrameProofV1`, `KeyComplaintState`
+  (including `adjudicated_claim_digest` and `prune_height`),
+  seven `task.v1.Msg` RPCs (`RegisterAuditRecipientKey`,
+  `SubmitAnchorEpochKeyPackages`, `SubmitAuditKeyComplaint`,
+  `SubmitFalseInputUnavailableEvidence`, `SubmitOutputKeyComplaint`,
+  `SubmitVerifierKeyComplaint`, `RecordKeyPackageCustody`), four
+  `task.v1.Query` RPCs (`AuditRecipientKey`, snapshot-pinned paginated
+  `AuditRecipientKeys`, `AnchorKeyPackageManifest`, `KeyComplaint`), and event
+  codes `160..165` (`shared/v1/event.proto`, `task/v1/event.proto`) plus
+  genesis tables `110..116` (`task/v1/genesis.proto`).
+- Extend `TaskParamsV1` (`task/v1/params.proto`) with
+  `EncryptionParamsV1 encryption = 15`. The `TRUEOPEN_TASK_PARAMS_V1` frame
+  follows `TaskParamsV1.schema_version`: schema version 1 bodies frame fields
+  1-13, schema version 2 bodies frame fields 1-14 (keeping all previously
+  published commitments unchanged), and schema version 3 bodies frame fields
+  1-15 (`task_params_v1_encryption` in `testdata/v1/shared/params_v1.json`).
+- Extend `AnchorAuditState` (fields 90-95, including per-member on-chain
+  `wrapped_material_key`), `AnchorEpochAdditionalMemberV1`,
+  `AnchorPanelRoundState` (fields 15-22, including `epoch_key_commitment`),
+  `AnchorPanelVoteState` (`task_verdicts = 6`),
+  `AnchorTaskPositionVerdictsV1`, `ProofVerdictResultV1` (`task_verdicts = 6`),
+  `AnchorPanelAssignmentV1` (fields 10-11), `AnchorResultSourceV1` (value 10),
+  `AnchorTimeoutReasonV1` (value 6), `MsgSubmitAnchorOpening` (field 8), and
+  `MsgSubmitAnchorProof` (fields 9-14, including `additional_epoch_members` and
+  `wrapped_material_key`) for atomic multi-task epoch membership locking,
+  per-task material key commitments and on-chain wrapped material keys,
+  per-epoch key commitments and persistent `AnchorEpochKeyLockState` uniqueness
+  locks, validator recipient-set heights, epoch-shared Verifier panel audits,
+  frozen pre-draw epoch membership and audit scope, task-scoped epoch panel
+  verdicts, and post-draw panel key delivery.
+- Extend `TaskOrderV3` (encrypted input admission cap
+  `16 <= input_size_bytes <= max_worker_evidence_bytes_v1` with monotonic
+  non-decreasing `max_worker_evidence_bytes_v1`), `TaskCoreState` (fields 25-27),
+  `TaskCandidateFactState` (`recipient_pubkey = 20`), `VerifierAssignmentState`
+  (`reveal_start_height = 15`), `DispatchAttemptOutcomeV1` (`NO_KEY_DELIVERED = 6`,
+  `INPUT_UNAVAILABLE = 7`), `StandingHandraiseV1` (`encryption_supported = 12`,
+  `recipient_pubkey = 13` gated on `schema_version >= 2`),
+  `SelectedVerifierV1` (`recipient_pubkey = 4`),
+  `DataUnavailableReportState` (fields 8-9),
+  `DataUnavailableReasonV1` (`KEY_PACKAGE_MISSING = 3`),
+  `MsgReportDataUnavailable` (fields 7-8),
+  `MsgRecordDispatch` (fields 4-6: `salted_generation_params_attestations`,
+  `input_unavailable_proofs`, `winner_input_ready_acks`),
+  `MsgSubmitInferReceipt` (`output_stream_header = 3`),
+  `InferReceiptState` (fields 20-24),
+  `DispatchRecordState` (`winner_service_authorization_nonce = 25`),
+  `DispatchCompensationClaimState` (fields 19-26),
+  `DispatchChallengeState` (fields 16-27),
+  `MsgClaimDispatchCompensation`, `MsgRebutDispatchCompensation`,
+  `MsgChallengeDispatchDoubleDispatch`, `MsgRespondDispatchChallenge`,
+  `nexus.v1.DispatchOfferNoticeV1`,
+  `nexus.v1.OpenTaskHeader` (`salted_generation_params_attestation = 14`),
+  `nexus.v1.DeliverInputKeyRequest` (`key_delivery_auth = 6`),
+  `nexus.v1.DeliverInputKeyResponse` (`delivery_receipt = 4`),
+  `nexus.v1.TaskEventDetailV1` (fields 9-13 and `INPUT_UNAVAILABLE` event code),
+  `nexus.v1.DispatchInputResponseV1`, `nexus.v1.DispatchStreamFrameV1`,
+  `nexus.v1.OutputStreamHeaderV2`, `nexus.v1.TaskDataObjectMetadataV1`,
+  `nexus.v1.SubscribeOutputResponse`, `nexus.v1.BuilderSyncAttemptV1`,
+  `nexus.v1.BuilderSyncOutputV1`,
+  `nexus.v1.SessionGrantV1`/`SDKRequestEnvelopeV2` allowlist, and
+  `nexus.v1.IngressAPI` (`SubscribeDispatchOffers`, `DeliverInputKey`).
+- Register 36 new `_V1` domains (including `TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1`,
+  `TRUEOPEN_ANCHOR_EPOCH_AUDIT_SCOPE_V1`,
+  `TRUEOPEN_EPOCH_PROOF_VERDICT_RESULT_V1`,
+  `TRUEOPEN_ANCHOR_EPOCH_SEGMENT_AAD_V1`,
+  `TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1`,
+  `TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1`,
+  `TRUEOPEN_CIPHERTEXT_OUTPUT_MMR_V1`,
+  `TRUEOPEN_INPUT_KEY_DELIVERY_AUTH_V1`,
+  `TRUEOPEN_KEY_PACKAGE_UNAVAILABLE_REPORT_V1`,
+  `TRUEOPEN_VERIFIER_KEY_COMPLAINT_REF_V1`,
+  `TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1`,
+  `TRUEOPEN_SALTED_GENERATION_PARAMS_ATTESTATION_V1`, and
+  `TRUEOPEN_KEY_COMPLAINT_ID_V1`) plus `/task.v1.Query/AuditRecipientKeys` in
+  `TRUEOPEN_QUERY_SELECTOR_V1` in `registry/v1/domains.json` and
+  `testdata/v1/shared/query_page_v1.json`, publish
+  `docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`, and add golden vectors and
+  cryptographic verifier tests in `testdata/v1/task/content_encryption_v1.json`
+  and `tools/verify-fixtures/content_encryption_vectors_test.go`.
 ### Shielded pool (`shield.v1`, `shield.module.v1`, `nexus.v1`)
 
 Adds the privacy shielded pool protocol, Groth16 (BN254) proof binding domains,

@@ -257,6 +257,22 @@ message TaskCoreState {
   // transaction and used by objective Worker evidence.
   uint32 objective_forgery_slash_bps_snapshot = 23;
   PayloadModeV1 accepted_payload_mode = 24;
+  // Encrypted orders only: frozen from the verified
+  // SaltedGenerationParamsAttestationV1 admitted with MsgRecordDispatch so
+  // Verifiers and anchor auditors authenticate hidden stop parameters against
+  // the accepted order without opening input ciphertext. Absent on plaintext.
+  optional bytes accepted_salted_generation_params_digest = 25 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted orders only: canonical Bech32 address recovered from
+  // SignedOrderV2 (owner wallet or registered session key) frozen at admission
+  // so auditors and dispute handlers verify historical authorization without
+  // depending on mutable live session-key state. Absent on plaintext.
+  optional string accepted_order_signer_address = 26 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Encrypted orders only: 65-byte uncompressed SEC1 P-256 user recipient
+  // public key frozen from TaskOrderV3.user_recipient_pubkey at admission so
+  // MsgSubmitInferReceipt and MsgSubmitOutputKeyComplaint verify
+  // OutputStreamHeaderProofV1.user_recipient_pubkey against authoritative state.
+  // Absent on plaintext.
+  optional bytes accepted_user_recipient_pubkey = 27 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // TaskAssignmentState holds Worker assignment facts only (key = task_id).
@@ -368,6 +384,13 @@ message TaskCandidateFactState {
   // Frozen capability receipt used by Hub liability admission. It does not
   // enter the V1 legal-set preimage, whose thirteen fields are fixed above.
   uint64 capability_version_snapshot = 19;
+  // Encrypted tasks and encrypted anchor panel rounds only: frozen 65-byte
+  // uncompressed SEC1 P-256 recipient public key copied from the candidate's
+  // accepted VerifierHandraiseV1 so delayed post-beacon Verifier selection and
+  // anchor panel draw (including across Genesis export/import) recover each
+  // selected member's key without needing the original handraise message. Does
+  // not enter the V1 legal-set preimage. Absent on plaintext tasks.
+  optional bytes recipient_pubkey = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // BuilderStageProposalState is one accepted proposal receipt (the public storage contract,

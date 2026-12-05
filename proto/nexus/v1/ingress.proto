@@ -9,6 +9,7 @@ import "shared/v1/evidence.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/commit.proto";
 import "task/v1/dispatch.proto";
+import "task/v1/encryption.proto";
 import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
@@ -69,6 +70,13 @@ service IngressAPI {
   rpc ResumeOutput(ResumeOutputRequest) returns (stream ResumeOutputResponse);
   // GetDispatchRoster returns every round's roster and its bound signed root.
   rpc GetDispatchRoster(GetDispatchRosterRequest) returns (GetDispatchRosterResponse);
+  // SubscribeDispatchOffers streams Builder-signed dispatch offer notices to the
+  // SDK so the SDK can verify the draw and deliver input key packages in
+  // parallel with Worker acceptance.
+  rpc SubscribeDispatchOffers(SubscribeDispatchOffersRequest) returns (stream SubscribeDispatchOffersResponse);
+  // DeliverInputKey submits one SDK-sealed input HPKE key package bound to a
+  // specific dispatch_ticket_hash.
+  rpc DeliverInputKey(DeliverInputKeyRequest) returns (DeliverInputKeyResponse);
 }
 
 // TaskDataObjectKind defines the TaskDataObjectKind wire type.
@@ -176,6 +184,13 @@ message TaskDataObjectMetadataV1 {
   // assertion: verify it against the Worker's current service key and compare
   // output_mmr_root with the receipt before trusting finish_reason.
   optional OutputFinV1 fin = 7;
+  // Encrypted OUTPUT objects only: the Worker-signed stream header proof and
+  // HPKE output key package delivered by the Worker on OutputStreamHeaderV2,
+  // enabling non-streaming FetchTaskData(OUTPUT) callers to decrypt frames and
+  // assemble MsgSubmitOutputKeyComplaint. Absent on plaintext OUTPUT, INPUT,
+  // and EVIDENCE objects.
+  optional task.v1.OutputStreamHeaderProofV1 output_stream_header = 8;
+  optional task.v1.KeyPackageV1 output_key_package = 9;
 }
 
 // EvidenceBundleSummaryV1 defines the EvidenceBundleSummaryV1 wire type.
@@ -346,8 +361,10 @@ message TaskDataRequestAuthV1 {
 //     with checked addition; a verifier that cannot read the chain height rejects.
 //     max_session_grant_blocks is off-chain configuration that every Task
 //     Builder must set to the same value;
-//   - the request is in the session-allowed set: OpenTask, SubscribeOutput,
-//     AckOutput, GetTaskEvents and PrepareChallenge on SDKRequestEnvelopeV2,
+//   - the request is in the session-allowed set: OpenTask, ResumeOutput,
+//     GetDispatchRoster, SubscribeOutput, AckOutput, GetTaskEvents,
+//     PrepareChallenge, SubscribeDispatchOffers, and DeliverInputKey on
+//     SDKRequestEnvelopeV2,
 //     and GetTaskDataMetadata and FetchTaskData of an OUTPUT object on
 //     TaskDataRequestAuthV1. Every other request must be signed by the wallet
 //     directly and is rejected when it carries a grant;
@@ -363,7 +380,8 @@ message TaskDataRequestAuthV1 {
 // only, and never derived from any signature.
 
 // SDKRequestEnvelopeV2 authenticates a user request to Builder Ingress:
-// OpenTask, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
+// OpenTask, ResumeOutput, GetDispatchRoster, SubscribeOutput, AckOutput,
+// GetTaskEvents, PrepareChallenge, SubscribeDispatchOffers and DeliverInputKey. It
 // carries no Task input, output or evidence.
 //
 // The signature is EIP-712 under the SDK Request domain
@@ -467,8 +485,10 @@ message TaskDataRequestAuthV1 {
 //
 // body_digest is H_FIELDS_V1 under the body domain of the method called:
 // TRUEOPEN_SDK_BODY_OPEN_TASK_V1, TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
-// TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1 or
-// TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1 (registry/v1/domains.json lists the
+// TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1,
+// TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1,
+// TRUEOPEN_SDK_BODY_SUBSCRIBE_DISPATCH_OFFERS_V1 or
+// TRUEOPEN_SDK_BODY_DELIVER_INPUT_KEY_V1 (registry/v1/domains.json lists the
 // fields).
 //
 // Replay key: request_domain \x00 chain_id \x00 signer_address \x00 hex(request_nonce),
@@ -531,6 +551,13 @@ message OpenTaskHeader {
   // Optional signed statement of the order's input token count; the Builder
   // relays it with the dispatch record (MsgRecordDispatch).
   task.v1.OrderInputTokensAttestationV1 input_tokens_attestation = 13;
+  // Required on PAYLOAD_MODE_V1_ENCRYPTED orders; absent on plaintext orders.
+  // Signed by the exact same signer as SignedOrderV2 AFTER encrypting
+  // EncryptedInputEnvelopeV1 (fields 1..4) and signing TaskOrderV3 (fixing
+  // order_digest); the Builder verifies order_digest and signer equality,
+  // forwards it on DispatchInputResponseV1 chunk 0, and relays it in
+  // MsgRecordDispatch.salted_generation_params_attestations.
+  task.v1.SaltedGenerationParamsAttestationV1 salted_generation_params_attestation = 14;
 }
 
 // OpenTaskRequest defines the OpenTaskRequest wire type.
@@ -658,6 +685,13 @@ message OutputStreamHeaderV2 {
   bytes worker_signature = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 
   bytes dispatch_ticket_hash = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted tasks only: the Worker's HPKE output key package addressed to
+  // user_recipient_pubkey whose TRUEOPEN_KEY_PACKAGE_V1 hash equals
+  // key_package_hash. Must be absent on plaintext tasks. The Builder records
+  // request_auth.service_authorization_nonce as the authoritative
+  // OutputStreamHeaderProofV1.service_authorization_nonce and verifies
+  // worker_signature against that exact Worker service key generation.
+  optional task.v1.KeyPackageV1 output_key_package = 12;
 }
 
 //
@@ -1068,6 +1102,12 @@ message SubscribeOutputResponse {
   }
 
   optional DispatchResultHeaderV1 dispatch_result = 10;
+  // Encrypted tasks only: Worker-signed output stream header proof and HPKE
+  // output key package relayed on stream start and resume so the SDK can
+  // recover K_out and assemble MsgSubmitOutputKeyComplaint. Absent on plaintext
+  // tasks.
+  optional task.v1.OutputStreamHeaderProofV1 output_stream_header = 11;
+  optional task.v1.KeyPackageV1 output_key_package = 12;
 }
 
 //
@@ -1107,11 +1147,12 @@ message GetTaskEventsRequest {
 
 // GetTaskEventsResponse reports Nexus lifecycle events, separate from the Node
 // ProtocolEventCodeV1 registry. The closed event_code set is:
-//   ORDER_RECEIVED, DISPATCH_ACCEPTED, NO_CAPACITY, DISPATCH_RECORDED, RECORD_REJECTED,
-//   TAKEOVER_PENDING, TAKEOVER_RECORDED, TAKEOVER_VOIDED,
-//   TASK_FAILED, ORDER_EXPIRED, ASSIGN_TIMEOUT, OPEN_VERIFY_ACCEPTED, SAMPLE_READY,
-//   WORKER_REVEAL_ACCEPTED, FULL_RESULT_REVEAL_ACCEPTED, SETTLE_ACCEPTED,
-//   OUTPUT_REF_RECEIVED, SWEEP_OBSERVED, TASK_CLOSED, TASK_RECOVERED.
+//   ORDER_RECEIVED, DISPATCH_ACCEPTED, NO_CAPACITY, INPUT_UNAVAILABLE,
+//   DISPATCH_RECORDED, RECORD_REJECTED, TAKEOVER_PENDING, TAKEOVER_RECORDED,
+//   TAKEOVER_VOIDED, TASK_FAILED, ORDER_EXPIRED, ASSIGN_TIMEOUT,
+//   OPEN_VERIFY_ACCEPTED, SAMPLE_READY, WORKER_REVEAL_ACCEPTED,
+//   FULL_RESULT_REVEAL_ACCEPTED, SETTLE_ACCEPTED, OUTPUT_REF_RECEIVED,
+//   SWEEP_OBSERVED, TASK_CLOSED, TASK_RECOVERED.
 // Acceptance/receipt events describe observed progress, never replacement chain
 // authority. In particular OUTPUT_REF_RECEIVED is the Worker's signed receipt.
 message GetTaskEventsResponse {
@@ -1131,7 +1172,8 @@ message GetTaskEventsResponse {
 // registered first supplies that takeover's candidate_builder +
 // takeover_activation_height; a Session bound to another Builder supplies
 // bound_builder; cancellation/closure need no destination.
-// DISPATCH_ACCEPTED supplies the ticket and worker_operator_address.
+// DISPATCH_ACCEPTED supplies the ticket and worker_operator_address (and on
+// encrypted orders, input_key_delivery_receipt once chunk 0 has been dispatched).
 // RECORD_REJECTED supplies a nonzero reject_code and the rejected entry's ticket
 // when one exists. dispatch_ticket_hash is absent when no ticket exists: a
 // rejected takeover entry, or an order that missed its record deadline before
@@ -1142,6 +1184,14 @@ message GetTaskEventsResponse {
 // Session's next expected sequence uses SEQUENCE_NOT_NEXT and is likewise
 // resent at the same sequence once the earlier sequences are recorded; only
 // SEQUENCE_CONSUMED means the sequence must not be reused.
+// INPUT_UNAVAILABLE is emitted for ALL FIVE InputUnavailableReasonV1 values
+// (including CIPHERTEXT_HASH_MISMATCH = 2, even though reason 2 never enters
+// DispatchRecordV1, BuilderSyncAttemptV1, MsgRecordDispatch, or
+// InputUnavailableRebuttalV1) and supplies the raw Worker-signed
+// input_unavailable_claim, the Builder's input_key_delivery_receipt, the
+// dispatch_ticket, handraise_root, and worker_handraise_proof (whose
+// leaf.handraise is the target Worker's StandingHandraiseV1) so the order owner
+// can assemble MsgSubmitFalseInputUnavailableEvidence even after SDK reconnection.
 message TaskEventDetailV1 {
   optional string bound_builder = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   optional string recording_builder = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -1151,6 +1201,11 @@ message TaskEventDetailV1 {
   optional bytes dispatch_ticket_hash = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   optional task.v1.DispatchRejectCodeV1 reject_code = 7;
   optional string worker_operator_address = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  optional task.v1.InputUnavailableClaimV1 input_unavailable_claim = 9;
+  optional task.v1.BuilderInputKeyDeliveryReceiptV1 input_key_delivery_receipt = 10;
+  optional task.v1.DispatchTicketV1 dispatch_ticket = 11;
+  optional task.v1.SignedHandraiseRootV1 handraise_root = 12;
+  optional task.v1.HandraiseInclusionProofV1 worker_handraise_proof = 13;
 }
 
 // PrepareChallengeRequest defines the PrepareChallengeRequest wire type.
@@ -1200,4 +1255,98 @@ message GetTaskStatusResponse {
 // ResumeOutputResponse reuses the single output stream frame contract.
 message ResumeOutputResponse {
   SubscribeOutputResponse frame = 1;
+}
+
+// DispatchOfferNoticeV1 is the Builder-signed notice sent to the SDK in
+// parallel with DispatchOfferV1 to the target Worker. The SDK verifies the
+// ticket's VRF proof and Builder signature, the target Worker's eligibility,
+// the standing handraise signature and Merkle inclusion proof under the bound
+// SignedHandraiseRootV1, and the target's rank before sealing the input key.
+//
+// Signed over TRUEOPEN_DISPATCH_OFFER_NOTICE_V1 excluding
+// builder_service_signature.
+message DispatchOfferNoticeV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  task.v1.DispatchTicketV1 ticket = 3;
+  task.v1.SignedHandraiseRootV1 handraise_root = 4;
+  task.v1.HandraiseInclusionProofV1 target_handraise_proof = 5;
+  repeated task.v1.DispatchAttemptV1 prior_attempts = 6;
+  string builder_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 8;
+  bytes builder_service_signature = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// SubscribeDispatchOffersRequest subscribes an authenticated SDK client to
+// Builder-signed dispatch offer notices for one encrypted task.
+// body_digest is H_FIELDS_V1("TRUEOPEN_SDK_BODY_SUBSCRIBE_DISPATCH_OFFERS_V1",
+// session_id, task_id).
+//
+// Authorization: request_envelope may be signed by the order owner's wallet,
+// a SessionGrantV1 whose user equals SignedOrderV2.order.user_address, or the
+// session's registered session key. The Builder MUST reject any caller whose
+// authenticated signer_address does not equal SignedOrderV2.order.user_address.
+message SubscribeDispatchOffersRequest {
+  string session_id = 1;
+  string task_id = 2;
+  SDKRequestEnvelopeV2 request_envelope = 3;
+}
+
+// SubscribeDispatchOffersResponse carries one dispatch offer notice on the stream.
+message SubscribeDispatchOffersResponse {
+  DispatchOfferNoticeV1 notice = 1;
+}
+
+// DeliverInputKeyRequest delivers the SDK's HPKE input key package for one
+// verified dispatch ticket.
+// body_digest is H_FIELDS_V1("TRUEOPEN_SDK_BODY_DELIVER_INPUT_KEY_V1",
+// session_id, task_id, dispatch_ticket_hash, key_package_hash).
+//
+// Authorization and attempt binding: request_envelope may be signed by the
+// order owner's wallet, a SessionGrantV1 whose user equals
+// SignedOrderV2.order.user_address, or the session's registered session key.
+// The Builder MUST verify that:
+//   1. Authenticated signer_address equals SignedOrderV2.order.user_address.
+//   2. dispatch_ticket_hash matches this Builder's currently active pending
+//      encrypted dispatch attempt for task_id (not yet timed out, voided,
+//      rejected, or recorded).
+//   3. key_package verifies under ephemeral Schnorr PoP and recomputed
+//      TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 bound to dispatch_ticket_hash, the target
+//      Worker's standing-handraise recipient_pubkey, and
+//      TaskOrderV3.input_key_commitment.
+message DeliverInputKeyRequest {
+  string session_id = 1;
+  string task_id = 2;
+  bytes dispatch_ticket_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  task.v1.KeyPackageV1 key_package = 4;
+  SDKRequestEnvelopeV2 request_envelope = 5;
+  // Required for encrypted orders: order-bound P-256 Schnorr authorization
+  // (signed under immutable TaskOrderV3.user_recipient_pubkey) binding
+  // (session_id, task_id, dispatch_ticket_hash, key_package_hash) so the
+  // Builder can prove SDK authorship in MsgRecordDispatch and on-chain
+  // InputUnavailableRebuttalV1 without session-key history.
+  optional task.v1.InputKeyDeliveryAuthorizationV1 key_delivery_auth = 6;
+}
+
+// DeliverInputKeyResponse reports whether the Builder accepted the input key
+// package after verifying its ephemeral PoP signature and context binding.
+// BuilderInputKeyDeliveryReceiptV1 is signed ONLY after receiving the target
+// Worker's DispatchAcceptV1, when constructing and dispatching chunk 0 of
+// DispatchInputResponseV1:
+//   - If the Worker has already sent DispatchAcceptV1 and chunk 0 has been
+//     dispatched when DeliverInputKey returns accepted = true,
+//     delivery_receipt carries that Builder-signed receipt.
+//   - If the Worker offer or chunk-0 dispatch is still pending when
+//     DeliverInputKey returns accepted = true, delivery_receipt MUST be absent
+//     (so a pre-accept Worker rejection or offer timeout never produces a
+//     signed delivery receipt); once DispatchAcceptV1 arrives and chunk 0 is
+//     dispatched, the Builder emits the signed receipt on
+//     GetTaskEvents(DISPATCH_ACCEPTED) and, on any refusal, on
+//     GetTaskEvents(INPUT_UNAVAILABLE) (TaskEventDetailV1 field 10).
+message DeliverInputKeyResponse {
+  bool accepted = 1;
+  bytes key_package_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reason = 3;
+  optional task.v1.BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 4;
 }
