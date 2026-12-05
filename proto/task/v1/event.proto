@@ -13,6 +13,7 @@ import "task/v1/assignment.proto";
 import "task/v1/deadline.proto";
 import "task/v1/dispatch_event.proto";
 import "task/v1/encryption.proto";
+import "task/v1/session.proto";
 import "task/v1/settlement.proto";
 import "task/v1/value_evidence.proto";
 
@@ -77,6 +78,12 @@ message EventSessionCreated {
   bytes session_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string owner = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 nonce = 3;
+  // Present on isolated sessions; absent on public sessions.
+  optional SessionFunderV1 funder = 4;
+  // Present on isolated sessions; absent on public sessions.
+  optional SessionRefundTargetV1 refund_target = 5;
+  // Non-refundable fee reserve funded to the one-time owner account; zero on public sessions.
+  shared.v1.Amount admin_reserve = 6 [(gogoproto.nullable) = false];
 }
 
 // EventOrderCancelled is event code 2, emitted once after one sequence

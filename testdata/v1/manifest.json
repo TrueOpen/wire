@@ -108,11 +108,11 @@
       "sha256": "be29ecd4ac20ca56264e126e38dbaceb1db5a37a41e4917d4665e212bbb6d352"
     },
     {
-      "bytes": 125620,
-      "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "origin": "wire",
       "path": "shared/params_v1.json",
-      "sha256": "1a0e5f0536c86d37513b4c95da557ba664c9786a7d7c7cb53f52fad29799604a"
+      "origin": "wire",
+      "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
+      "bytes": 199944,
+      "sha256": "1533657f9de4b399bec56c1324239398da9c6634195d35448390fc471a7f7f2d"
     },
     {
       "bytes": 61743,
@@ -461,6 +461,13 @@
       "contract_section": "Tool Call Parser V1: glm47@1 grammar, raw values and arguments encoding",
       "bytes": 13240,
       "sha256": "2d0bc79b21eeeefe89eec2ca69e4737c4a624fbaee1d42e41fb68753bff3acf2"
+    },
+    {
+      "path": "task/isolated_session_owner_proof_v1.json",
+      "origin": "wire",
+      "contract_section": "Isolated session owner possession proof",
+      "bytes": 13021,
+      "sha256": "be80d0c05ac6c51ec4cc45f7c44699dbb41342b366f0da2738b3195912fba9bf"
     },
     {
       "bytes": 149253,

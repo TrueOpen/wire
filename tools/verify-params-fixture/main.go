@@ -37,6 +37,9 @@ type versionedFrame struct {
 }
 
 var versionedFrames = map[string]versionedFrame{
+	// Schema version 1 predates isolated_session (14) and encryption (15);
+	// schema version 2 frames isolated_session (14) and predates encryption (15).
+	".task.v1.TaskParamsV1": {selector: "schema_version", lastField: map[uint64]int{1: 13, 2: 14}},
 	// Fee rule 2 predates routing_fee_bps (8) and model_revenue_bps (9).
 	".task.v1.TaskFeeParamsV1": {selector: "fee_rule_version", lastField: map[uint64]int{2: 7}},
 }

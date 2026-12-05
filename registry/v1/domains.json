@@ -1885,6 +1885,36 @@
       "store": "not persisted; verified on chain in compensation rebuttal, double-dispatch challenge response, and false-unavailable evidence"
     },
     {
+      "consumers": "Task Keeper MsgCreateIsolatedSession admission and future shielded pool session creation",
+      "contract_section": "Isolated session owner possession proof",
+      "domain": "TRUEOPEN_ISOLATED_SESSION_OWNER_PROOF_V1",
+      "event": "1 session_created",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "owner_pubkey",
+        "owner_address",
+        "funder_kind",
+        "funder_account",
+        "refund_kind",
+        "refund_target",
+        "initial_builder",
+        "initial_deposit",
+        "admin_reserve",
+        "has_session_key",
+        "session_key_address",
+        "session_key_expiry_height",
+        "session_key_spend_cap"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "schema_version is uint32_be(1). owner_pubkey is the 33-byte compressed secp256k1 public key; owner_address is keccak256(uncompressed_secp256k1_pubkey[1:])[12:] (20 bytes). funder_kind is uint32_be(SessionFunderKindV1); funder_account is the 20-byte canonical funder address when funder_kind is ACCOUNT or empty bytes for SHIELD_POOL. refund_kind is uint32_be(SessionRefundKindV1); refund_target is the 20-byte canonical refund address when refund_kind is ACCOUNT or the 32-byte note commitment for SHIELD_NOTE. initial_builder is 20-byte canonical address. initial_deposit, admin_reserve, and session_key_spend_cap must be canonical decimal amounts fitting in uint64 (values above 2^64-1 are rejected) encoded as uint64_be. has_session_key is 1-byte bool (0x00 absent, 0x01 present); when absent, session_key_address is empty bytes and session_key_expiry_height and session_key_spend_cap are 0. Signed with a strict low-S 64-byte compact secp256k1 ECDSA signature over the 32-byte digest.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Client SDK using the freshly generated one-time isolated session owner secp256k1 key",
+      "query": "QuerySession",
+      "registered_in_contract": true,
+      "store": "Not persisted after admission; owner_address is atomically recorded in isolated_owner_accounts (persisted across close, pruning and genesis) to reject same-chain replay"
+    },
+    {
       "consumers": "Exact-replay vs conflicting-evidence discrimination on KeyComplaintState",
       "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5.1",
       "domain": "TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1",
@@ -3984,7 +4014,7 @@
         "params"
       ],
       "framing": "H_FIELDS_V1",
-      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames every declared nested field recursively in field-number order, including DispatchParamsV1.max_order_lifetime_blocks at field 23. The two messages use the same nested encoding; testdata/v1/shared/params_v1.json publishes both trees.",
+      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session and field 15 encryption), schema_version 2 frames fields 1-14 (omitting field 15 encryption), and schema_version 3 frames fields 1-15. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7 and fee_rule_version 3 frames fields 1-9. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. testdata/v1/shared/params_v1.json publishes the conformance trees for each version.",
       "preimage_diverges_from_contract": false,
       "producer": "TaskParamsHashV1",
       "query": "QueryParams",

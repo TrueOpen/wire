@@ -2,6 +2,7 @@ syntax = "proto3";
 package task.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/anchor.proto";
@@ -120,6 +121,11 @@ message GenesisState {
   repeated WorkerTimeoutLedgerState worker_timeout_ledgers = 101 [(gogoproto.nullable) = false];
   repeated VerifierAuditStandingState verifier_audit_standings = 102 [(gogoproto.nullable) = false];
   repeated AnchorBrakeState anchor_brakes = 103 [(gogoproto.nullable) = false];
+
+  // Bank-restricted one-time owner accounts created for isolated sessions.
+  // Balances in these accounts may only pay transaction fees and may not receive
+  // subsequent transfers.
+  repeated string isolated_owner_accounts = 104 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 
   // Encrypted data-plane and anchor-audit key delivery tables.
   repeated AuditRecipientKeyState audit_recipient_keys = 110 [(gogoproto.nullable) = false];

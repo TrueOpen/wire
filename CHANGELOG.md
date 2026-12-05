@@ -37,16 +37,12 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `AuditRecipientKeys`, `AnchorKeyPackageManifest`, `KeyComplaint`), and event
   codes `160..165` (`shared/v1/event.proto`, `task/v1/event.proto`) plus
   genesis tables `110..116` (`task/v1/genesis.proto`).
-- Extend `TaskParamsV1` (`task/v1/params.proto`) with `EncryptionParamsV1 encryption = 14`;
-  recompute `task_params_v1` and `task_params_v1_fee_rule_2` in
-  `testdata/v1/shared/params_v1.json`.
-- **Commitment change, coordinated cutover:** `TRUEOPEN_TASK_PARAMS_V1` frames
-  `TaskParamsV1.encryption` (field 14) for every body, zero defaults included,
-  changing `task_params_v1` and `task_params_v1_fee_rule_2` under the
-  pre-genesis revision rule of `VERSIONING.md`. Node, Nexus, Cortex, and SDK
-  must move to this release at a coordinated upgrade height; readers verifying
-  pre-upgrade parameter hashes must retain the prior encoder and never overwrite
-  historical parameter metadata.
+- Extend `TaskParamsV1` (`task/v1/params.proto`) with
+  `EncryptionParamsV1 encryption = 15`. The `TRUEOPEN_TASK_PARAMS_V1` frame
+  follows `TaskParamsV1.schema_version`: schema version 1 bodies frame fields
+  1-13, schema version 2 bodies frame fields 1-14 (keeping all previously
+  published commitments unchanged), and schema version 3 bodies frame fields
+  1-15 (`task_params_v1_encryption` in `testdata/v1/shared/params_v1.json`).
 - Extend `AnchorAuditState` (fields 90-95, including per-member on-chain
   `wrapped_material_key`), `AnchorEpochAdditionalMemberV1`,
   `AnchorPanelRoundState` (fields 15-22, including `epoch_key_commitment`),
@@ -110,6 +106,53 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`, and add golden vectors and
   cryptographic verifier tests in `testdata/v1/task/content_encryption_v1.json`
   and `tools/verify-fixtures/content_encryption_vectors_test.go`.
+
+### Isolated sessions (funding and refund separation)
+
+An isolated session separates the funding source and refund target from the
+one-time session owner key, allowing orders and dispatch to keep their existing
+wire shape while funding enters through a typed funder and exits to an immutable
+refund target.
+
+Parameters and state (`task/v1/params.proto`, `task/v1/session.proto`, `task/v1/genesis.proto`)
+
+- Add `SessionFunderKindV1`, `SessionRefundKindV1`, `SessionFunderV1` and
+  `SessionRefundTargetV1` (with `oneof destination` so account refunds omit
+  `note_commitment` in canonical REST JSON and shielded note refunds carry a
+  32-byte `HASH32_LOWER_HEX` commitment).
+- Add `StreamState.funder` (27) and `StreamState.refund_target` (28), both
+  absent on public sessions and immutable once set on an isolated session.
+- Add `IsolatedSessionParamsV1` (`isolated_session_enabled`,
+  `isolated_session_funder_types`, `isolated_session_admin_reserve`) as
+  `TaskParamsV1.isolated_session` (14). The `TRUEOPEN_TASK_PARAMS_V1` frame
+  follows `TaskParamsV1.schema_version`: schema version 1 bodies frame fields
+  1-13 and keep all previously published commitments unchanged, and schema
+  version 2 bodies frame fields 1-14.
+- Add `GenesisState.isolated_owner_accounts` (104) to persist the set of
+  bank-restricted one-time owner accounts across session close, history pruning
+  and genesis export/import, preventing same-chain owner proof replay.
+
+Messages, events and signing domain (`task/v1/msg_session.proto`, `task/v1/tx.proto`, `task/v1/event.proto`, `task/v1/dispatch_event.proto`)
+
+- Add `MsgCreateIsolatedSession` (`trueopen/x/task/MsgCreateIsolatedSession`),
+  `MsgCreateIsolatedSessionResponse`, and `Msg.CreateIsolatedSession`.
+- Add `EventSessionCreated.funder` (4), `refund_target` (5) and `admin_reserve`
+  (6); add `EventSessionDeposited.funder` (5); add
+  `EventSessionWithdrawEffective.refund_target` (5).
+- Register `TRUEOPEN_ISOLATED_SESSION_OWNER_PROOF_V1`, binding the one-time
+  owner public key, `keccak256(uncompressed[1:])[12:]` address, funder, refund
+  target, initial builder, initial deposit, admin reserve and the optional
+  `session_key` grant (presence, delegate address, expiry height and spend cap).
+
+Vectors
+
+- `shared/params_v1.json`: keep `task_params_v1` and `task_params_v1_fee_rule_2`
+  (both schema version 1) byte-for-byte unchanged, and add
+  `task_params_v1_isolated_session` (schema version 2) framing field 14.
+- New `task/isolated_session_owner_proof_v1.json`: account-funded (with session
+  key) and shielded-pool-funded (without session key) owner key possession proof
+  vectors with strict low-S compact secp256k1 signatures, replay, tamper,
+  same-chain reuse, uint64 overflow and REST refund-target cases.
 
 ## v0.6.3
 
