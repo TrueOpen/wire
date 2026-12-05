@@ -16,16 +16,21 @@ option go_package = "github.com/TrueOpen/node/x/shared/types";
 // type, using an unknown enum value, or leaving missing/UNSPECIFIED on a bytes
 // leaf reachable from a public service must fail the wire schema/release lint.
 // The public closure is the recursive request/response descriptor closure of
-// every registered RPC in exactly these six services:
+// every registered RPC in exactly these nine services:
 //   - hub.v1.Msg
 //   - hub.v1.Query
+//   - hub.v1.HubEventService
+//   - shield.v1.Msg
+//   - shield.v1.Query
+//   - shield.v1.ShieldEventService
 //   - task.v1.Msg
 //   - task.v1.Query
-//   - hub.v1.HubEventService
 //   - task.v1.TaskEventService
 // A new RPC or newly reachable message must complete its whole bytes closure in
-// the same change. Only internal State/Genesis and unregistered messages outside
-// that closure may remain unannotated.
+// the same change. Native gRPC-only Nexus services (nexus.v1.*) have no HTTP/REST
+// gateway projection and sit outside this closure, though carrying consistent
+// annotations on shared types is permitted. Only internal State/Genesis and
+// unregistered messages outside that closure may remain unannotated.
 //
 // Conversion carries the root message descriptor and walks actual field
 // descriptors: nested, repeated and oneof branches each read their own leaf

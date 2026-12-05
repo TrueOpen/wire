@@ -106,6 +106,62 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`, and add golden vectors and
   cryptographic verifier tests in `testdata/v1/task/content_encryption_v1.json`
   and `tools/verify-fixtures/content_encryption_vectors_test.go`.
+### Shielded pool (`shield.v1`, `shield.module.v1`, `nexus.v1`)
+
+Adds the privacy shielded pool protocol, Groth16 (BN254) proof binding domains,
+two-stage Poseidon note commitment contract, and unauthenticated Builder relay
+RPCs (`docs/SHIELDED_POOL_CONTRACT_V1.md`).
+
+Module, parameters, state and genesis (`shield/module/v1/module.proto`, `shield/v1/params.proto`, `shield/v1/shield.proto`, `shield/v1/genesis.proto`)
+
+- Publish `shield.module.v1` and `shield.v1` in `release/packages.json` and
+  enforce descriptor import boundaries (`shared` leaf; `task` does not reach
+  `shield`; `shield` does not reach `hub` or `nexus`).
+- Add `ShieldParamsV1` (`shield_paused`, `shield_denominations`,
+  `shield_root_history_blocks`, `shield_min_note_age_blocks`,
+  `shield_pool_cap`, `shield_deposit_cap_per_address`, `shield_relay_fee_max`,
+  `max_encrypted_memo_bytes`, `max_shield_refund_inserts_per_block`,
+  `proof_verify_gas_cost`, `tree_insert_gas_cost`), framed under
+  `TRUEOPEN_SHIELD_PARAMS_V1`.
+- Add `ShieldCircuitKindV1`, `ShieldCircuitStatusV1`, `ShieldProofSystemV1`,
+  `ShieldCircuitRecordV1`, `ShieldTreeState`, `ShieldRefundProvenanceV1`,
+  `ShieldInsertedLeafV1`, `ShieldNoteLeafV1`, `ShieldRootHistoryEntryV1`,
+  `ShieldNullifierEntryV1`, `ShieldDepositorTotalV1`,
+  `ShieldSessionRefundStateV1`, `ShieldPendingRefundV1`, and `GenesisState`.
+
+Messages, queries, events and Builder relay (`shield/v1/msg.proto`, `shield/v1/tx.proto`, `shield/v1/query.proto`, `shield/v1/event.proto`, `shield/v1/shield_event.proto`, `shared/v1/event.proto`, `nexus/v1/shield_relay.proto`)
+
+- Add `shield.v1.Msg` RPCs with canonical `trueopen/x/shield/*` Amino names:
+  `UpdateShieldParams`, `UpdateShieldCircuitStatus`, `DepositShield`,
+  `CreateShieldedSession`, `DepositShieldedSession`, `MergeSplitShield`, and
+  `WithdrawShield`.
+- Add `shield.v1.Query` RPCs (`Params`, `PoolStatus`, `Note`, `Notes`,
+  `MerkleProof` with optional `at_leaf_count`, `Nullifier`, `RootHistory`,
+  `Circuit`, `Circuits`, `DepositorTotal`), registering paginated selectors
+  `/shield.v1.Query/Circuits` and `/shield.v1.Query/Notes` under
+  `TRUEOPEN_QUERY_SELECTOR_V1` and adding `proto/shield/v1/query.proto` to
+  OpenAPI generation and REST bytes projection.
+- Register `ProtocolEventCodeV1` codes `200..207`, `ShieldProtocolEventPayloadV1`,
+  and `shield.v1.ShieldEventService/SubscribeShieldEvents`.
+- Add `nexus.v1.ShieldRelayService` with typed `ShieldRelayStatusV1` responses
+  (`GetShieldRelayPolicy`, `RelayCreateShieldedSession`,
+  `RelayDepositShieldedSession`, `RelayMergeSplitShield`, `RelayWithdrawShield`).
+
+Domains and vectors
+
+- Register `TRUEOPEN_SHIELD_PARAMS_V1`,
+  `TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1`,
+  `TRUEOPEN_SHIELD_DEPOSIT_SESSION_BINDING_V1`,
+  `TRUEOPEN_SHIELD_MERGE_SPLIT_BINDING_V1`,
+  `TRUEOPEN_SHIELD_WITHDRAW_BINDING_V1`, and `TRUEOPEN_SHIELD_REFUND_SALT_V1`
+  (binding `circuit_version` and spend-side encrypted memos in all four proof
+  binding domains).
+- `shared/params_v1.json`: add `shield_params_v1`.
+- `shared/query_page_v1.json`: add RPC and selector vectors for
+  `/shield.v1.Query/Circuits` and `/shield.v1.Query/Notes`.
+- `shield/shield_pool_v1.json`: publish binding-hash, 253-bit BN254 Fr
+  projection, refund-salt, jointly valid canonical-Fr shielded owner proof,
+  circomlib Poseidon note/nullifier/Merkle, and Fr modulus boundary vectors.
 
 ### Isolated sessions (funding and refund separation)
 

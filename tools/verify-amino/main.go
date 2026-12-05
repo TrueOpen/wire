@@ -14,8 +14,9 @@ import (
 )
 
 var msgServices = map[string]string{
-	"hub.v1.Msg":  "trueopen/x/hub/",
-	"task.v1.Msg": "trueopen/x/task/",
+	"hub.v1.Msg":    "trueopen/x/hub/",
+	"shield.v1.Msg": "trueopen/x/shield/",
+	"task.v1.Msg":   "trueopen/x/task/",
 }
 
 func main() {
