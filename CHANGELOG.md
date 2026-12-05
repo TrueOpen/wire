@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.6.3
+
 ### Image and video generation: anchor commitment schema version 3
 
 Contract for diffusion profiles, verified by the anchor audit with commitment
@@ -333,6 +335,12 @@ Vectors
   fee rule 2 plans that set fields 20-28.
 - New `task/revenue_split_v1.json`: admission maxima, and the settlement items
   of fee rule 2 and fee rule 3 plans.
+
+### GLM-4.7 parser vectors
+
+- Add `parser/reasoning_glm47_v1.json` and `parser/tool_call_glm47_v1.json`
+  and the GLM-4.7 sections of docs/REASONING_PARSER_V1.md and
+  docs/TOOL_CALL_PARSER_V1.md. Fixtures and documentation only.
 
 ## v0.6.2
 
