@@ -954,6 +954,22 @@
       "store": "DispatchCompensationClaimState.delivered_attestation_digest and DispatchChallengeState.challenged_delivered_attestation_digest"
     },
     {
+      "consumers": "Hub registration (as the opaque manifest_hash) and model-serving clients",
+      "contract_section": "docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md section 8",
+      "domain": "TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1",
+      "event": "3 model_profile_registered",
+      "fields": [
+        "canonical_json_v1(DiffusionModelProfileManifestV1)"
+      ],
+      "framing": "H_V1",
+      "note": "A reader selects this domain or TRUEOPEN_MODEL_MANIFEST_V4 by the profile's runtime_class. The manifest has no output_decoding, tool_calling or reasoning_parsing block and adds ivc_registry, which names the step checker registry and the model id the profile's registration_hash equals.",
+      "preimage_diverges_from_contract": false,
+      "producer": "model registrant SDK, for a profile whose runtime_class is DIFFUSION_STEP_SAMPLE_V1",
+      "query": "QueryProfile",
+      "registered_in_contract": true,
+      "store": "ProfileState.manifest_hash"
+    },
+    {
       "consumers": "Node, Nexus, Cortex and SDK",
       "contract_section": "Direct dispatch signing contract",
       "domain": "TRUEOPEN_DISPATCH_ACCEPT_V1",
@@ -1923,7 +1939,7 @@
         "key_commitment"
       ],
       "framing": "H_FIELDS_V1",
-      "note": "dispatch_ticket_hash is the target dispatch attempt ticket for INPUT (verify_round 0), the accepted winner ticket for User OUTPUT (verify_round 0), and ZERO32 for all verification-round packages (verify_round \u003e= 1, including Verifier OUTPUT, WORKER_EVIDENCE, and VERIFIER_EVIDENCE).",
+      "note": "dispatch_ticket_hash is the target dispatch attempt ticket for INPUT (verify_round 0), the accepted winner ticket for User OUTPUT (verify_round 0), and ZERO32 for all verification-round packages (verify_round >= 1, including Verifier OUTPUT, WORKER_EVIDENCE, and VERIFIER_EVIDENCE).",
       "preimage_diverges_from_contract": false,
       "producer": "SDK, Worker, Verifier, and Task Keeper recompute",
       "query": "-",
@@ -2602,10 +2618,11 @@
         "opening_hash",
         "proof_hash",
         "verdict",
-        "position_verdicts"
+        "position_verdicts",
+        "abstain_reason (abstention only)"
       ],
       "framing": "H_FIELDS_V1",
-      "note": "The operator address is a decoded raw20 account address. verify_round and verdict are uint32_be. position_verdicts is a single field: uint32_be(count) followed, in frozen sampling order, by uint64_be(position) || uint32_be(verdict) per entry. The reason strings are informational and stay out of the preimage.",
+      "note": "The operator address is a decoded raw20 account address. verify_round and verdict are uint32_be. position_verdicts is a single field: uint32_be(count) followed, in frozen sampling order, by uint64_be(position) || uint32_be(verdict) per entry. The reason strings are informational and stay out of the preimage. abstain_reason (uint32_be) is framed only for an abstention, verdict NO_VERDICT on an audit of anchor commitment schema version 3; every other verdict frames the first eight fields, so its digest is unchanged.",
       "preimage_diverges_from_contract": false,
       "producer": "a Verifier assigned to a round of the anchor-audit panel; the Task Keeper recomputes it from the revealed ProofVerdictResultV1",
       "query": "QueryTask retained ResultReceipt",
@@ -2779,7 +2796,7 @@
         "effective_height"
       ],
       "framing": "H_FIELDS_V1",
-      "note": "Not a Tx Msg: it is only invoked by an accepted x/gov typed action. members ascend strictly and uniquely by address codec raw bytes with 1 \u003c= count \u003c= builder_set_cap, effective_height is at least accepted_height plus builder_set_update_lead_blocks, and at most one pending replacement exists per height. An identical action is a noop while a conflicting expected version or hash is rejected.",
+      "note": "Not a Tx Msg: it is only invoked by an accepted x/gov typed action. members ascend strictly and uniquely by address codec raw bytes with 1 <= count <= builder_set_cap, effective_height is at least accepted_height plus builder_set_update_lead_blocks, and at most one pending replacement exists per height. An identical action is a noop while a conflicting expected version or hash is rejected.",
       "preimage_diverges_from_contract": false,
       "producer": "An x/gov accepted typed action; recomputed by the Hub Keeper",
       "query": "QueryBuilderSet",
@@ -3680,8 +3697,8 @@
         "expiry_height",
         "handraise_nonce",
         "service_authorization_nonce",
-        "encryption_supported (when schema_version \u003e= 2; omitted when schema_version \u003c= 1)",
-        "recipient_pubkey (when schema_version \u003e= 2; omitted when schema_version \u003c= 1)"
+        "encryption_supported (when schema_version >= 2; omitted when schema_version <= 1)",
+        "recipient_pubkey (when schema_version >= 2; omitted when schema_version <= 1)"
       ],
       "framing": "H_FIELDS_V1",
       "note": "Schema 1 omits fields 12 and 13 and forbids their presence on the wire, preserving legacy preimages byte-for-byte. Schema 2 appends encryption_supported (bool) and recipient_pubkey (65-byte on-curve uncompressed P-256 when encryption_supported=true, empty otherwise).",

@@ -338,6 +338,8 @@ message EventAnchorPanelVote {
   uint32 panel_round = 2;
   string verifier_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   AnchorVerdictV1 verdict = 4;
+  // Set exactly when verdict is NO_VERDICT, an abstention.
+  AnchorAbstainReasonV1 abstain_reason = 5;
 }
 
 // EventAnchorPanelRoundClosed is emitted when a round closes.

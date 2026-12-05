@@ -607,7 +607,7 @@ var protoTables = map[string]messageSpec{
 		5:  {name: "order_sequence", kind: kindVarint},
 		6:  {name: "model_id", kind: kindBytes, hash: true},
 		7:  {name: "profile_version", kind: kindVarint, bits: 32},
-		8:  {name: "task_type", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}},
+		8:  {name: "task_type", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true}},
 		9:  {name: "input_hash", kind: kindBytes, hash: true},
 		10: {name: "input_size_bytes", kind: kindVarint},
 		11: {name: "input_bucket", kind: kindVarint, bits: 32},
