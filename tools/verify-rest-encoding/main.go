@@ -49,12 +49,15 @@ import (
 )
 
 var publicServiceRoots = map[string]struct{}{
-	"hub.v1.Msg":               {},
-	"hub.v1.Query":             {},
-	"hub.v1.HubEventService":   {},
-	"task.v1.Msg":              {},
-	"task.v1.Query":            {},
-	"task.v1.TaskEventService": {},
+	"hub.v1.Msg":                   {},
+	"hub.v1.Query":                 {},
+	"hub.v1.HubEventService":       {},
+	"shield.v1.Msg":                {},
+	"shield.v1.Query":              {},
+	"shield.v1.ShieldEventService": {},
+	"task.v1.Msg":                  {},
+	"task.v1.Query":                {},
+	"task.v1.TaskEventService":     {},
 }
 
 func main() {

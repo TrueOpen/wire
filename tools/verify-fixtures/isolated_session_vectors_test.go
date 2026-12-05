@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,6 +14,14 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 	"golang.org/x/crypto/sha3"
 )
+
+var bn254FrModulus = func() *big.Int {
+	v, ok := new(big.Int).SetString("21888242871839275222246405745257275088548364400416034343698204186575808495617", 10)
+	if !ok {
+		panic("invalid BN254 Fr modulus")
+	}
+	return v
+}()
 
 func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 	doc := loadIntegratedFixture(t, "task", "isolated_session_owner_proof_v1.json")
@@ -62,6 +73,10 @@ func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 			wantAddr := keccak.Sum(nil)[12:]
 			if gotAddr := fieldHex("owner_address"); !bytes.Equal(gotAddr, wantAddr) {
 				t.Fatalf("owner_address = %x, want %x", gotAddr, wantAddr)
+			}
+
+			if err := validateOwnerProofRefundTarget(fields); err != nil {
+				t.Fatalf("invalid refund_target: %v", err)
 			}
 
 			digest, err := hex.DecodeString(vec["digest_hex"].(string))
@@ -152,11 +167,15 @@ func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 			note, _ := obj["note_commitment"].(string)
 			validHash32 := strings.HasPrefix(note, "0x") && len(note) == 66
 			if validHash32 {
-				_, err := hex.DecodeString(note[2:])
+				raw, err := hex.DecodeString(note[2:])
 				validHash32 = err == nil && note == strings.ToLower(note)
+				if validHash32 {
+					val := new(big.Int).SetBytes(raw)
+					validHash32 = val.Sign() > 0 && val.Cmp(bn254FrModulus) < 0
+				}
 			}
 			if expect == "accept" && !validHash32 {
-				t.Fatalf("%v: expected valid hash32 note_commitment, got %q", rm["name"], note)
+				t.Fatalf("%v: expected valid nonzero canonical BN254 Fr note_commitment, got %q", rm["name"], note)
 			}
 			if expect == "reject" && validHash32 {
 				t.Fatalf("%v: expected invalid note_commitment, got %q", rm["name"], note)
@@ -164,5 +183,95 @@ func TestIsolatedSessionOwnerProofVectors(t *testing.T) {
 		default:
 			t.Fatalf("unexpected refund kind %q", kind)
 		}
+	}
+}
+
+func validateOwnerProofRefundTarget(fields []any) error {
+	var (
+		hasKind   bool
+		kindVal   uint64
+		hasTarget bool
+		targetHex string
+	)
+	for _, rf := range fields {
+		fm, ok := rf.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch fm["name"] {
+		case "refund_kind":
+			v, err := publishedUint(fm["value"])
+			if err != nil {
+				return fmt.Errorf("refund_kind: %w", err)
+			}
+			hasKind = true
+			kindVal = v
+		case "refund_target":
+			h, ok := fm["hex"].(string)
+			if !ok {
+				return fmt.Errorf("refund_target missing hex")
+			}
+			hasTarget = true
+			targetHex = h
+		}
+	}
+	if !hasKind {
+		return fmt.Errorf("missing refund_kind")
+	}
+	if !hasTarget {
+		return fmt.Errorf("missing refund_target")
+	}
+	raw, err := hex.DecodeString(targetHex)
+	if err != nil {
+		return fmt.Errorf("decode refund_target: %w", err)
+	}
+	switch kindVal {
+	case 1:
+		if len(raw) != 20 {
+			return fmt.Errorf("ACCOUNT refund_target must be 20 bytes, got %d", len(raw))
+		}
+	case 2:
+		if len(raw) != 32 {
+			return fmt.Errorf("SHIELD_NOTE refund_target must be 32 bytes, got %d", len(raw))
+		}
+		val := new(big.Int).SetBytes(raw)
+		if val.Sign() == 0 || val.Cmp(bn254FrModulus) >= 0 {
+			return fmt.Errorf("SHIELD_NOTE refund_target %x must satisfy 0 < x < BN254 r", raw)
+		}
+	default:
+		return fmt.Errorf("unsupported refund_kind %d", kindVal)
+	}
+	return nil
+}
+
+func TestValidateOwnerProofRefundTargetRejectsStringKindOutOfRange(t *testing.T) {
+	validFr := "211e6c6b5b521ce309a83bc204bf858fe46deb72570ae3fbe82628e68d8dd220"
+	cases := []struct {
+		name      string
+		kind      any
+		targetHex string
+		wantErr   bool
+	}{
+		{"string_shield_valid", "2", validFr, false},
+		{"number_shield_valid", json.Number("2"), validFr, false},
+		{"string_shield_zero", "2", strings.Repeat("00", 32), true},
+		{"string_shield_above_r", "2", strings.Repeat("cc", 32), true},
+		{"string_shield_exact_r", "2", "30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001", true},
+		{"missing_kind", nil, validFr, true},
+		{"unknown_kind", "99", validFr, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fields := []any{
+				map[string]any{"name": "refund_target", "type": "bytes", "hex": tc.targetHex},
+			}
+			if tc.kind != nil {
+				fields = append(fields, map[string]any{"name": "refund_kind", "type": "uint32", "value": tc.kind})
+			}
+			err := validateOwnerProofRefundTarget(fields)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("wantErr=%v, got err=%v", tc.wantErr, err)
+			}
+		})
 	}
 }

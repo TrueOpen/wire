@@ -12,6 +12,8 @@
     "hub.v1",
     "nexus.v1",
     "shared.v1",
+    "shield.module.v1",
+    "shield.v1",
     "task.module.v1",
     "task.v1"
   ],
