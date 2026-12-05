@@ -51,8 +51,11 @@ Every source is verified the same way (below); a failure moves on to the next.
 ## Processing order
 
 1. Read the body with the bounds below (size counted after decompression).
-2. Compute `H_V1("TRUEOPEN_MODEL_MANIFEST_V4", bytes)` and compare it with
-   `manifest_hash`. Mismatch: discard.
+2. Compute `H_V1(domain, bytes)` and compare it with `manifest_hash`.
+   Mismatch: discard. The profile's `runtime_class` selects the domain:
+   `TRUEOPEN_MODEL_MANIFEST_V4` for `CAUSAL_LM_PREFILL_LOGPROBS_V1`,
+   `TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1` for `DIFFUSION_STEP_SAMPLE_V1`
+   (`docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md`).
 3. Parse strictly and validate the manifest schema.
 4. Re-encode the parsed manifest canonically; the result must equal the fetched
    bytes exactly.
@@ -82,6 +85,14 @@ constrained. A default downloader must:
       bound; accept no decoding other than standard transfer compression.
 - [ ] Fetch `ipfs://` through a local or trusted gateway under the same size
       and time limits.
+
+A diffusion manifest names a second file, the step checker registry
+(`ivc_registry.registry_uri`). It is fetched by the same downloader
+obligations, with the same 4 MiB bound, and accepted only when its SHA-256
+equals `ivc_registry.registry_sha256`. The files a registry entry names by a
+relative `file` path (scheduler tables and challenge test references) are
+resolved against the registry's location and fetched the same way, each
+accepted only when its SHA-256 equals the entry's `sha256`.
 
 ## Test scenarios implementers must cover
 

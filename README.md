@@ -45,6 +45,9 @@ Pull requests are checked for breaking changes against `main`. See
   display-only GPU inventory stored and served by Builders.
 - [Display-only input token counts](docs/TOKEN_USAGE_V1.md): receipt-derived
   usage, unavailable values and the shared Go derivation.
+- [Diffusion step sampling](docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md): image
+  and video generation profiles, orders priced in work units, whole-file
+  delivery and anchor commitment schema version 3.
 - `release`: release manifest policy. A release is cut by pushing a `v*` tag;
   see [release/README.md](release/README.md) and [VERSIONING.md](VERSIONING.md).
 
