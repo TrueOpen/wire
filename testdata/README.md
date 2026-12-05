@@ -76,6 +76,17 @@ Until consumer cutover:
 After cutover, consumers must pin a wire release and verify these vectors
 from that release rather than maintaining independent copies.
 
+`v1/task/anchor_diffusion_v1.json` and `v1/hub/model_profile_diffusion_v1.json`
+publish anchor commitment schema version 3 (image and video generation): a
+synthetic step checker registry with its model ids, order input cases (valid,
+and one per rejection rule in the contract's order), the step checker request
+built from chain facts, sample positions with their steps, the delivered file's
+audit path, the fixed generation parameters, and a diffusion profile from model
+id to registration digest. `v1/task/anchor_panel_round_v1.json` adds a version-3
+REJECT reveal with an unjudged position and an abstention. Values above 2^53
+in these files are decimal strings. See
+`docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md`.
+
 ## Integers above 2^53
 
 JSON numbers in these files are exact decimal integers, and some exceed 2^53,

@@ -63,6 +63,8 @@ message ModelSupportState {
   string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bool declared_support = 4;
+  // Counted toward the model's ACTIVE threshold and reward eligibility. With
+  // stakeless admission candidacy no longer requires it.
   bool support_active = 5;
   ModelSupportActivationKind activation_kind = 6;
   shared.v1.Duty first_activation_duty = 7;
