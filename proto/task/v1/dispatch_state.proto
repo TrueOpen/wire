@@ -47,6 +47,10 @@ message DispatchRecordState {
   uint64 service_authorization_nonce = 23;
   // Frozen record anchor; later takeovers never move old-material windows.
   uint64 bound_change_height = 24;
+  // Frozen from accepted DispatchAcceptV1.service_authorization_nonce so
+  // MsgSubmitOutputKeyComplaint bounds the Worker's earliest admissible stream
+  // header key generation across service key rotation.
+  uint64 winner_service_authorization_nonce = 25;
 }
 // TakeoverEntryReceiptState defines the canonical TakeoverEntryReceiptState fields.
 message TakeoverEntryReceiptState {
@@ -89,6 +93,26 @@ message DispatchCompensationClaimState {
   // Frozen from the signed ticket; never read from a later live Session.
   // Retained unchanged with earliest_submit_height through Query and Genesis.
   uint64 bound_change_height = 18;
+  // Encrypted orders only: frozen from
+  // MsgClaimDispatchCompensation.input_delivery_receipt, order, and ticket so
+  // MsgRebutDispatchCompensation verifies InputUnavailableRebuttalV1 even on
+  // unrecorded orders. Absent/zero on plaintext orders.
+  optional bytes input_key_package_hash = 19 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes order_input_hash = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 order_input_size_bytes = 21;
+  optional bytes order_input_key_commitment = 22 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes ticket_handraise_root_digest = 23 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional string order_user_address = 24 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Immutable 65-byte uncompressed P-256 public key frozen directly from
+  // TaskOrderV3.user_recipient_pubkey (committed inside task_hash), authenticating
+  // InputKeyDeliveryAuthorizationV1 on timely rebuttals without relying on
+  // SignedOrderV2 signature metadata or historical session-key reconstruction.
+  optional bytes order_user_recipient_pubkey = 25 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Frozen from input_delivery_receipt.delivered_attestation_digest
+  // (TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1 over the exact chunk-0
+  // SaltedGenerationParamsAttestationV1 including user_signature) so Reason 5
+  // (ENVELOPE_PARAMS_MISMATCH) rebuttals bind the exact delivered attestation.
+  optional bytes delivered_attestation_digest = 26 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // DispatchRoundAcceptorState freezes the first accepted or voided ticket from
@@ -133,4 +157,33 @@ message DispatchChallengeState {
   optional bytes fault_id = 13 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 opened_height = 14;
   optional uint64 resolved_height = 15;
+  // Encrypted double-dispatch challenges only: frozen from delivery_receipt_a,
+  // ticket_a, and SignedOrderV2 at challenge open so MsgRespondDispatchChallenge
+  // verifies InputUnavailableRebuttalV1 (including SDK key_delivery_auth and
+  // handraise inclusion) against exact immutable facts. Absent/zero on plaintext.
+  optional bytes challenged_input_key_package_hash = 16 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes challenged_order_input_hash = 17 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 challenged_order_input_size_bytes = 18;
+  optional bytes challenged_input_key_commitment = 19 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes challenged_handraise_root_digest = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional bytes challenged_session_id = 21 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  optional string challenged_user_address = 22 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 challenged_earliest_submit_height = 23;
+  // Frozen from ticket_a.bound_change_height so MsgRespondDispatchChallenge
+  // checks retained service-key cutoffs against
+  // max(challenged_earliest_submit_height, challenged_bound_change_height).
+  uint64 challenged_bound_change_height = 24;
+  // Immutable 65-byte uncompressed P-256 public key frozen directly from
+  // TaskOrderV3.user_recipient_pubkey / TaskCoreState.accepted_user_recipient_pubkey
+  // so InputKeyDeliveryAuthorizationV1 remains verifiable without session-key
+  // history.
+  optional bytes challenged_user_recipient_pubkey = 25 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Frozen from ticket_a.target.operator_address.
+  optional string challenged_target_operator_address = 26 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Frozen from delivery_receipt_a.delivered_attestation_digest
+  // (TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1 over the exact chunk-0
+  // SaltedGenerationParamsAttestationV1 including user_signature) so Reason 5
+  // (ENVELOPE_PARAMS_MISMATCH) challenge responses bind the exact delivered
+  // attestation.
+  optional bytes challenged_delivered_attestation_digest = 27 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }

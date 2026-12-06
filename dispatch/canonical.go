@@ -99,6 +99,10 @@ func readVarint(data []byte) (uint64, int, error) {
 }
 
 func decode(name string, raw []byte, depth int) (decoded, error) {
+	return decodeMode(name, raw, depth, false)
+}
+
+func decodeMode(name string, raw []byte, depth int, complaintEvidence bool) (decoded, error) {
 	if len(raw) > messageLimit(name) || depth > 24 {
 		return nil, fmt.Errorf("%w: size or nesting limit", ErrDecode)
 	}
@@ -190,18 +194,24 @@ func decode(name string, raw []byte, depth int) (decoded, error) {
 				return nil, fmt.Errorf("%w: invalid UTF-8", ErrDecode)
 			}
 			if field.kind == kindMessage {
-				if _, err := decode(field.message, v.bytes, depth+1); err != nil {
+				if _, err := decodeMode(field.message, v.bytes, depth+1, complaintEvidence); err != nil {
 					return nil, err
 				}
 			}
 		}
 		out[number] = append(out[number], v)
 	}
-	if err := validateStreamShape(name, out); err != nil {
-		return nil, err
-	}
-	if err := validateBuilderSyncShape(name, out); err != nil {
-		return nil, err
+	if !complaintEvidence {
+		if err := validateStreamShape(name, out); err != nil {
+			return nil, err
+		}
+		if err := validateBuilderSyncShape(name, out); err != nil {
+			return nil, err
+		}
+	} else if name == "task.v1.VerifierKeyPackageManifestV1" {
+		if scalarAt(out, 1) != 1 || len(bytesAt(out, 2)) == 0 {
+			return nil, fmt.Errorf("%w: VerifierKeyPackageManifestV1 complaint evidence requires schema_version 1 and chain_id", ErrDecode)
+		}
 	}
 	return out, nil
 }
@@ -241,6 +251,10 @@ func ValidateMessage(name string, raw []byte) error { _, err := decode(name, raw
 // from the schema that consumers actually compile.
 
 func canonicalValue(field fieldSpec, v value, depth int) ([]byte, error) {
+	return canonicalValueMode("", field, v, depth, false)
+}
+
+func canonicalValueMode(parent string, field fieldSpec, v value, depth int, complaintEvidence bool) ([]byte, error) {
 	switch field.kind {
 	case kindVarint:
 		if field.boolean {
@@ -251,7 +265,7 @@ func canonicalValue(field fieldSpec, v value, depth int) ([]byte, error) {
 		}
 		return Uint64(v.varint), nil
 	case kindMessage:
-		fields, err := canonicalFields(field.message, v.bytes, nil, depth+1)
+		fields, err := canonicalFieldsMode(field.message, v.bytes, nil, depth+1, complaintEvidence)
 		if err != nil {
 			return nil, err
 		}
@@ -260,7 +274,7 @@ func canonicalValue(field fieldSpec, v value, depth int) ([]byte, error) {
 		if field.address {
 			return AddressBytes(string(v.bytes))
 		}
-		if field.hash && len(v.bytes) != 32 {
+		if field.hash && len(v.bytes) != 32 && !(complaintEvidence && parent == "task.v1.KeyPackageV1") {
 			return nil, fmt.Errorf("%w: %s requires raw32", ErrDecode, field.name)
 		}
 		return v.bytes, nil
@@ -268,11 +282,34 @@ func canonicalValue(field fieldSpec, v value, depth int) ([]byte, error) {
 }
 
 func canonicalFields(name string, raw []byte, excluded map[string]bool, depth int) ([][]byte, error) {
-	values, err := decode(name, raw, depth)
+	return canonicalFieldsMode(name, raw, excluded, depth, false)
+}
+
+func canonicalFieldsMode(name string, raw []byte, excluded map[string]bool, depth int, complaintEvidence bool) ([][]byte, error) {
+	values, err := decodeMode(name, raw, depth, complaintEvidence)
 	if err != nil {
 		return nil, err
 	}
 	spec := protoTables[name]
+	var dynamicExcluded map[string]bool
+	if name == "task.v1.StandingHandraiseV1" && scalarAt(values, 1) <= 1 {
+		dynamicExcluded = map[string]bool{"encryption_supported": true, "recipient_pubkey": true}
+	}
+	if name == "nexus.v1.DispatchInputResponseV1" {
+		dynamicExcluded = map[string]bool{"key_package": true, "delivery_receipt": true, "salted_generation_params_attestation": true}
+		if len(values[10]) == 0 {
+			dynamicExcluded["key_package_hash"] = true
+		}
+	}
+	if name == "nexus.v1.BuilderSyncOutputV1" && len(values[6]) == 0 && len(values[7]) == 0 {
+		dynamicExcluded = map[string]bool{"output_stream_header": true, "output_key_package": true}
+	}
+	if name == "nexus.v1.BuilderSyncAttemptV1" && len(values[7]) == 0 {
+		dynamicExcluded = map[string]bool{"input_unavailable_claim": true}
+	}
+	if name == "task.v1.SelectedVerifierV1" && len(values[4]) == 0 {
+		dynamicExcluded = map[string]bool{"recipient_pubkey": true}
+	}
 	numbers := make([]int, 0, len(spec))
 	for n := range spec {
 		numbers = append(numbers, int(n))
@@ -281,7 +318,7 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 	var fields [][]byte
 	for _, n := range numbers {
 		field := spec[uint32(n)]
-		if excluded[field.name] {
+		if excluded[field.name] || dynamicExcluded[field.name] {
 			continue
 		}
 		entries := values[uint32(n)]
@@ -291,7 +328,7 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 		if field.repeated {
 			parts := [][]byte{Uint32(uint32(len(entries)))}
 			for _, v := range entries {
-				part, e := canonicalValue(field, v, depth)
+				part, e := canonicalValueMode(name, field, v, depth, complaintEvidence)
 				if e != nil {
 					return nil, e
 				}
@@ -305,7 +342,7 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 				fields = append(fields, []byte{0})
 				continue
 			}
-			part, e := canonicalValue(field, entries[0], depth)
+			part, e := canonicalValueMode(name, field, entries[0], depth, complaintEvidence)
 			if e != nil {
 				return nil, e
 			}
@@ -316,7 +353,7 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 		if len(entries) != 0 {
 			v = entries[0]
 		}
-		part, e := canonicalValue(field, v, depth)
+		part, e := canonicalValueMode(name, field, v, depth, complaintEvidence)
 		if e != nil {
 			return nil, e
 		}
@@ -371,6 +408,30 @@ func SigningPreimage(name string, raw []byte) ([]byte, error) {
 // SigningDigest returns the digest signed directly by the current service key.
 func SigningDigest(name string, raw []byte) ([32]byte, error) {
 	preimage, err := SigningPreimage(name, raw)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return sha256.Sum256(preimage), nil
+}
+
+// VerifierManifestComplaintSigningPreimage projects a bounded
+// task.v1.VerifierKeyPackageManifestV1 for on-chain complaint authentication
+// (MsgSubmitVerifierKeyComplaint) BEFORE applying semantic P-256 curve/scalar
+// or HPKE checks on enclosed KeyPackageV1 entries, so a producer-signed
+// manifest containing a malformed KeyPackageV1 can still be authenticated and
+// prosecuted. Live delivery must still call ValidateMessage / SigningDigest.
+func VerifierManifestComplaintSigningPreimage(raw []byte) ([]byte, error) {
+	excluded := map[string]bool{"service_signature": true}
+	fields, err := canonicalFieldsMode("task.v1.VerifierKeyPackageManifestV1", raw, excluded, 0, true)
+	if err != nil {
+		return nil, err
+	}
+	return FieldFrame(append([][]byte{[]byte(signingDomains["task.v1.VerifierKeyPackageManifestV1"])}, fields...)...), nil
+}
+
+// VerifierManifestComplaintSigningDigest hashes VerifierManifestComplaintSigningPreimage.
+func VerifierManifestComplaintSigningDigest(raw []byte) ([32]byte, error) {
+	preimage, err := VerifierManifestComplaintSigningPreimage(raw)
 	if err != nil {
 		return [32]byte{}, err
 	}

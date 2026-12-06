@@ -60,6 +60,10 @@ type ProofKeyOptions struct {
 	// own signed field cannot replace this associated context. Ticket and
 	// ticket-bound message verifiers derive it from the actual ticket.
 	TicketBoundChangeHeight *uint64
+	// Optional for VerifyTicketBoundDispatchProof on DispatchInputResponseV1:
+	// when true, requires key_package_hash (field 10) on EVERY chunk so a later
+	// encrypted chunk cannot omit field 10 to bypass ticket input_hash checks.
+	RequireEncryptedInput bool
 }
 
 func resolveProofKey(signer ServiceProofSigner, opts ProofKeyOptions) (ProofKeyBinding, error) {
@@ -145,6 +149,18 @@ func VerifyDispatchProof(chainID, name string, raw []byte, opts ProofKeyOptions)
 		role, memberField, nonceField, signatureField = ProofParticipantCortex, 6, 7, 9
 	case "task.v1.VerifierHandraiseV1":
 		role, memberField, nonceField, signatureField = ProofParticipantCortex, 9, 11, 13
+	case "task.v1.InputReadyAckV1":
+		role, operatorField, nonceField, signatureField = ProofParticipantCortex, 6, 7, 8
+	case "task.v1.InputUnavailableClaimV1":
+		role, operatorField, nonceField, signatureField = ProofParticipantCortex, 6, 7, 11
+	case "task.v1.BuilderInputKeyDeliveryReceiptV1":
+		operatorField, nonceField, signatureField = 8, 9, 10
+	case "task.v1.VerifierKeyPackageManifestV1":
+		role, operatorField, nonceField, signatureField = ProofParticipantCortex, 6, 7, 9
+	case "task.v1.BuilderKeyPackageReceiptV1":
+		operatorField, nonceField, signatureField = 7, 9, 10
+	case "nexus.v1.DispatchOfferNoticeV1":
+		operatorField, nonceField, signatureField = 7, 8, 9
 	case "nexus.v1.DispatchResultHeaderV1":
 		ticketField, nonceField, signatureField = 2, 6, 5
 	default:
@@ -200,7 +216,9 @@ func dispatchProofHeight(name string, material decoded, opts ProofKeyOptions) *u
 	case dispatchTicketMessage:
 		bound := scalarAt(material, fieldNumber(name, "bound_change_height"))
 		return boundOrderHeight(opts.OrderEarliestSubmitHeight, &bound)
-	case "task.v1.DispatchRecordV1", "task.v1.DispatchAcceptV1", "task.v1.DispatchRejectV1":
+	case "task.v1.DispatchRecordV1", "task.v1.DispatchAcceptV1", "task.v1.DispatchRejectV1",
+		"task.v1.InputReadyAckV1", "task.v1.InputUnavailableClaimV1",
+		"task.v1.BuilderInputKeyDeliveryReceiptV1", "nexus.v1.DispatchOfferNoticeV1":
 		return boundOrderHeight(opts.OrderEarliestSubmitHeight, opts.TicketBoundChangeHeight)
 	default:
 		return opts.OrderEarliestSubmitHeight
@@ -282,6 +300,30 @@ func VerifyTicketBoundDispatchProof(chainID, name string, raw, ticket []byte, op
 	if !bytes.Equal(ticketHash[:], bytesAt(d, hashField)) {
 		return fmt.Errorf("%w: message names another dispatch ticket", ErrEvidence)
 	}
+	if name == "nexus.v1.DispatchInputResponseV1" {
+		if !bytes.Equal(bytesAt(d, 1), bytesAt(t, fieldNumber(dispatchTicketMessage, "task_id"))) {
+			return fmt.Errorf("%w: DispatchInputResponseV1 task_id differs from ticket", ErrEvidence)
+		}
+		// Encrypted orders carry key_package_hash (field 10) on EVERY chunk;
+		// verify input_hash against the ticket on every encrypted chunk (and
+		// consumers of plaintext chunks must also enforce order payload_mode
+		// and input_hash).
+		if opts.RequireEncryptedInput && len(d[10]) == 0 {
+			return fmt.Errorf("%w: encrypted DispatchInputResponseV1 requires key_package_hash on every chunk", ErrEvidence)
+		}
+		if len(d[10]) > 0 && !bytes.Equal(bytesAt(d, 3), bytesAt(t, fieldNumber(dispatchTicketMessage, "input_hash"))) {
+			return fmt.Errorf("%w: encrypted DispatchInputResponseV1 input_hash differs from ticket", ErrEvidence)
+		}
+		if len(d[13]) == 1 {
+			att, err := decode("task.v1.SaltedGenerationParamsAttestationV1", bytesAt(d, 13), 1)
+			if err != nil {
+				return err
+			}
+			if string(bytesAt(att, 2)) != chainID || !bytes.Equal(bytesAt(att, 9), bytesAt(t, fieldNumber(dispatchTicketMessage, "task_hash"))) {
+				return fmt.Errorf("%w: encrypted DispatchInputResponseV1 attestation chain_id or order_digest differs from ticket", ErrEvidence)
+			}
+		}
+	}
 	nonce := scalarAt(d, nonceField)
 	if err = requireNotBeforeTicket(nonce, t); err != nil {
 		return err
@@ -291,7 +333,36 @@ func VerifyTicketBoundDispatchProof(chainID, name string, raw, ticket []byte, op
 		return err
 	}
 	operator := string(bytesAt(t, fieldNumber(dispatchTicketMessage, "builder_address")))
-	return verifySignedGeneration(ServiceProofSigner{ProofParticipantBuilder, operator, nonce}, digest, bytesAt(d, signatureField), opts, dispatchProofHeight(dispatchTicketMessage, t, opts))
+	height := dispatchProofHeight(dispatchTicketMessage, t, opts)
+	if err = verifySignedGeneration(ServiceProofSigner{ProofParticipantBuilder, operator, nonce}, digest, bytesAt(d, signatureField), opts, height); err != nil {
+		return err
+	}
+	if name == "nexus.v1.DispatchInputResponseV1" && len(d[12]) == 1 {
+		rcptRaw := bytesAt(d, 12)
+		rcpt, err := decode("task.v1.BuilderInputKeyDeliveryReceiptV1", rcptRaw, 1)
+		if err != nil {
+			return err
+		}
+		if scalarAt(rcpt, 1) != 1 || string(bytesAt(rcpt, 2)) != chainID || string(bytesAt(rcpt, 8)) != operator {
+			return fmt.Errorf("%w: delivery_receipt schema, chain, or Builder mismatch", ErrEvidence)
+		}
+		rcptNonce := scalarAt(rcpt, 9)
+		if err = requireNotBeforeTicket(rcptNonce, t); err != nil {
+			return err
+		}
+		rcptDigest, err := SigningDigest("task.v1.BuilderInputKeyDeliveryReceiptV1", rcptRaw)
+		if err != nil {
+			return err
+		}
+		if err = verifySignedGeneration(ServiceProofSigner{ProofParticipantBuilder, operator, rcptNonce}, rcptDigest, bytesAt(rcpt, 10), opts, height); err != nil {
+			return err
+		}
+	}
+	// Note: for DispatchInputResponseV1, consumers MUST additionally enforce
+	// SignedOrderV2.order.payload_mode (requiring key_package_hash/key_package/
+	// delivery_receipt on PAYLOAD_MODE_V1_ENCRYPTED chunk 0 and forbidding them
+	// on PAYLOAD_MODE_V1_PLAINTEXT).
+	return nil
 }
 
 // VerifyDispatchStreamBinding authenticates the live DispatchStreamBindingV1

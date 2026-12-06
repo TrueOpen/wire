@@ -1,0 +1,1571 @@
+syntax = "proto3";
+package task.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/common.proto";
+import "shared/v1/evidence.proto";
+import "shared/v1/query_page.proto";
+import "shared/v1/rest_encoding.proto";
+import "task/v1/dispatch.proto";
+import "task/v1/msg_assignment.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// KeyUsageV1 identifies the single object scope a 32-byte symmetric encryption
+// key protects. The numeric value enters TRUEOPEN_DATA_KEY_COMMITMENT_V1 and
+// TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 and is never reused across object kinds.
+enum KeyUsageV1 {
+  // KEY_USAGE_V1_UNSPECIFIED is invalid and rejected.
+  KEY_USAGE_V1_UNSPECIFIED = 0;
+  // KEY_USAGE_V1_INPUT protects one encrypted task input object.
+  KEY_USAGE_V1_INPUT = 1;
+  // KEY_USAGE_V1_OUTPUT protects one task's encrypted output frame stream.
+  KEY_USAGE_V1_OUTPUT = 2;
+  // KEY_USAGE_V1_WORKER_EVIDENCE protects one Worker evidence bundle (A-level or B-level).
+  KEY_USAGE_V1_WORKER_EVIDENCE = 3;
+  // KEY_USAGE_V1_VERIFIER_EVIDENCE protects one Verifier evidence bundle.
+  KEY_USAGE_V1_VERIFIER_EVIDENCE = 4;
+  // KEY_USAGE_V1_ANCHOR_MATERIAL protects one task's anchor commitment, opening,
+  // two-step commitment list, and registered input copy.
+  KEY_USAGE_V1_ANCHOR_MATERIAL = 5;
+  // KEY_USAGE_V1_ANCHOR_EPOCH protects one merged anchor-audit epoch manifest,
+  // proof package, and wrapped per-member material keys.
+  KEY_USAGE_V1_ANCHOR_EPOCH = 6;
+}
+
+// EncryptionParticipantKindV1 names the protocol role of a key-package sender
+// or recipient in TRUEOPEN_KEY_PACKAGE_CONTEXT_V1.
+enum EncryptionParticipantKindV1 {
+  // ENCRYPTION_PARTICIPANT_KIND_V1_UNSPECIFIED is invalid and rejected.
+  ENCRYPTION_PARTICIPANT_KIND_V1_UNSPECIFIED = 0;
+  // ENCRYPTION_PARTICIPANT_KIND_V1_USER identifies the task owner or SDK.
+  ENCRYPTION_PARTICIPANT_KIND_V1_USER = 1;
+  // ENCRYPTION_PARTICIPANT_KIND_V1_WORKER identifies the serving Worker.
+  ENCRYPTION_PARTICIPANT_KIND_V1_WORKER = 2;
+  // ENCRYPTION_PARTICIPANT_KIND_V1_VERIFIER identifies a selected Verifier.
+  ENCRYPTION_PARTICIPANT_KIND_V1_VERIFIER = 3;
+  // ENCRYPTION_PARTICIPANT_KIND_V1_VALIDATOR identifies a consensus validator.
+  ENCRYPTION_PARTICIPANT_KIND_V1_VALIDATOR = 4;
+}
+
+// AnchorRecipientScopeKindV1 identifies which auditor set an anchor-audit epoch
+// key-package manifest targets.
+enum AnchorRecipientScopeKindV1 {
+  // ANCHOR_RECIPIENT_SCOPE_KIND_V1_UNSPECIFIED is invalid and rejected.
+  ANCHOR_RECIPIENT_SCOPE_KIND_V1_UNSPECIFIED = 0;
+  // ANCHOR_RECIPIENT_SCOPE_KIND_V1_VALIDATOR_SET targets the bonded consensus
+  // validator set frozen at recipient_set_height (audit_mode 0 or 1).
+  ANCHOR_RECIPIENT_SCOPE_KIND_V1_VALIDATOR_SET = 1;
+  // ANCHOR_RECIPIENT_SCOPE_KIND_V1_VERIFIER_PANEL targets one drawn Verifier
+  // panel round (audit_mode 2).
+  ANCHOR_RECIPIENT_SCOPE_KIND_V1_VERIFIER_PANEL = 2;
+}
+
+// InputUnavailableReasonV1 classifies why a Worker claims an encrypted input or
+// its key package could not be opened. Only reason 3 (KEY_COMMITMENT_MISMATCH,
+// where dh_point opens a mismatched key rather than the user's real K_in)
+// carries a live SharedSecretProofV1; reasons 1, 2, 4, and 5 carry NO
+// SharedSecretProofV1 on live refusals so Builders can never recover K_in off
+// chain before an owner-initiated on-chain complaint.
+enum InputUnavailableReasonV1 {
+  // INPUT_UNAVAILABLE_REASON_V1_UNSPECIFIED is invalid and rejected.
+  INPUT_UNAVAILABLE_REASON_V1_UNSPECIFIED = 0;
+  // INPUT_UNAVAILABLE_REASON_V1_BAD_KEY_PACKAGE_SIGNATURE means the key package
+  // failed ephemeral Schnorr PoP verification or context binding.
+  INPUT_UNAVAILABLE_REASON_V1_BAD_KEY_PACKAGE_SIGNATURE = 1;
+  // INPUT_UNAVAILABLE_REASON_V1_CIPHERTEXT_HASH_MISMATCH means the delivered
+  // ciphertext SHA-256 differs from TaskOrderV3.input_hash.
+  INPUT_UNAVAILABLE_REASON_V1_CIPHERTEXT_HASH_MISMATCH = 2;
+  // INPUT_UNAVAILABLE_REASON_V1_KEY_COMMITMENT_MISMATCH means the key package
+  // passed PoP verification, but HPKE decryption failed or yielded a key whose
+  // commitment differs from TaskOrderV3.input_key_commitment.
+  INPUT_UNAVAILABLE_REASON_V1_KEY_COMMITMENT_MISMATCH = 3;
+  // INPUT_UNAVAILABLE_REASON_V1_CIPHERTEXT_AUTH_FAILED means the opened key
+  // matched input_key_commitment, but AES-256-GCM authentication failed on
+  // failing_segment_index.
+  INPUT_UNAVAILABLE_REASON_V1_CIPHERTEXT_AUTH_FAILED = 4;
+  // INPUT_UNAVAILABLE_REASON_V1_ENVELOPE_PARAMS_MISMATCH means the opened key
+  // matched input_key_commitment and AES-256-GCM decrypted cleanly, but the
+  // decoded EncryptedInputEnvelopeV1 is malformed, disagrees with the signed
+  // SaltedGenerationParamsAttestationV1, or its redacted projection disagrees
+  // with TaskOrderV3.generation_params.
+  INPUT_UNAVAILABLE_REASON_V1_ENVELOPE_PARAMS_MISMATCH = 5;
+}
+
+// KeyDeliveryPhaseV1 identifies which verification-round key-delivery phase a
+// VerifierKeyPackageManifestV1, BuilderKeyPackageReceiptV1, and
+// KeyPackageCustodyState belong to. Parameter invariant when encryption is
+// active:
+//   verifier_key_delivery_blocks > 0, key_package_custody_grace_blocks > 0,
+//   verifier_key_delivery_blocks + key_package_custody_grace_blocks <
+//     min(deadlines.commit_window_blocks, deadlines.reveal_window_blocks,
+//         deadlines.collection_window_blocks - deadlines.commit_window_blocks - deadlines.reveal_window_blocks)
+//   and when challenge.max_verify_round > 1, ALSO
+//   verifier_key_delivery_blocks + key_package_custody_grace_blocks <
+//     min(challenge.commit_window_blocks, challenge.reveal_window_blocks).
+// This guarantees strictly positive delivery, report, and post-report custody
+// windows for every applicable phase:
+//   - WORKER_COMMIT (all verify rounds): delivery <= open_verify_height + verifier_key_delivery_blocks;
+//     reports in (delivery, commit_deadline_height - key_package_custody_grace_blocks];
+//     custody defense <= commit_deadline_height (settlement at commit_deadline_height).
+//   - WORKER_REVEAL (all verify rounds): delivery <= reveal_start_height + verifier_key_delivery_blocks;
+//     reports in (delivery, reveal_deadline_height - key_package_custody_grace_blocks];
+//     custody defense <= reveal_deadline_height (settlement at reveal_deadline_height).
+//   - VERIFIER_REVEAL (verify_round == 1 only, where verify_deadline_height > reveal_deadline_height):
+//     delivery <= reveal_deadline_height + verifier_key_delivery_blocks;
+//     reports in (delivery, verify_deadline_height - key_package_custody_grace_blocks];
+//     custody defense <= verify_deadline_height (settlement at verify_deadline_height).
+//     Funded challenge rounds (verify_round >= 2) freeze reveal_deadline_height ==
+//     verify_deadline_height and have no separate post-reveal phase, so
+//     VERIFIER_REVEAL KEY_PACKAGE_MISSING reports are excluded on verify_round >= 2.
+enum KeyDeliveryPhaseV1 {
+  // KEY_DELIVERY_PHASE_V1_UNSPECIFIED is invalid and rejected.
+  KEY_DELIVERY_PHASE_V1_UNSPECIFIED = 0;
+  // KEY_DELIVERY_PHASE_V1_WORKER_COMMIT covers OUTPUT + WORKER_TOKEN_OPENING.
+  KEY_DELIVERY_PHASE_V1_WORKER_COMMIT = 1;
+  // KEY_DELIVERY_PHASE_V1_WORKER_REVEAL covers WORKER_VALUE_OPENING.
+  KEY_DELIVERY_PHASE_V1_WORKER_REVEAL = 2;
+  // KEY_DELIVERY_PHASE_V1_VERIFIER_REVEAL covers VERIFIER_VALUE_OPENING.
+  KEY_DELIVERY_PHASE_V1_VERIFIER_REVEAL = 3;
+}
+
+// KeyComplaintKindV1 identifies which on-chain key-complaint path produced a
+// stored KeyComplaintState row.
+enum KeyComplaintKindV1 {
+  // KEY_COMPLAINT_KIND_V1_UNSPECIFIED is never written.
+  KEY_COMPLAINT_KIND_V1_UNSPECIFIED = 0;
+  // KEY_COMPLAINT_KIND_V1_AUDIT_EPOCH identifies MsgSubmitAuditKeyComplaint.
+  KEY_COMPLAINT_KIND_V1_AUDIT_EPOCH = 1;
+  // KEY_COMPLAINT_KIND_V1_FALSE_INPUT_UNAVAILABLE identifies MsgSubmitFalseInputUnavailableEvidence.
+  KEY_COMPLAINT_KIND_V1_FALSE_INPUT_UNAVAILABLE = 2;
+  // KEY_COMPLAINT_KIND_V1_OUTPUT_KEY identifies MsgSubmitOutputKeyComplaint.
+  KEY_COMPLAINT_KIND_V1_OUTPUT_KEY = 3;
+  // KEY_COMPLAINT_KIND_V1_VERIFIER_KEY identifies MsgSubmitVerifierKeyComplaint.
+  KEY_COMPLAINT_KIND_V1_VERIFIER_KEY = 4;
+  // KEY_COMPLAINT_KIND_V1_WINNER_INPUT_DELIVERY_FAULT identifies
+  // MsgSubmitWinnerInputDeliveryFault.
+  KEY_COMPLAINT_KIND_V1_WINNER_INPUT_DELIVERY_FAULT = 5;
+}
+
+// WinnerInputDeliveryFaultKindV1 classifies an objective pre-receipt complaint
+// filed by the admitted winner Worker via MsgSubmitWinnerInputDeliveryFault.
+enum WinnerInputDeliveryFaultKindV1 {
+  // WINNER_INPUT_DELIVERY_FAULT_KIND_V1_UNSPECIFIED is invalid and rejected.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_UNSPECIFIED = 0;
+  // BUILDER_ATTESTATION_EQUIVOCATION is open on ANY recorded encrypted task:
+  // the Builder signed a chunk-0 BuilderInputKeyDeliveryReceiptV1 for
+  // (task_id, accepted_dispatch_ticket_hash) whose delivered_attestation_digest
+  // differs from TaskCoreState.accepted_delivered_attestation_digest (or whose
+  // key_package_hash differs from WinnerSilentKeyDeliveryState.key_package_hash
+  // when silent-recorded). Requires zero secret disclosure; voids the task
+  // without Worker fault and slashes the equivocating Builder.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_BUILDER_ATTESTATION_EQUIVOCATION = 1;
+  // KEY_COMMITMENT_MISMATCH is open ONLY on silent-recorded encrypted tasks
+  // (where WinnerSilentKeyDeliveryState exists): the winner Worker proves via
+  // SharedSecretProofV1 that the on-chain silent-recorded KeyPackageV1 fails
+  // HPKE OpenBaseWithDH or opens to a key whose commitment differs from
+  // TaskCoreState.accepted_input_key_commitment.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_KEY_COMMITMENT_MISMATCH = 2;
+  // CIPHERTEXT_AUTH_FAILED is open ONLY on silent-recorded encrypted tasks:
+  // the winner Worker supplies the committed input_ciphertext, K_in matching
+  // accepted_input_key_commitment, and failing_segment_index < num_segments to
+  // prove AES-256-GCM authentication failure on chain. A false filing where
+  // authentication succeeds is REJECTED with objective Worker fraud slashing.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_CIPHERTEXT_AUTH_FAILED = 3;
+  // ENVELOPE_PARAMS_MISMATCH is open ONLY on silent-recorded encrypted tasks:
+  // the winner Worker supplies the committed input_ciphertext and K_in matching
+  // accepted_input_key_commitment so the chain decrypts EncryptedInputEnvelopeV1
+  // and verifies decode, salted generation params digest against
+  // TaskCoreState.accepted_salted_generation_params_digest, and redacted
+  // projection against TaskAssignmentState.generation_params_digest. A false
+  // filing where every check passes is REJECTED with objective Worker fraud
+  // slashing.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_ENVELOPE_PARAMS_MISMATCH = 4;
+}
+
+// KeyComplaintVerdictV1 records the deterministic on-chain outcome of a key
+// complaint.
+enum KeyComplaintVerdictV1 {
+  // KEY_COMPLAINT_VERDICT_V1_UNSPECIFIED is never written.
+  KEY_COMPLAINT_VERDICT_V1_UNSPECIFIED = 0;
+  // KEY_COMPLAINT_VERDICT_V1_UPHELD means the accused sender produced a bad key
+  // package, unauthenticatable ciphertext, or false unavailable claim.
+  KEY_COMPLAINT_VERDICT_V1_UPHELD = 1;
+  // KEY_COMPLAINT_VERDICT_V1_REJECTED means the accused package verified cleanly
+  // and opened to the committed key; fault falls on the complainant.
+  KEY_COMPLAINT_VERDICT_V1_REJECTED = 2;
+}
+
+// KeyPackageV1 carries one RFC 9180 HPKE Base-mode encapsulation under
+// DHKEM(P-256, HKDF-SHA256) / HKDF-SHA256 / AES-256-GCM plus a key-prefixed
+// P-256 Schnorr proof of possession under the ephemeral key enc.
+//
+// Canonical package hash:
+//   H_FIELDS_V1("TRUEOPEN_KEY_PACKAGE_V1",
+//     enc, ciphertext, recipient_pubkey, context_digest, ephemeral_pop_signature)
+message KeyPackageV1 {
+  // 65-byte uncompressed SEC1 P-256 ephemeral public key (0x04 || X || Y).
+  bytes enc = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 48-byte HPKE AEAD ciphertext (32-byte symmetric key + 16-byte GCM tag).
+  bytes ciphertext = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 65-byte uncompressed SEC1 P-256 recipient public key (0x04 || X || Y).
+  bytes recipient_pubkey = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 32-byte HPKE info digest recomputed by verifiers from protocol facts
+  // (TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 or TRUEOPEN_ANCHOR_EPOCH_KEY_CONTEXT_V1).
+  bytes context_digest = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // 97-byte key-prefixed P-256 Schnorr PoP signature (R_uncompressed_65 || s_32)
+  // proving knowledge of the ephemeral private key for enc over
+  // H_FIELDS_V1("TRUEOPEN_KEY_PACKAGE_POP_V1",
+  //   enc, R, ciphertext, recipient_pubkey, context_digest).
+  bytes ephemeral_pop_signature = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// SharedSecretProofV1 is a P-256 Chaum-Pedersen DLEQ proof revealing the ECDH
+// shared point dh_point = skR * enc for one specific key package without
+// exposing the recipient's private key skR. Only valid when the package's own
+// ephemeral_pop_signature already verifies.
+//
+// Challenge scalar:
+//   c = uint256_be(H_FIELDS_V1("TRUEOPEN_SHARED_SECRET_DLEQ_V1",
+//         chain_id, recipient_pubkey, enc, dh_point, commitment_g,
+//         commitment_enc, context_digest)) mod n
+// Verification checks z*G == commitment_g + c*recipient_pubkey and
+// z*enc == commitment_enc + c*dh_point; the RFC 9180 P-256 DHKEM dh secret is
+// the 32-byte x-coordinate dh_point[1:33].
+message SharedSecretProofV1 {
+  // 65-byte uncompressed SEC1 P-256 point skR * enc.
+  bytes dh_point = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 65-byte uncompressed SEC1 P-256 commitment A = w * G.
+  bytes commitment_g = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 65-byte uncompressed SEC1 P-256 commitment B = w * enc.
+  bytes commitment_enc = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 32-byte big-endian response scalar z = (w + c * skR) mod n, 0 < z < n.
+  bytes response_scalar = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// AuditRecipientKeyState records one versioned P-256 recipient public key
+// registered by a consensus validator for encrypted consensus-validator anchor
+// audits (audit_mode 0 or 1). Registration at block H activates on the next
+// block boundary (registered_height = H, effective_height = H + 1,
+// expiry_height = effective_height + audit_recipient_key_max_age_blocks).
+// If multiple registrations succeed in the same block, key_version strictly
+// increases. At any snapshot height S, a validator's unique active key is the
+// row with the HIGHEST key_version satisfying effective_height <= S <
+// expiry_height (superseding any earlier overlapping version). Historical
+// versions are retained per (validator_operator_address, key_version) until
+// expiry_height + anchor_verdict_window_blocks + anchor_late_window_blocks
+// + max_evidence_retention_blocks and never pruned while referenced by any open
+// AnchorKeyPackageManifestState.
+message AuditRecipientKeyState {
+  string validator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // 65-byte uncompressed SEC1 P-256 public key (0x04 || X || Y).
+  bytes recipient_pubkey = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Block height on which this key becomes active (= registered_height + 1).
+  uint64 effective_height = 3;
+  // effective_height + audit_recipient_key_max_age_blocks.
+  uint64 expiry_height = 4;
+  // Strictly increasing per-validator registration version starting at 1.
+  uint64 key_version = 5;
+  // Block height at which MsgRegisterAuditRecipientKey was accepted.
+  uint64 registered_height = 6;
+}
+
+// AnchorValidatorPowerV1 freezes one covered validator's consensus voting power
+// and exact selected AuditRecipientKeyState.key_version at
+// manifest.recipient_set_height so encrypted validator-mode audits, complaints,
+// and Genesis use one authoritative snapshot without live-churn or overlapping-
+// key ambiguity.
+message AnchorValidatorPowerV1 {
+  string validator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  uint64 voting_power = 2;
+  // Exact highest active AuditRecipientKeyState.key_version at recipient_set_height.
+  uint64 key_version = 3;
+}
+
+// AnchorKeyPackageEntryV1 binds one auditor address to its epoch key package.
+message AnchorKeyPackageEntryV1 {
+  // Canonical Bech32 validator operator address in VALIDATOR_SET mode, or
+  // canonical Bech32 account address in VERIFIER_PANEL mode.
+  string recipient_address = 1;
+  KeyPackageV1 key_package = 2 [(gogoproto.nullable) = false];
+}
+
+// AnchorKeyPackageManifestV1 lists all HPKE epoch key packages for one merged
+// anchor-audit epoch, either for the bonded consensus validator set frozen at
+// recipient_set_height or for one drawn Verifier panel round.
+//
+// Canonical manifest hash:
+//   H_FIELDS_V1("TRUEOPEN_ANCHOR_KEY_PACKAGE_MANIFEST_V1",
+//     uint32_be(schema_version), chain_id, worker_operator_address_raw20,
+//     epoch_manifest_hash, epoch_key_commitment, uint32_be(recipient_scope_kind),
+//     uint64_be(recipient_set_height), uint32_be(panel_round),
+//     REPEATED_V1(entries sorted strictly ascending by decoded 20-byte
+//       recipient_address, each element encoded as
+//       NESTED_V1(recipient_address_raw20, key_package_hash)))
+// where key_package_hash = TRUEOPEN_KEY_PACKAGE_V1(entry.key_package).
+message AnchorKeyPackageManifestV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  string worker_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes epoch_manifest_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes epoch_key_commitment = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  AnchorRecipientScopeKindV1 recipient_scope_kind = 6;
+  // Snapshot height of the validator set in VALIDATOR_SET mode, or the panel
+  // round's assignment_height in VERIFIER_PANEL mode.
+  uint64 recipient_set_height = 7;
+  // Zero in VALIDATOR_SET mode; positive panel_round in VERIFIER_PANEL mode.
+  uint32 panel_round = 8;
+  // Strictly sorted ascending by decoded 20-byte recipient_address, with
+  // pairwise distinct enc.
+  repeated AnchorKeyPackageEntryV1 entries = 9 [(gogoproto.nullable) = false];
+}
+
+// AnchorEpochManifestV1 is the canonical plaintext payload encrypted under
+// K_epoch (artifact_index = 0, TRUEOPEN_ANCHOR_EPOCH_SEGMENT_AAD_V1) for an
+// encrypted merged anchor-audit epoch. Per-task material keys K_mat are NEVER
+// stored inside this opaque blob: each atomically admitted member task carries
+// its own 48-byte K_epoch-wrapped wrapped_material_key on chain (artifact_index
+// = 2, TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1), so no unjoined task's K_mat
+// can ever exist or be disclosed upon K_epoch release. member_task_ids MUST
+// match the exact on-chain frozen member_task_ids in strictly ascending raw
+// 32-byte order; auditors vote REJECT on any mismatch.
+message AnchorEpochManifestV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  string worker_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // SHA-256 of the plaintext proof_package bytes prior to K_epoch encryption.
+  bytes proof_plaintext_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 proof_plaintext_size_bytes = 5;
+  // Strictly sorted ascending by raw 32-byte task_id, matching the exact
+  // on-chain atomically frozen epoch member set.
+  repeated bytes member_task_ids = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// SaltedGenerationParamsAttestationV1 is the order signer's post-encryption
+// EIP-712 statement binding the hidden full generation parameters (including
+// stop_sequences and stop_token_ids) and their 32-byte salt to the exact
+// accepted order_digest (TRUEOPEN_TASK_ORDER_V3), task_id, and
+// input_key_commitment without exposing stop settings on chain or creating a
+// circular dependency with TaskOrderV3.input_hash.
+//
+// Acyclic order of operations:
+//   1. SDK serializes EncryptedInputEnvelopeV1 (user_input_payload,
+//      canonical_full_generation_params_json, generation_params_salt) and
+//      encrypts it under K_in to obtain input_hash and input_size_bytes.
+//   2. SDK builds and signs TaskOrderV3 (redacted generation_params,
+//      input_hash, input_size_bytes, input_key_commitment), fixing order_digest.
+//   3. SDK signs SaltedGenerationParamsAttestationV1 over order_digest using
+//      the exact same signer as SignedOrderV2 and submits it at OpenTask.
+//   4. Builder forwards it to the Worker on DispatchInputResponseV1 chunk 0;
+//      Worker MUST verify order_digest == ticket.task_hash, full digest equality
+//      against the decrypted EncryptedInputEnvelopeV1, and redacted projection
+//      equality against TaskOrderV3.generation_params before executing inference.
+//   5. Builder submits it in MsgRecordDispatch.salted_generation_params_attestations;
+//      Keeper verifies order_digest == accepted_task_hash and freezes
+//      TaskCoreState.accepted_salted_generation_params_digest.
+//
+// EIP-712 domain: name "TrueOpen Salted Generation Params", version "1",
+// chainId = signature_chain_id. Primary type:
+//   SaltedGenerationParams(string chainId,bytes32 taskId,bytes32 orderDigest,
+//     bytes32 inputKeyCommitment,bytes32 saltedGenerationParamsDigest,
+//     bytes32 attestationDigest)
+// where attestationDigest = H_FIELDS_V1(
+//   "TRUEOPEN_SALTED_GENERATION_PARAMS_ATTESTATION_V1", uint32_be(1),
+//   chain_id, task_id, order_digest, input_key_commitment,
+//   salted_generation_params_digest).
+// Signed by the exact same signer as SignedOrderV2 (wallet or session key).
+message SaltedGenerationParamsAttestationV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  // Derived TRUEOPEN_TASK_ID_V1(session_id, order_sequence) of the order.
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // TaskOrderV3.input_key_commitment (TRUEOPEN_DATA_KEY_COMMITMENT_V1 over K_in).
+  bytes input_key_commitment = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // TRUEOPEN_SALTED_GENERATION_PARAMS_V1 digest over the full generation params
+  // and random 32-byte generation_params_salt.
+  bytes salted_generation_params_digest = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Must be "eip712".
+  string signature_scheme = 6;
+  // Low-S 65-byte R || S || V signature with V in {27, 28}.
+  bytes user_signature = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // EIP-712 domain chainId, in 1..MaxInt64.
+  uint64 signature_chain_id = 8;
+  // Exact TRUEOPEN_TASK_ORDER_V3 digest (= accepted_task_hash) of the signed
+  // order, preventing a signer from binding a different sidecar attestation to
+  // the same (task_id, input_key_commitment).
+  bytes order_digest = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// AnchorKeyPackageManifestState persists one validated on-chain anchor epoch
+// key-package manifest keyed by manifest_hash. Encrypted epochs freeze their
+// complete member task set atomically per worker_operator_address in one
+// MsgSubmitAnchorProof transaction (no post-creation attachments are permitted,
+// and each (worker_operator_address, epoch_key_commitment) maps uniquely to at
+// most one epoch_manifest_hash in AnchorEpochKeyLockState), so
+// last_legal_filing_height and retention_blocks_snapshot are immutable from
+// manifest creation. Once a MsgSubmitAuditKeyComplaint is UPHELD against
+// manifest_hash, invalidated is set to true and every still-open attached task
+// fails atomically (already-finalized tasks are never mutated).
+//
+// In VALIDATOR_SET mode, recipient_set_total_bonded_power,
+// recipient_set_covered_power, and recipient_powers freeze the single
+// authoritative voting-power snapshot at manifest.recipient_set_height so
+// validator votes are weighted consistently and never diverge from coverage.
+message AnchorKeyPackageManifestState {
+  bytes manifest_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  AnchorKeyPackageManifestV1 manifest = 2 [(gogoproto.nullable) = false];
+  uint64 recorded_height = 3;
+  // Set true once an audit key complaint is upheld against this manifest;
+  // blocks any later task from attaching to a proven-bad manifest.
+  bool invalidated = 4;
+  // Complaint ID that invalidated this manifest; absent while valid.
+  optional bytes invalidating_complaint_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // VALIDATOR_SET mode only: total bonded consensus voting power at
+  // manifest.recipient_set_height. Zero in VERIFIER_PANEL mode.
+  uint64 recipient_set_total_bonded_power = 6;
+  // VALIDATOR_SET mode only: sum of voting_power across recipient_powers
+  // (must satisfy recipient_set_covered_power * 3 > recipient_set_total_bonded_power * 2).
+  // Zero in VERIFIER_PANEL mode.
+  uint64 recipient_set_covered_power = 7;
+  // VALIDATOR_SET mode only: frozen voting power and key_version of every
+  // covered validator in manifest.entries order (sorted ascending by decoded
+  // 20-byte valoper address). Empty in VERIFIER_PANEL mode.
+  repeated AnchorValidatorPowerV1 recipient_powers = 8 [(gogoproto.nullable) = false];
+  // Number of tasks currently referencing this manifest, capped by
+  // EncryptionParamsV1.max_anchor_epoch_members so atomic complaint
+  // invalidation and finalization stay strictly bounded in both validator and
+  // panel modes.
+  uint32 attached_task_count = 9;
+  // Frozen retention floor (max evidence_retention_blocks_snapshot across
+  // attached tasks, floored by max_evidence_retention_blocks) for complaint
+  // deduplication retention.
+  uint64 retention_blocks_snapshot = 10;
+}
+
+// AnchorEpochKeyLockState persists the per-Worker 1-to-1 binding between
+// (worker_operator_address, epoch_key_commitment) and that Worker's atomically
+// frozen epoch_manifest_hash from MsgSubmitAnchorProof acceptance onward —
+// including for panel-mode epochs that time out before
+// MsgSubmitAnchorEpochKeyPackages is ever recorded and are superseded by a
+// late proof for a fresh epoch — so Genesis export/import always preserves the
+// uniqueness invariant across every permitted panel lifecycle.
+// Keyed by (worker_operator_address, epoch_key_commitment) (with companion
+// per-Worker uniqueness on (worker_operator_address, epoch_manifest_hash)) so
+// another Worker can never preempt a Worker's reservation by copying public
+// mempool commitments before key-package delivery.
+// Retained until prune_height (>= max_{m in frozen epoch}(m.verdict_deadline_height)
+// + 1 + retention_blocks_snapshot).
+message AnchorEpochKeyLockState {
+  bytes epoch_key_commitment = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes epoch_manifest_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 recorded_height = 4;
+  uint64 prune_height = 5;
+}
+
+// EncryptedInputEnvelopeV1 is the canonical protobuf plaintext encrypted under
+// K_in (KEY_USAGE_V1_INPUT, artifact_index 0, empty artifact_id) to produce
+// TaskOrderV3.input_hash and input_size_bytes on PAYLOAD_MODE_V1_ENCRYPTED
+// orders. It carries no attestation (avoiding any cycle with order_digest);
+// after encrypting this envelope and signing TaskOrderV3, the SDK signs the
+// post-encryption SaltedGenerationParamsAttestationV1 over order_digest.
+message EncryptedInputEnvelopeV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  // Exact raw user input payload bytes (prompt / chat messages).
+  bytes user_input_payload = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Canonical JSON of the full generation parameters including hidden
+  // stop_sequences / stop_token_ids whose redacted projection equals
+  // TaskOrderV3.generation_params.
+  string canonical_full_generation_params_json = 3;
+  // Random 32-byte salt committed via TRUEOPEN_SALTED_GENERATION_PARAMS_V1.
+  bytes generation_params_salt = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// SaltedGenerationParamsForwardingV1 is the canonical protobuf structure
+// forwarded verbatim by the Worker inside its K_token-encrypted A-level
+// evidence bundle and its K_mat-encrypted anchor opening so Verifiers and
+// anchor auditors verify hidden stop parameters against
+// TaskCoreState.accepted_salted_generation_params_digest without decrypting
+// the user prompt.
+message SaltedGenerationParamsForwardingV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string canonical_full_generation_params_json = 2;
+  bytes generation_params_salt = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  SaltedGenerationParamsAttestationV1 attestation = 4 [(gogoproto.nullable) = false];
+}
+
+// InputKeyDeliveryAuthorizationV1 is the order-bound P-256 Schnorr
+// authorization binding a specific KeyPackageV1 digest to one dispatch ticket
+// so DeliverInputKey ingress, MsgRecordDispatch admission, and delayed
+// rebuttals (even on unrecorded orders) all verify against the exact immutable
+// TaskOrderV3.user_recipient_pubkey committed inside task_hash — independent of
+// session-key rotation or SignedOrderV2 signature metadata.
+//
+// Challenge scalar (key-prefixed P-256 Schnorr PoP):
+//   e = uint256_be(H_FIELDS_V1("TRUEOPEN_INPUT_KEY_DELIVERY_AUTH_V1",
+//         uint32_be(1), chain_id, session_id, task_id, dispatch_ticket_hash,
+//         key_package_hash, user_recipient_pubkey, R)) mod n
+// Verification checks s*G == R + e*user_recipient_pubkey with 0 < s < n,
+// on-curve 65-byte uncompressed P-256 points R and user_recipient_pubkey, and
+// user_recipient_pubkey == TaskOrderV3.user_recipient_pubkey (frozen on
+// TaskCoreState.accepted_user_recipient_pubkey,
+// DispatchCompensationClaimState.order_user_recipient_pubkey, and
+// DispatchChallengeState.challenged_user_recipient_pubkey).
+message InputKeyDeliveryAuthorizationV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes session_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // 65-byte uncompressed SEC1 P-256 public key (0x04 || X || Y) matching
+  // TaskOrderV3.user_recipient_pubkey.
+  bytes user_recipient_pubkey = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 97-byte key-prefixed P-256 Schnorr signature R(65) || s(32) under
+  // TRUEOPEN_INPUT_KEY_DELIVERY_AUTH_V1.
+  bytes user_pop_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// BuilderInputKeyDeliveryReceiptV1 is the compact Builder-signed receipt
+// proving that the Builder delivered the encrypted input and input key package
+// to the target Worker for one dispatch ticket. It is carried on chunk 0 of
+// DispatchInputResponseV1 and submitted on chain for encrypted compensation
+// claims, double-dispatch challenges, and false-unavailable evidence without
+// placing input ciphertext on chain.
+//
+// Signed over TRUEOPEN_BUILDER_INPUT_KEY_DELIVERY_RECEIPT_V1 excluding
+// builder_service_signature.
+message BuilderInputKeyDeliveryReceiptV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes input_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 input_size_bytes = 6;
+  bytes key_package_hash = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string builder_address = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 9;
+  bytes builder_service_signature = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Canonical TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1 digest over the
+  // exact chunk-0 SaltedGenerationParamsAttestationV1 (including user_signature,
+  // signature_scheme, signature_chain_id, order_digest, input_key_commitment,
+  // and salted_generation_params_digest), binding Reason 5
+  // (ENVELOPE_PARAMS_MISMATCH) disputes to the exact delivered attestation so a
+  // valid signature can never be substituted for an invalid chunk-0 signature.
+  bytes delivered_attestation_digest = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// InputReadyAckV1 is the Worker-signed signal confirming that the delivered
+// encrypted input, key package, and SaltedGenerationParamsAttestationV1
+// verified cleanly against the decrypted EncryptedInputEnvelopeV1 so the
+// Builder may record the dispatch immediately in parallel with prefill.
+// Carrying salted_generation_params_digest binds the Worker's fast-path
+// admission (MsgRecordDispatch.winner_input_ready_acks) to the exact salted
+// parameters digest it decrypted and checked; when omitted on the silent-record
+// path, MsgRecordDispatch.winner_silent_key_deliveries and
+// MsgSubmitWinnerInputDeliveryFault enforce attestation consistency and
+// key-package availability on chain.
+//
+// Signed over TRUEOPEN_INPUT_READY_ACK_V1 excluding service_signature.
+message InputReadyAckV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 7;
+  bytes service_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Exact TRUEOPEN_SALTED_GENERATION_PARAMS_V1 digest decrypted from
+  // EncryptedInputEnvelopeV1 and verified against
+  // SaltedGenerationParamsAttestationV1 before execution.
+  bytes salted_generation_params_digest = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// InputUnavailableClaimV1 is the Worker-signed claim that an encrypted input
+// or its input key package failed verification within
+// input_key_delivery_timeout_ms. A valid claim voids the dispatch attempt and
+// lets the Builder rebut a later compensation claim; a false claim may be
+// submitted on chain by the user via MsgSubmitFalseInputUnavailableEvidence.
+//
+// Signed over TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1 excluding service_signature.
+message InputUnavailableClaimV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 7;
+  InputUnavailableReasonV1 reason = 8;
+  // Segment index when reason is CIPHERTEXT_AUTH_FAILED; zero otherwise.
+  // Valid indices satisfy 0 <= failing_segment_index < num_segments where
+  // num_segments = (order.input_size_bytes + 65551) / 65552; live Builders
+  // reject out-of-range claims and MsgSubmitFalseInputUnavailableEvidence
+  // immediately upholds an out-of-range claim as Worker fault without requiring
+  // input_ciphertext or input_key.
+  uint64 failing_segment_index = 9;
+  // Required ONLY for KEY_COMMITMENT_MISMATCH (reason 3, where an honest
+  // disclosure opens a mismatched key rather than the user's real K_in); MUST
+  // be absent for BAD_KEY_PACKAGE_SIGNATURE (1), CIPHERTEXT_HASH_MISMATCH (2),
+  // CIPHERTEXT_AUTH_FAILED (4), and ENVELOPE_PARAMS_MISMATCH (5) so live
+  // refusals and Builder sync NEVER disclose K_in to Builders.
+  optional SharedSecretProofV1 shared_secret_proof = 10;
+  bytes service_signature = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Required 32-byte SHA-256 digest observed by the Worker when reason is
+  // CIPHERTEXT_HASH_MISMATCH; must be absent for every other reason. Enters
+  // TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1 via OPTIONAL_V1 in field-number order.
+  optional bytes observed_ciphertext_hash = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Required 32-byte TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1 digest of
+  // the exact delivered chunk-0 SaltedGenerationParamsAttestationV1 (including
+  // user_signature) when reason is ENVELOPE_PARAMS_MISMATCH (reason 5); must be
+  // absent for every other reason. Enters TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1
+  // via OPTIONAL_V1 in field-number order.
+  optional bytes delivered_attestation_digest = 13 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// InputUnavailableAdmissionProofV1 pairs a Worker-signed
+// InputUnavailableClaimV1 with the on-chain verifiable package, order-bound
+// SDK key-delivery authorization, and handraise inclusion proof required at
+// MsgRecordDispatch admission so a false Worker refusal can never consume a
+// user skip.
+//
+// On MsgRecordDispatch (where a later rank succeeded on the exact same
+// order_digest):
+//   - BAD_KEY_PACKAGE_SIGNATURE (1) and KEY_COMMITMENT_MISMATCH (3): Keeper
+//     verifies input_key_delivery_auth against order.user_recipient_pubkey,
+//     verifies worker_handraise inclusion in the round's handraise_root_digest,
+//     and deterministically proves the package defect on chain (failing PoP or
+//     context for reason 1; HPKE decrypt failure or key commitment mismatch via
+//     DLEQ for reason 3) before counting a user-attributable skip.
+//   - CIPHERTEXT_AUTH_FAILED (4) and ENVELOPE_PARAMS_MISMATCH (5): because the
+//     encrypted input and envelope are order-wide across ranks of the same
+//     order_digest, they are admissible at MsgRecordDispatch ONLY when an
+//     UPHELD FALSE_INPUT_UNAVAILABLE complaint already exists for
+//     (task_id, dispatch_ticket_hash) with
+//     complaint.adjudicated_claim_digest ==
+//     TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1(unavailable_claim), in which case
+//     the skip is attributed to Worker fault and does NOT consume
+//     max_input_unavailable_per_order.
+//   - CIPHERTEXT_HASH_MISMATCH (2): strictly refused at admission.
+message InputUnavailableAdmissionProofV1 {
+  InputUnavailableClaimV1 unavailable_claim = 1 [(gogoproto.nullable) = false];
+  InputKeyDeliveryAuthorizationV1 input_key_delivery_auth = 2 [(gogoproto.nullable) = false];
+  KeyPackageV1 key_package = 3 [(gogoproto.nullable) = false];
+  StandingHandraiseV1 worker_handraise = 4 [(gogoproto.nullable) = false];
+  SignedHandraiseRootV1 handraise_root = 5 [(gogoproto.nullable) = false];
+  HandraiseInclusionProofV1 worker_handraise_proof = 6 [(gogoproto.nullable) = false];
+}
+
+// InputUnavailableRebuttalV1 packages the self-contained on-chain proof a
+// Builder submits in MsgRebutDispatchCompensation or
+// MsgRespondDispatchChallenge to prove an encrypted dispatch attempt was voided
+// by a verified Worker InputUnavailableClaimV1 — without the Builder ever
+// holding or disclosing K_in or input_ciphertext.
+//
+// Admissible reasons:
+//   - MsgRebutDispatchCompensation (rebutting the claimant Worker's OWN claim
+//     on its OWN ticket): BAD_KEY_PACKAGE_SIGNATURE (1),
+//     KEY_COMMITMENT_MISMATCH (3), CIPHERTEXT_AUTH_FAILED (4), and
+//     ENVELOPE_PARAMS_MISMATCH (5, requiring
+//     unavailable_claim.delivered_attestation_digest ==
+//     claim.delivered_attestation_digest).
+//   - MsgRespondDispatchChallenge (defending a double-dispatch skip from rank r
+//     to r+1): BAD_KEY_PACKAGE_SIGNATURE (1) and KEY_COMMITMENT_MISMATCH (3)
+//     (proven directly on chain via key_package, key_delivery_auth, handraise
+//     inclusion, and DLEQ for reason 3); CIPHERTEXT_AUTH_FAILED (4) and
+//     ENVELOPE_PARAMS_MISMATCH (5, matching
+//     challenge.challenged_delivered_attestation_digest) ONLY when an UPHELD
+//     FALSE_INPUT_UNAVAILABLE complaint already exists for (task_id,
+//     challenged_ticket_hash) with adjudicated_claim_digest ==
+//     TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1(claim).
+// CIPHERTEXT_HASH_MISMATCH (2) is strictly rejected on both paths.
+message InputUnavailableRebuttalV1 {
+  InputUnavailableClaimV1 unavailable_claim = 1 [(gogoproto.nullable) = false];
+  // Input key package whose TRUEOPEN_KEY_PACKAGE_V1 hash equals
+  // unavailable_claim.key_package_hash (and claim.input_key_package_hash /
+  // challenge.challenged_input_key_package_hash).
+  KeyPackageV1 key_package = 2 [(gogoproto.nullable) = false];
+  // Worker's schema-2 StandingHandraiseV1 authenticating recipient_pubkey.
+  StandingHandraiseV1 worker_handraise = 3 [(gogoproto.nullable) = false];
+  // Builder's SignedHandraiseRootV1 for that dispatch round.
+  SignedHandraiseRootV1 handraise_root = 4 [(gogoproto.nullable) = false];
+  // Merkle inclusion proof binding worker_handraise to handraise_root.
+  HandraiseInclusionProofV1 worker_handraise_proof = 5 [(gogoproto.nullable) = false];
+  reserved 6, 8;
+  reserved "input_ciphertext", "attestation";
+  // Required order-bound P-256 Schnorr authorization (signed under immutable
+  // TaskOrderV3.user_recipient_pubkey) binding
+  // unavailable_claim.dispatch_ticket_hash and unavailable_claim.key_package_hash
+  // so a Builder cannot substitute a corrupted key package and attribute it to
+  // the user.
+  InputKeyDeliveryAuthorizationV1 key_delivery_auth = 7 [(gogoproto.nullable) = false];
+}
+
+// WinnerSilentKeyDeliveryV1 is the required on-chain admission proof submitted
+// in MsgRecordDispatch.winner_silent_key_deliveries when an encrypted
+// DispatchEntryV1 is recorded after the winner Worker remained silent past
+// input_key_delivery_timeout_ms without sending InputReadyAckV1 or a verified
+// InputUnavailableClaimV1.
+//
+// Keeper verification at MsgRecordDispatch admission:
+//   1. delivery_receipt verifies under the dispatching Builder's service key,
+//      matches (task_id, winner_ticket_hash, order.input_hash,
+//      order.input_size_bytes), binds TRUEOPEN_KEY_PACKAGE_V1(key_package), and
+//      binds TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(attestation).
+//   2. input_key_delivery_auth verifies under immutable
+//      order.user_recipient_pubkey for (session_id, task_id, winner_ticket_hash,
+//      key_package_hash), proving the SDK authorized key delivery to this exact
+//      ticket (blocking zero-key forced recording).
+//   3. handraise_root matches the winning round's handraise_root_digest and
+//      worker_handraise_proof proves inclusion of schema-2 worker_handraise
+//      (encryption_supported == true).
+//   4. key_package passes P-256 curve/scalar checks, ephemeral Schnorr PoP, and
+//      recomputed TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 bound to winner_ticket_hash,
+//      worker_handraise.recipient_pubkey, and order.input_key_commitment
+//      (blocking Reason 1 bad-package forced recording).
+// On acceptance, the Keeper persists WinnerSilentKeyDeliveryState (publishing
+// the HPKE-sealed key_package and full attestation without disclosing K_in) so
+// an honest Worker whose chunk-0 delivery was withheld can still recover
+// key_package and attestation from chain state and execute inference, or file
+// MsgSubmitWinnerInputDeliveryFault on Reason 3/4/5 defects.
+message WinnerSilentKeyDeliveryV1 {
+  BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 1 [(gogoproto.nullable) = false];
+  KeyPackageV1 key_package = 2 [(gogoproto.nullable) = false];
+  InputKeyDeliveryAuthorizationV1 input_key_delivery_auth = 3 [(gogoproto.nullable) = false];
+  StandingHandraiseV1 worker_handraise = 4 [(gogoproto.nullable) = false];
+  SignedHandraiseRootV1 handraise_root = 5 [(gogoproto.nullable) = false];
+  HandraiseInclusionProofV1 worker_handraise_proof = 6 [(gogoproto.nullable) = false];
+}
+
+// WinnerSilentKeyDeliveryState persists the validated silent-recorded input
+// key package and full SaltedGenerationParamsAttestationV1 keyed by task_id,
+// written only when MsgRecordDispatch admits an encrypted DispatchEntryV1 via
+// winner_silent_key_deliveries (without winner_input_ready_acks). Retained
+// until prune_height (>= task_finality_height + evidence_retention_blocks_snapshot)
+// and exported in GenesisState field 117.
+message WinnerSilentKeyDeliveryState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  KeyPackageV1 key_package = 4 [(gogoproto.nullable) = false];
+  // 65-byte uncompressed SEC1 P-256 recipient public key verified from
+  // worker_handraise at admission.
+  bytes worker_recipient_pubkey = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  SaltedGenerationParamsAttestationV1 attestation = 6 [(gogoproto.nullable) = false];
+  bytes delivery_receipt_digest = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 recorded_height = 8;
+  uint64 prune_height = 9;
+}
+
+// VerifierKeyPackageEntryV1 binds one recipient Verifier and object scope to
+// one HPKE key package inside a producer-signed verification-round manifest.
+message VerifierKeyPackageEntryV1 {
+  string recipient_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyUsageV1 key_usage = 2;
+  shared.v1.EvidenceKind evidence_kind = 3;
+  KeyPackageV1 key_package = 4 [(gogoproto.nullable) = false];
+}
+
+// VerifierKeyPackageManifestV1 is the producer-signed list of key packages
+// delivered off-chain through Builders for one verification round.
+//
+// Entries MUST be sorted strictly ascending by
+// (recipient_operator_address_raw20, key_usage, evidence_kind), with unique
+// (recipient_operator_address, key_usage, evidence_kind) tuples, pairwise
+// distinct enc, and complete coverage of every selected Verifier required for
+// the producer and phase (Worker commit phase: OUTPUT + WORKER_TOKEN_OPENING;
+// Worker reveal phase: WORKER_VALUE_OPENING; Verifier cross-read phase:
+// VERIFIER_VALUE_OPENING).
+//
+// Signed over TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1 excluding
+// service_signature.
+message VerifierKeyPackageManifestV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 4;
+  // WORKER or VERIFIER.
+  EncryptionParticipantKindV1 producer_kind = 5;
+  string producer_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 7;
+  // Strictly sorted ascending by (recipient_operator_address_raw20, key_usage,
+  // evidence_kind) with unique tuples and pairwise distinct enc.
+  repeated VerifierKeyPackageEntryV1 entries = 8 [(gogoproto.nullable) = false];
+  bytes service_signature = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Delivery phase (WORKER_COMMIT, WORKER_REVEAL, or VERIFIER_REVEAL) that
+  // determines required key usages, coverage, and custody deadline. Enters
+  // TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1 in field-number order.
+  KeyDeliveryPhaseV1 phase = 10;
+}
+
+// BuilderKeyPackageReceiptV1 is the Builder-signed acknowledgement confirming
+// that the Builder received a producer's VerifierKeyPackageManifestV1 before
+// the phase's verifier_key_delivery_blocks deadline, separating Builder
+// data-unavailable fault from producer non-delivery fault.
+//
+// Signed over TRUEOPEN_BUILDER_KEY_PACKAGE_RECEIPT_V1 excluding
+// builder_service_signature.
+message BuilderKeyPackageReceiptV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 4;
+  bytes manifest_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string producer_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_operator_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 received_height = 8;
+  uint64 service_authorization_nonce = 9;
+  bytes builder_service_signature = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Delivery phase matching VerifierKeyPackageManifestV1.phase. Enters
+  // TRUEOPEN_BUILDER_KEY_PACKAGE_RECEIPT_V1 in field-number order.
+  KeyDeliveryPhaseV1 phase = 11;
+}
+
+// KeyPackageCustodyState persists one verified producer custody record keyed by
+// (task_id, verify_round, builder_operator_address, producer_operator_address,
+// phase), written by MsgRecordKeyPackageCustody so fault attribution for
+// KEY_PACKAGE_MISSING reports is scoped per producer and delivery phase.
+// Retained until task_finality_height + evidence_retention_blocks_snapshot.
+message KeyPackageCustodyState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 2;
+  string builder_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string producer_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyDeliveryPhaseV1 phase = 5;
+  bytes manifest_hash = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 received_height = 7;
+  uint64 recorded_height = 8;
+}
+
+// KeyPackageUnavailableReportState records one selected Verifier's phase- and
+// producer-scoped KEY_PACKAGE_MISSING report keyed by
+// (task_id, verify_round, phase, missing_producer_operator_address,
+// verifier_operator_address). Separating encrypted key-package reports from
+// commit-only DataUnavailableReportState allows one Verifier to report
+// independent omissions across WORKER_COMMIT, WORKER_REVEAL, and multiple
+// Verifiers in VERIFIER_REVEAL without collision.
+//
+// Canonical report digest:
+//   H_FIELDS_V1("TRUEOPEN_KEY_PACKAGE_UNAVAILABLE_REPORT_V1",
+//     chain_id, task_id, uint32_be(verify_round), uint32_be(phase),
+//     missing_producer_raw20, uint32_be(evidence_kind), verifier_raw20,
+//     unavailable_task_builder_bitmap,
+//     uint64_be(service_authorization_nonce_snapshot))
+message KeyPackageUnavailableReportState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 2;
+  KeyDeliveryPhaseV1 phase = 3;
+  string missing_producer_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.EvidenceKind evidence_kind = 5;
+  string verifier_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes unavailable_task_builder_bitmap = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  uint64 service_authorization_nonce_snapshot = 8;
+  uint64 report_height = 9;
+  bytes report_digest = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// KeyPackageUnavailableAggregateState aggregates KEY_PACKAGE_MISSING reports
+// per (task_id, verify_round, phase, missing_producer_operator_address,
+// builder_operator_address) when the phase custody deadline closes
+// (commit_deadline_height for WORKER_COMMIT, reveal_deadline_height for
+// WORKER_REVEAL, verify_deadline_height for VERIFIER_REVEAL — strictly after
+// KEY_PACKAGE_MISSING reports close at phase_deadline -
+// key_package_custody_grace_blocks).
+//
+// required_report_count is ceil(2 * eligible_reporter_count / 3), where
+// eligible_reporter_count equals selected_verifier_count for WORKER_COMMIT and
+// WORKER_REVEAL, and selected_verifier_count - 1 for VERIFIER_REVEAL (the
+// accused Verifier does not report itself).
+message KeyPackageUnavailableAggregateState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 2;
+  KeyDeliveryPhaseV1 phase = 3;
+  string missing_producer_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 valid_report_count = 6;
+  uint32 required_report_count = 7;
+  uint64 closed_height = 8;
+  // True if valid_report_count >= required_report_count.
+  bool threshold_reached = 9;
+  // True if a valid KeyPackageCustodyState was recorded at or before the phase
+  // custody deadline (<= custody_deadline), routing fault to the Builder rather
+  // than the producer.
+  bool custody_recorded = 10;
+}
+
+// OutputStreamHeaderProofV1 carries the exact Worker-signed stream header
+// fields verified against TRUEOPEN_OUTPUT_STREAM_HEADER_V1 at
+// MsgSubmitInferReceipt acceptance (and frozen on InferReceiptState) and during
+// MsgSubmitOutputKeyComplaint, and relayed on SubmitInferReceiptRequest,
+// SubscribeOutputResponse, ResumeOutputResponse, TaskDataObjectMetadataV1, and
+// BuilderSyncOutputV1.
+//
+// service_authorization_nonce does NOT enter TRUEOPEN_OUTPUT_STREAM_HEADER_V1;
+// it MUST equal OutputStreamHeaderV2.request_auth.service_authorization_nonce
+// when uploaded to the Builder, and at MsgSubmitInferReceipt acceptance MUST
+// satisfy DispatchRecordState.winner_service_authorization_nonce <=
+// service_authorization_nonce <= InferReceiptV3.service_authorization_nonce,
+// verified against the Worker's retained (current or previous) service key
+// binding with cutoff checked against max(earliest_submit_height,
+// bound_change_height). The accepted header digest, key_package_hash, nonce,
+// and verified 33-byte signer pubkey are frozen on InferReceiptState so
+// MsgSubmitOutputKeyComplaint verifies the exact accepted header even if the
+// Worker subsequently rotates its service key.
+message OutputStreamHeaderProofV1 {
+  bytes task_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 stream_instance = 3;
+  bytes user_recipient_pubkey = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  bytes output_key_commitment = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 service_authorization_nonce = 7;
+  bytes worker_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// CiphertextFrameProofV1 proves membership of one encrypted output frame inside
+// InferReceiptState.ciphertext_output_root (TRUEOPEN_CIPHERTEXT_OUTPUT_MMR_V1)
+// so the chain can verify AES-256-GCM authentication failure under the opened
+// output key. Using InferReceiptState.output_leaf_count and seq, the chain
+// deterministically derives the peak containing seq, its height h, the bit
+// path inside that subtree, and the position of that peak among the MMR peaks:
+//   1. Leaf hash uses TRUEOPEN_MMR_LEAF_V1 with domain
+//      "TRUEOPEN_CIPHERTEXT_OUTPUT_MMR_V1", leaf index seq, and raw
+//      ciphertext_frame bytes.
+//   2. subtree_siblings carries the exact h sibling hashes bottom-up to fold
+//      the leaf to its containing peak via TRUEOPEN_MMR_NODE_V1.
+//   3. other_peaks carries the remaining popcount(output_leaf_count) - 1 peaks
+//      in left-to-right order; inserting the recomputed peak and bagging
+//      right-to-left via TRUEOPEN_MMR_NODE_V1 must equal
+//      InferReceiptState.ciphertext_output_root.
+message CiphertextFrameProofV1 {
+  uint64 seq = 1;
+  bytes ciphertext_frame = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Exact h bottom-up sibling hashes inside the peak subtree containing seq.
+  repeated bytes subtree_siblings = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Remaining MMR peak hashes in left-to-right order (length popcount(leaf_count) - 1).
+  repeated bytes other_peaks = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// KeyComplaintState is the retained on-chain resolution record of one key
+// complaint, keyed by deterministic complaint_id:
+//   H_FIELDS_V1("TRUEOPEN_KEY_COMPLAINT_ID_V1", chain_id, uint32_be(kind),
+//     task_id_or_zero32, reference_hash, complainant_address_raw20).
+// For VERIFIER_KEY complaints, reference_hash is
+//   H_FIELDS_V1("TRUEOPEN_VERIFIER_KEY_COMPLAINT_REF_V1", manifest_hash,
+//     uint32_be(entry_index), key_package_hash)
+// so identical malformed packages across different producer manifests never
+// collide. Exact replay checks equality against request_fingerprint
+// (H_FIELDS_V1("TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1", ...) per-kind canonical
+// payload excluding submitter_address and order signature metadata) and returns
+// MUTATION_STATUS_V1_NOOP; a differing request_fingerprint for an already-
+// resolved complaint_id is rejected.
+message KeyComplaintState {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  KeyComplaintKindV1 kind = 2;
+  // Absent in VALIDATOR_SET audit epoch complaints (ZERO32 in complaint_id);
+  // raw32 task_id for all task-scoped complaints.
+  optional bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes reference_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string complainant_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string accused_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 7;
+  uint64 resolved_height = 8;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Canonical TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1 digest of the resolved
+  // complaint payload (excluding submitter_address and order signature
+  // metadata) used to distinguish exact-replay NOOP from conflicting evidence.
+  bytes request_fingerprint = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // FALSE_INPUT_UNAVAILABLE complaints only: exact
+  // TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1 digest adjudicated by this complaint,
+  // checked by MsgRecordDispatch and MsgRespondDispatchChallenge for reasons
+  // 4/5 so an upheld verdict can never authorize a different claim digest.
+  optional bytes adjudicated_claim_digest = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Exact frozen retention prune height
+  // max(last_legal_filing_height + 1, resolved_height + retention_blocks)
+  // computed at resolution and exported in Genesis so unrecorded-order
+  // complaints preserve their frozen retention floor across Genesis export/import.
+  uint64 prune_height = 12;
+}
+
+// MsgRegisterAuditRecipientKey registers or rotates a consensus validator's
+// P-256 HPKE recipient public key for consensus-validator anchor audits
+// (audit_mode 0 or 1). The signer must be the validator operator's account or
+// its delegated anchor vote address. Disabled for new registrations once the
+// network switches to Verifier-panel audit mode.
+message MsgRegisterAuditRecipientKey {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgRegisterAuditRecipientKey";
+
+  string validator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // 65-byte uncompressed SEC1 P-256 public key (0x04 || X || Y).
+  bytes recipient_pubkey = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // 97-byte key-prefixed P-256 Schnorr PoP (R_uncompressed_65 || s_32) over
+  // H_FIELDS_V1("TRUEOPEN_AUDIT_RECIPIENT_KEY_POP_V1", chain_id,
+  //   validator_operator_address_raw20, uint64_be(key_version),
+  //   recipient_pubkey, R).
+  bytes pop_signature = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  string submitter_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Next monotonic version for this validator (current key_version + 1,
+  // starting at 1).
+  uint64 key_version = 5;
+}
+
+// MsgRegisterAuditRecipientKeyResponse reports the persisted key record.
+message MsgRegisterAuditRecipientKeyResponse {
+  AuditRecipientKeyState key = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitAnchorEpochKeyPackages delivers the Worker's HPKE epoch key-package
+// manifest for a drawn Verifier panel round (initial, late, or challenge round)
+// on an encrypted anchor audit. The signer is the winner Worker's current
+// service address. Must be accepted by round.key_delivery_deadline_height;
+// otherwise on initial/late rounds the round ends as a Worker timeout with
+// reason KEY_DELIVERY_DEADLINE, while on challenge (REAUDIT) rounds each
+// non-finalized member applies its own provisional verdict (provisional PASS
+// overturns to Worker timeout KEY_DELIVERY_DEADLINE; provisional REJECT stands
+// unchanged) and any member that already finalized NO_VERDICT in the initial
+// round remains finalized NO_VERDICT and is never mutated.
+message MsgSubmitAnchorEpochKeyPackages {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitAnchorEpochKeyPackages";
+
+  // Lead task id of the merged epoch's panel round.
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 panel_round = 2;
+  AnchorKeyPackageManifestV1 key_package_manifest = 3 [(gogoproto.nullable) = false];
+  string submitter_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitAnchorEpochKeyPackagesResponse reports the recorded manifest hash.
+message MsgSubmitAnchorEpochKeyPackagesResponse {
+  bytes key_package_manifest_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitAuditKeyComplaint proves that an on-chain anchor epoch key-package
+// manifest encrypted an invalid or mismatched epoch key for recipient_address.
+//
+// Authorization and finality cutoffs:
+//   - VALIDATOR_SET mode: submitter_address must be the validator operator's
+//     account address or its registered AnchorVoteKeyState.vote_address for
+//     recipient_address. Accepted only while at least one audit bound to
+//     key_package_manifest_hash is still open (final_height == 0,
+//     result_source == UNSPECIFIED, current_height <= verdict_deadline_height).
+//     The chain verifies shared_secret_proof against AuditRecipientKeyState at
+//     manifest.recipient_set_height; an upheld complaint immediately finalizes
+//     every still-open audit bound to key_package_manifest_hash as REJECT with
+//     source AUDIT_KEY_COMPLAINT (already-finalized audits are unchanged).
+//   - VERIFIER_PANEL mode: task_id must be the canonical panel_lead_task_id,
+//     panel_round must name an open round (result == UNSPECIFIED and
+//     current_height <= vote_deadline_height), and submitter_address must be
+//     the current ACTIVE service address of drawn member recipient_address.
+//     The chain verifies shared_secret_proof against
+//     AnchorPanelRoundState.member_recipient_pubkeys. An upheld complaint closes
+//     the round immediately and propagates atomically to all non-finalized
+//     member tasks of the epoch: on INITIAL/late rounds it records a Worker
+//     timeout with reason KEY_DELIVERY_DEADLINE for every member; on REAUDIT
+//     (challenge) rounds, any member that already finalized NO_VERDICT in the
+//     initial round remains finalized NO_VERDICT (never mutated or reopened),
+//     provisional REJECT stands unchanged, and provisional PASS is overturned
+//     to a Worker timeout with reason KEY_DELIVERY_DEADLINE.
+//
+// Key-disclosure policy: if the opened key matches epoch_key_commitment, the
+// complaint is REJECTED, fault is attributed to the complainant, and publishing
+// shared_secret_proof exposes that single epoch's K_epoch publicly on chain
+// (never skR or other epochs' keys).
+message MsgSubmitAuditKeyComplaint {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitAuditKeyComplaint";
+
+  bytes key_package_manifest_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Validator operator address in VALIDATOR_SET mode, or Verifier operator
+  // address in VERIFIER_PANEL mode.
+  string recipient_address = 2;
+  // Required in VERIFIER_PANEL mode; absent in VALIDATOR_SET mode (ZERO32 in
+  // complaint_id and fingerprint preimages).
+  optional bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Required positive round in VERIFIER_PANEL mode; zero in VALIDATOR_SET mode.
+  uint32 panel_round = 4;
+  SharedSecretProofV1 shared_secret_proof = 5 [(gogoproto.nullable) = false];
+  string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitAuditKeyComplaintResponse reports the resolved complaint state.
+message MsgSubmitAuditKeyComplaintResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitFalseInputUnavailableEvidence lets the order owner prove on chain
+// that a Worker signed a false InputUnavailableClaimV1 after receiving a valid
+// input key package and ciphertext, recording a post-accept refusal fault
+// against that Worker.
+//
+// Common pre-branch verification (required for ALL five reasons before
+// per-reason adjudication):
+//   1. signed_order verifies (EIP-712 / session rules) and order_digest =
+//      TRUEOPEN_TASK_ORDER_V3(signed_order.order) equals ticket.task_hash.
+//   2. ticket, handraise_root (digest == ticket.handraise_root_digest),
+//      worker_handraise_proof (proving worker_handraise inclusion in
+//      handraise_root), delivery_receipt, and unavailable_claim all verify
+//      under their respective signers and agree on (chain_id, task_id,
+//      dispatch_ticket_hash, worker_operator_address, key_package_hash).
+//   3. Exact package binding: TRUEOPEN_KEY_PACKAGE_V1(key_package) MUST equal
+//      BOTH delivery_receipt.key_package_hash AND
+//      unavailable_claim.key_package_hash, so a valid substitute package can
+//      never stand in for a legitimately refused package on any reason.
+//
+// Verification by claim reason:
+//   - BAD_KEY_PACKAGE_SIGNATURE: upheld if the bound key_package passes
+//     ephemeral PoP and recomputed TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 verification.
+//   - CIPHERTEXT_HASH_MISMATCH: upheld immediately if
+//     unavailable_claim.observed_ciphertext_hash equals
+//     signed_order.order.input_hash (self-contradictory claim). Because
+//     CIPHERTEXT_HASH_MISMATCH is strictly a Builder-delivery refusal and is
+//     never admitted into DispatchRecordV1 or InputUnavailableRebuttalV1, a
+//     differing hash never exonerates a Builder or voids an attempt against the
+//     user.
+//   - KEY_COMMITMENT_MISMATCH: upheld if unavailable_claim.shared_secret_proof
+//     opens key_package to signed_order.order.input_key_commitment.
+//   - CIPHERTEXT_AUTH_FAILED: let num_segments =
+//     (signed_order.order.input_size_bytes + 65551) / 65552.
+//     * If unavailable_claim.failing_segment_index >= num_segments (impossible
+//       segment index — self-contradictory Worker claim against committed
+//       input_size_bytes): input_ciphertext MUST be empty and input_key MUST be
+//       absent, and the complaint is immediately UPHELD without disclosing K_in.
+//     * If unavailable_claim.failing_segment_index < num_segments: requires
+//       input_ciphertext (bounded by max_worker_evidence_bytes_v1, which is
+//       governance-monotonic non-decreasing once encryption is active;
+//       len == signed_order.order.input_size_bytes, SHA256 ==
+//       signed_order.order.input_hash) AND owner-supplied 32-byte input_key
+//       (verified against signed_order.order.input_key_commitment under
+//       TRUEOPEN_DATA_KEY_COMMITMENT_V1); the chain slices failing_segment_index,
+//       derives is_final authoritatively, and upholds the complaint if
+//       AES-256-GCM authentication succeeds.
+//   - ENVELOPE_PARAMS_MISMATCH: requires input_ciphertext (same size/hash
+//     bounds), owner-supplied 32-byte input_key (verified against
+//     input_key_commitment), AND attestation (requiring
+//     TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(attestation) ==
+//     delivery_receipt.delivered_attestation_digest ==
+//     unavailable_claim.delivered_attestation_digest so an owner can never
+//     substitute a valid signature for an invalid chunk-0 attestation); the
+//     chain decrypts all segments into EncryptedInputEnvelopeV1, verifies
+//     attestation's EIP-712 signature and order_digest ==
+//     TRUEOPEN_TASK_ORDER_V3(signed_order.order), verifies
+//     TRUEOPEN_SALTED_GENERATION_PARAMS_V1 against attestation, and verifies
+//     the redacted projection equals signed_order.order.generation_params —
+//     upholding the complaint when every check succeeds.
+//
+// Key-disclosure policy: CIPHERTEXT_AUTH_FAILED and ENVELOPE_PARAMS_MISMATCH
+// evidence reveals K_in and input_ciphertext publicly on chain ONLY when the
+// order owner voluntarily files this complaint (never to Builders during live
+// refusals, and never skR).
+message MsgSubmitFalseInputUnavailableEvidence {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitFalseInputUnavailableEvidence";
+
+  SignedOrderV2 signed_order = 1 [(gogoproto.nullable) = false];
+  DispatchTicketV1 ticket = 2 [(gogoproto.nullable) = false];
+  StandingHandraiseV1 worker_handraise = 3 [(gogoproto.nullable) = false];
+  BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 4 [(gogoproto.nullable) = false];
+  KeyPackageV1 key_package = 5 [(gogoproto.nullable) = false];
+  InputUnavailableClaimV1 unavailable_claim = 6 [(gogoproto.nullable) = false];
+  // Required when unavailable_claim.reason is ENVELOPE_PARAMS_MISMATCH, or
+  // CIPHERTEXT_AUTH_FAILED with failing_segment_index <
+  // (signed_order.order.input_size_bytes + 65551) / 65552: the complete
+  // committed input ciphertext (bounded by max_worker_evidence_bytes_v1)
+  // verified against signed_order.order.input_hash and input_size_bytes. Must
+  // be empty for all other reasons AND for CIPHERTEXT_AUTH_FAILED when
+  // failing_segment_index >= (signed_order.order.input_size_bytes + 65551) /
+  // 65552 (impossible segment index upheld immediately without disclosing K_in).
+  bytes input_ciphertext = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  string submitter_address = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Builder's SignedHandraiseRootV1 whose digest equals
+  // ticket.handraise_root_digest, authenticating worker_handraise.
+  SignedHandraiseRootV1 handraise_root = 9 [(gogoproto.nullable) = false];
+  // Merkle inclusion proof binding worker_handraise into handraise_root.
+  HandraiseInclusionProofV1 worker_handraise_proof = 10 [(gogoproto.nullable) = false];
+  // Required only when unavailable_claim.reason is ENVELOPE_PARAMS_MISMATCH;
+  // must be absent for all other reasons.
+  optional SaltedGenerationParamsAttestationV1 attestation = 11;
+  // Required when unavailable_claim.reason is ENVELOPE_PARAMS_MISMATCH, or
+  // CIPHERTEXT_AUTH_FAILED with failing_segment_index <
+  // (signed_order.order.input_size_bytes + 65551) / 65552: the owner's 32-byte
+  // K_in matching signed_order.order.input_key_commitment. Must be absent for
+  // all other reasons AND for CIPHERTEXT_AUTH_FAILED when
+  // failing_segment_index >= (signed_order.order.input_size_bytes + 65551) /
+  // 65552 (impossible segment index upheld immediately without disclosing K_in).
+  optional bytes input_key = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// MsgSubmitFalseInputUnavailableEvidenceResponse reports the complaint outcome.
+message MsgSubmitFalseInputUnavailableEvidenceResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitOutputKeyComplaint lets the user of an encrypted task prove, within
+// output_key_complaint_blocks after InferReceipt acceptance, either:
+//   (a) Header equivocation: stream_header is a valid Worker-signed header for
+//       (accepted_task_hash, accepted_dispatch_ticket_hash, stream_instance=1)
+//       whose TRUEOPEN_OUTPUT_STREAM_HEADER_V1 digest differs from
+//       InferReceiptState.output_stream_header_digest (immediately UPHELD as
+//       Worker fault without key disclosure; key_package, shared_secret_proof,
+//       and frame_proof MUST all be omitted); or
+//   (b) Frozen-header defect: stream_header matches InferReceiptState's frozen
+//       output_stream_header_digest, output_key_package_hash, nonce, and
+//       verified signer pubkey, and key_package MUST be present and match
+//       stream_header.key_package_hash:
+//       - If key_package fails curve/scalar checks, ephemeral PoP, or
+//         recomputed context binding: shared_secret_proof and frame_proof must
+//         be omitted and the complaint is UPHELD.
+//       - Otherwise shared_secret_proof MUST be present and valid under
+//         TaskCoreState.accepted_user_recipient_pubkey:
+//         (i)  If HPKE OpenBaseWithDH fails AEAD authentication -> UPHELD;
+//         (ii) If HPKE OpenBaseWithDH yields 32-byte K' whose
+//              TRUEOPEN_DATA_KEY_COMMITMENT_V1 != output_key_commitment -> UPHELD;
+//         (iii) If K' matches output_key_commitment, frame_proof MUST be
+//              present and valid under ciphertext_output_root; UPHELD iff
+//              AES-256-GCM frame decryption fails authentication, else REJECTED.
+//
+// Key-disclosure policy: supplying shared_secret_proof for a valid key package
+// (e.g., to dispute a corrupted output frame, or on a rejected complaint)
+// reveals K_out publicly on chain for this single task (never skR).
+message MsgSubmitOutputKeyComplaint {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitOutputKeyComplaint";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  OutputStreamHeaderProofV1 stream_header = 2 [(gogoproto.nullable) = false];
+  // Required for frozen-header defect path (b); MUST be omitted for
+  // header-only equivocation path (a).
+  optional KeyPackageV1 key_package = 3;
+  optional SharedSecretProofV1 shared_secret_proof = 4;
+  optional CiphertextFrameProofV1 frame_proof = 5;
+  string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitOutputKeyComplaintResponse reports the complaint outcome.
+message MsgSubmitOutputKeyComplaintResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitVerifierKeyComplaint lets a selected Verifier prove that a
+// producer's signed VerifierKeyPackageManifestV1 contains a bad key package for
+// entry_index. The chain looks up the authoritative recipient public key
+// directly from VerifierAssignmentState.selected_verifiers[i].recipient_pubkey
+// for (task_id, verify_round), authenticates the bounded manifest wire bytes
+// and producer signature FIRST (using VerifierManifestComplaintSigningDigest
+// before semantic P-256 curve/scalar PoP checks on enclosed KeyPackageV1 entries
+// so malformed packages can still be prosecuted), and then validates the entry:
+// when the package fails curve/scalar checks, ephemeral PoP, or context binding,
+// shared_secret_proof must be omitted and the complaint is UPHELD; otherwise
+// shared_secret_proof is required to prove mismatch against the on-chain key
+// commitment.
+//
+// Key-disclosure policy: a rejected complaint with shared_secret_proof reveals
+// that single object's symmetric key publicly on chain (never skR).
+message MsgSubmitVerifierKeyComplaint {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitVerifierKeyComplaint";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 2;
+  VerifierKeyPackageManifestV1 manifest = 3 [(gogoproto.nullable) = false];
+  uint32 entry_index = 4;
+  optional SharedSecretProofV1 shared_secret_proof = 5;
+  string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitVerifierKeyComplaintResponse reports the complaint outcome.
+message MsgSubmitVerifierKeyComplaintResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgRecordKeyPackageCustody lets an encrypted-task producer (Worker or
+// selected Verifier) submit its Builder-signed BuilderKeyPackageReceiptV1 and
+// the matching VerifierKeyPackageManifestV1 before the phase custody deadline
+// closes (commit_deadline_height for WORKER_COMMIT, reveal_deadline_height for
+// WORKER_REVEAL, verify_deadline_height for VERIFIER_REVEAL) — strictly after
+// KEY_PACKAGE_MISSING reports close at phase_deadline -
+// key_package_custody_grace_blocks — when a KEY_PACKAGE_MISSING
+// KeyPackageUnavailableReportState exists for
+// (task_id, verify_round, phase, producer_operator_address). The chain
+// verifies:
+//   1. receipt.phase == manifest.phase (non-unspecified) and matches
+//      producer_operator_address (Worker for WORKER_COMMIT/WORKER_REVEAL;
+//      selected Verifier for VERIFIER_REVEAL).
+//   2. Builder's signature on receipt and receipt.received_height <= phase
+//      deadline (open_verify_height + verifier_key_delivery_blocks for
+//      WORKER_COMMIT; VerifierAssignmentState.reveal_start_height +
+//      verifier_key_delivery_blocks for WORKER_REVEAL;
+//      VerifierAssignmentState.reveal_deadline_height +
+//      verifier_key_delivery_blocks for VERIFIER_REVEAL).
+//   3. manifest hash == receipt.manifest_hash and manifest covers every
+//      required selected Verifier in VerifierAssignmentState.selected_verifiers
+//      for that phase.
+// Persists KeyPackageCustodyState keyed by (task_id, verify_round,
+// builder_operator_address, producer_operator_address, phase) so fault
+// attribution lands on the Builder rather than the producer.
+message MsgRecordKeyPackageCustody {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgRecordKeyPackageCustody";
+
+  BuilderKeyPackageReceiptV1 receipt = 1 [(gogoproto.nullable) = false];
+  VerifierKeyPackageManifestV1 manifest = 2 [(gogoproto.nullable) = false];
+  string submitter_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgRecordKeyPackageCustodyResponse reports custody recording status.
+message MsgRecordKeyPackageCustodyResponse {
+  bytes manifest_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSubmitWinnerInputDeliveryFault lets the admitted winner Worker of a
+// recorded encrypted task prove, at or before TaskAssignmentState.infer_deadline_height
+// and before any InferReceipt is accepted (TaskCoreState.receipt_status ==
+// RECEIPT_STATUS_NONE), one of four objective pre-receipt delivery faults:
+//   1. BUILDER_ATTESTATION_EQUIVOCATION (open on ANY recorded encrypted task):
+//      requires delivery_receipt (all other optional proof fields MUST be
+//      absent/empty). Keeper verifies the dispatching Builder's signature on
+//      delivery_receipt for (task_id, TaskAssignmentState.dispatch_ticket_hash)
+//      and upholds the complaint iff
+//      delivery_receipt.delivered_attestation_digest !=
+//        TaskCoreState.accepted_delivered_attestation_digest
+//      OR (when WinnerSilentKeyDeliveryState exists)
+//      delivery_receipt.key_package_hash !=
+//        WinnerSilentKeyDeliveryState.key_package_hash.
+//      Requires zero secret disclosure; voids the task without Worker fault and
+//      slashes the equivocating Builder.
+//   2. KEY_COMMITMENT_MISMATCH (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires shared_secret_proof (all other optional fields absent).
+//      Keeper verifies the DLEQ proof against
+//      WinnerSilentKeyDeliveryState.worker_recipient_pubkey and opens
+//      WinnerSilentKeyDeliveryState.key_package via HPKE OpenBaseWithDH. Upheld
+//      iff AEAD opening fails or the opened key fails to match
+//      TaskCoreState.accepted_input_key_commitment (voiding the task without
+//      Worker fault); if the key matches, REJECTED with objective Worker fraud
+//      slashing (objective_forgery_slash_bps_snapshot).
+//   3. CIPHERTEXT_AUTH_FAILED (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires input_ciphertext (len == accepted_input_size_bytes <=
+//      max_worker_evidence_bytes_v1, SHA256 == accepted_input_hash), 32-byte
+//      input_key (matching accepted_input_key_commitment), and
+//      failing_segment_index < (accepted_input_size_bytes + 65551) / 65552.
+//      Upheld iff AES-256-GCM authentication fails on failing_segment_index
+//      (voiding the task without Worker fault); if authentication succeeds,
+//      REJECTED with objective Worker fraud slashing.
+//   4. ENVELOPE_PARAMS_MISMATCH (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires input_ciphertext and 32-byte input_key (verified as
+//      above, failing_segment_index == 0). Keeper decrypts all segments into
+//      EncryptedInputEnvelopeV1 and verifies protobuf decode,
+//      TRUEOPEN_SALTED_GENERATION_PARAMS_V1 ==
+//        TaskCoreState.accepted_salted_generation_params_digest,
+//      and redacted projection == TaskAssignmentState.generation_params_digest
+//      using WinnerSilentKeyDeliveryState.attestation. Upheld iff any check
+//      fails (voiding the task without Worker fault); if all checks pass,
+//      REJECTED with objective Worker fraud slashing.
+//
+// Submitter must be the current ACTIVE service address of
+// TaskAssignmentState.winner_worker.
+//
+// Key-disclosure policy: BUILDER_ATTESTATION_EQUIVOCATION discloses zero
+// secrets. On silent-recorded tasks, an honest KEY_COMMITMENT_MISMATCH reveals
+// only a mismatched key, whereas CIPHERTEXT_AUTH_FAILED /
+// ENVELOPE_PARAMS_MISMATCH (or a false KEY_COMMITMENT_MISMATCH) publishes K_in
+// for this single task; any false Worker filing triggers objective fraud
+// slashing (objective_forgery_slash_bps_snapshot).
+message MsgSubmitWinnerInputDeliveryFault {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitWinnerInputDeliveryFault";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  WinnerInputDeliveryFaultKindV1 fault_kind = 2;
+  // Required only for BUILDER_ATTESTATION_EQUIVOCATION; absent otherwise.
+  optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 3;
+  // Required only for KEY_COMMITMENT_MISMATCH; absent otherwise.
+  optional SharedSecretProofV1 shared_secret_proof = 4;
+  // Required only for CIPHERTEXT_AUTH_FAILED and ENVELOPE_PARAMS_MISMATCH;
+  // empty otherwise.
+  bytes input_ciphertext = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Required only for CIPHERTEXT_AUTH_FAILED and ENVELOPE_PARAMS_MISMATCH;
+  // absent otherwise.
+  optional bytes input_key = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Required segment index for CIPHERTEXT_AUTH_FAILED; zero otherwise.
+  uint64 failing_segment_index = 7;
+  string submitter_address = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitWinnerInputDeliveryFaultResponse reports the resolved complaint state.
+message MsgSubmitWinnerInputDeliveryFaultResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// QueryWinnerSilentKeyDeliveryRequest queries the persisted silent-recorded
+// input key package and attestation for one encrypted task.
+message QueryWinnerSilentKeyDeliveryRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryWinnerSilentKeyDeliveryResponse returns the stored silent-recorded key
+// delivery state so an honest winner Worker can recover key_package and
+// attestation from chain state if chunk 0 was withheld.
+message QueryWinnerSilentKeyDeliveryResponse {
+  WinnerSilentKeyDeliveryState delivery = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryAuditRecipientKeyRequest queries one consensus validator's audit
+// recipient public key active at height (0 means the latest registered key).
+message QueryAuditRecipientKeyRequest {
+  string validator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  uint64 height = 2;
+}
+
+// QueryAuditRecipientKeyResponse returns the resolved validator recipient key.
+message QueryAuditRecipientKeyResponse {
+  AuditRecipientKeyState key = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryAuditRecipientKeysRequest pages over consensus validator audit recipient
+// keys active at height (0 uses the snapshot height pinned inside PageTokenV1
+// by the shared pagination contract in shared/v1/query_page.proto) using
+// QueryPageRequestV1 bound to selector digest:
+//   H_FIELDS_V1("TRUEOPEN_QUERY_SELECTOR_V1", chain_id,
+//     TRUEOPEN_QUERY_RPC_V1("/task.v1.Query/AuditRecipientKeys"),
+//     uint64_be(height)).
+message QueryAuditRecipientKeysRequest {
+  uint64 height = 1;
+  shared.v1.QueryPageRequestV1 page = 2;
+}
+
+// QueryAuditRecipientKeysResponse returns one snapshot-pinned page of active
+// consensus validator audit recipient keys.
+message QueryAuditRecipientKeysResponse {
+  repeated AuditRecipientKeyState keys = 1 [(gogoproto.nullable) = false];
+  shared.v1.QueryPageResponseV1 page = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryAnchorKeyPackageManifestRequest queries one persisted on-chain anchor
+// epoch key-package manifest by its manifest hash.
+message QueryAnchorKeyPackageManifestRequest {
+  bytes manifest_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryAnchorKeyPackageManifestResponse returns the stored manifest state.
+message QueryAnchorKeyPackageManifestResponse {
+  AnchorKeyPackageManifestState manifest_state = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryKeyComplaintRequest queries one resolved key-complaint record by ID.
+message QueryKeyComplaintRequest {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryKeyComplaintResponse returns the resolved key-complaint record.
+message QueryKeyComplaintResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+}
+
+// EventAuditRecipientKeyRegistered is event code 160, emitted when a consensus
+// validator registers or rotates its P-256 audit recipient public key.
+message EventAuditRecipientKeyRegistered {
+  string validator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  bytes recipient_pubkey = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  uint64 effective_height = 3;
+  uint64 expiry_height = 4;
+  uint64 key_version = 5;
+}
+
+// EventAnchorEpochKeyPackagesRecorded is event code 161, emitted when a Worker
+// records the epoch key-package manifest for a drawn Verifier panel round.
+message EventAnchorEpochKeyPackagesRecorded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 panel_round = 2;
+  string worker_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes epoch_manifest_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_manifest_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 recorded_height = 6;
+}
+
+// EventAuditKeyComplaintResolved is event code 162, emitted when
+// MsgSubmitAuditKeyComplaint resolves.
+message EventAuditKeyComplaintResolved {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_manifest_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  AnchorRecipientScopeKindV1 recipient_scope_kind = 3;
+  string recipient_address = 4;
+  string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 6;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventFalseInputUnavailableRecorded is event code 163, emitted when
+// MsgSubmitFalseInputUnavailableEvidence resolves.
+message EventFalseInputUnavailableRecorded {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 5;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventOutputKeyComplaintResolved is event code 164, emitted when
+// MsgSubmitOutputKeyComplaint resolves.
+message EventOutputKeyComplaintResolved {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 4;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventVerifierKeyComplaintResolved is event code 165, emitted when
+// MsgSubmitVerifierKeyComplaint resolves.
+message EventVerifierKeyComplaintResolved {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 3;
+  string producer_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string complainant_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 6;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventWinnerInputDeliveryFaultResolved is event code 166, emitted when
+// MsgSubmitWinnerInputDeliveryFault resolves.
+message EventWinnerInputDeliveryFaultResolved {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  WinnerInputDeliveryFaultKindV1 fault_kind = 4;
+  string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 7;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}

@@ -295,6 +295,20 @@ enum ProtocolEventCodeV1 {
   PROTOCOL_EVENT_CODE_V1_JAIL_MIGRATED = 149;
   // A node with no bond was exited after a long inactivity.
   PROTOCOL_EVENT_CODE_V1_SERVICE_AUTO_EXITED = 150;
+  // Task-domain payload: a consensus validator registered or rotated its audit recipient key.
+  PROTOCOL_EVENT_CODE_V1_AUDIT_RECIPIENT_KEY_REGISTERED = 160;
+  // Task-domain payload: a Worker recorded epoch key packages for a drawn Verifier panel round.
+  PROTOCOL_EVENT_CODE_V1_ANCHOR_EPOCH_KEY_PACKAGES_RECORDED = 161;
+  // Task-domain payload: an anchor-audit key complaint resolved.
+  PROTOCOL_EVENT_CODE_V1_AUDIT_KEY_COMPLAINT_RESOLVED = 162;
+  // Task-domain payload: false InputUnavailableClaimV1 evidence resolved.
+  PROTOCOL_EVENT_CODE_V1_FALSE_INPUT_UNAVAILABLE_RECORDED = 163;
+  // Task-domain payload: an output key complaint resolved.
+  PROTOCOL_EVENT_CODE_V1_OUTPUT_KEY_COMPLAINT_RESOLVED = 164;
+  // Task-domain payload: a verification-round key complaint resolved.
+  PROTOCOL_EVENT_CODE_V1_VERIFIER_KEY_COMPLAINT_RESOLVED = 165;
+  // Task-domain payload: a winner input delivery fault complaint resolved.
+  PROTOCOL_EVENT_CODE_V1_WINNER_INPUT_DELIVERY_FAULT_RESOLVED = 166;
   // Shield-domain payload: a new Shield params version took effect.
   PROTOCOL_EVENT_CODE_V1_SHIELD_PARAMS_UPDATED = 200;
   // Shield-domain payload: a fixed-denomination shielded pool deposit committed.

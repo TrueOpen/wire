@@ -5,6 +5,152 @@
   "source_commit": "8b1dd7919a36519e001a946c341d7d980d18aa1f",
   "domains": [
     {
+      "consumers": "AnchorPanelRoundState.epoch_audit_scope_hash and ProofVerdictResultV1.opening_hash on encrypted epoch-shared panel rounds",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 6.4",
+      "domain": "TRUEOPEN_ANCHOR_EPOCH_AUDIT_SCOPE_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "epoch_manifest_hash",
+        "worker_proof_hash",
+        "REPEATED_V1(NESTED_V1(task_id, opening_hash, material_key_commitment) sorted ascending by task_id)"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Keeper at encrypted anchor panel assignment_height",
+      "query": "QueryAnchorAudit, QueryAnchorPanelAssignments",
+      "registered_in_contract": true,
+      "store": "AnchorPanelRoundState.epoch_audit_scope_hash"
+    },
+    {
+      "consumers": "Selected consensus validators and panel Verifiers recomputing peer epoch key packages",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 6.2",
+      "domain": "TRUEOPEN_ANCHOR_EPOCH_EPHEMERAL_IKM_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "worker_operator_address",
+        "epoch_manifest_hash",
+        "recipient_scope_kind",
+        "recipient_set_height",
+        "panel_round",
+        "recipient_address",
+        "recipient_pubkey",
+        "epoch_key"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Worker anchor-audit epoch sealing",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; deterministic RFC 9180 DeriveKeyPair IKM"
+    },
+    {
+      "consumers": "MsgSubmitAnchorProof, MsgSubmitAnchorEpochKeyPackages, MsgSubmitAuditKeyComplaint, auditors",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 3.1",
+      "domain": "TRUEOPEN_ANCHOR_EPOCH_KEY_CONTEXT_V1",
+      "event": "161 anchor_epoch_key_packages_recorded",
+      "fields": [
+        "chain_id",
+        "worker_operator_address",
+        "epoch_key_commitment",
+        "recipient_scope_kind",
+        "recipient_set_height",
+        "epoch_manifest_hash",
+        "panel_round",
+        "recipient_address",
+        "recipient_pubkey"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Worker and Task Keeper recompute",
+      "query": "QueryAnchorKeyPackageManifest",
+      "registered_in_contract": true,
+      "store": "AnchorKeyPackageManifestState.manifest.entries[].key_package.context_digest"
+    },
+    {
+      "consumers": "Authorized consensus validators and panel Verifiers decrypting epoch_manifest (artifact_index 0) and proof_package (artifact_index 1)",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 4.1",
+      "domain": "TRUEOPEN_ANCHOR_EPOCH_SEGMENT_AAD_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "worker_operator_address",
+        "epoch_key_commitment",
+        "artifact_index",
+        "segment_index",
+        "is_final"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Worker AES-256-GCM encryption of epoch-shared anchor-audit objects (epoch_manifest and proof_package)",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; derived per 65536-byte AES-256-GCM segment"
+    },
+    {
+      "consumers": "MsgSubmitAnchorProof, MsgSubmitAnchorEpochKeyPackages, MsgSubmitAuditKeyComplaint, auditors",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 6.3 and 6.4",
+      "domain": "TRUEOPEN_ANCHOR_KEY_PACKAGE_MANIFEST_V1",
+      "event": "161 anchor_epoch_key_packages_recorded; 162 audit_key_complaint_resolved",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "worker_operator_address",
+        "epoch_manifest_hash",
+        "epoch_key_commitment",
+        "recipient_scope_kind",
+        "recipient_set_height",
+        "panel_round",
+        "REPEATED_V1(entries sorted strictly ascending by decoded 20-byte recipient_address, each element NESTED_V1(recipient_address_raw20, key_package_hash))"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Worker and Task Keeper recompute",
+      "query": "QueryAnchorAudit, QueryAnchorKeyPackageManifest",
+      "registered_in_contract": true,
+      "store": "AnchorAuditState.key_package_manifest_hash and AnchorKeyPackageManifestState.manifest_hash"
+    },
+    {
+      "consumers": "Authorized consensus validators and panel Verifiers unwrapping on-chain AnchorAuditState.wrapped_material_key",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 4.1",
+      "domain": "TRUEOPEN_ANCHOR_MATERIAL_KEY_WRAP_AAD_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "worker_operator_address",
+        "epoch_key_commitment",
+        "task_id",
+        "material_key_commitment",
+        "member_index"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Worker AES-256-GCM wrapping of per-member 32-byte K_mat under K_epoch (artifact_index 2, nonce = uint32_be(2) || uint64_be(member_index))",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; AAD for 48-byte AnchorAuditState.wrapped_material_key"
+    },
+    {
+      "consumers": "Task Keeper MsgRegisterAuditRecipientKey",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 6.3",
+      "domain": "TRUEOPEN_AUDIT_RECIPIENT_KEY_POP_V1",
+      "event": "160 audit_recipient_key_registered",
+      "fields": [
+        "chain_id",
+        "validator_operator_address",
+        "key_version",
+        "recipient_pubkey",
+        "R"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Consensus validator registering audit recipient key",
+      "query": "QueryAuditRecipientKey, QueryAuditRecipientKeys",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on registration"
+    },
+    {
       "domain": "TRUEOPEN_BATCH_RESULT_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -285,6 +431,54 @@
       "note": "The field list is deliberately identical to TRUEOPEN_BUILDER_EVIDENCE_ID_V2; only the domain literal differs. evidence_id is the submission idempotency key and fault_id is the punishable-fact primary key derived from it, so the two digests must stay distinct values and neither may substitute for the other."
     },
     {
+      "consumers": "Target Worker, Task Keeper MsgRecordDispatch (winner_silent_key_deliveries), MsgClaimDispatchCompensation, MsgChallengeDispatchDoubleDispatch, MsgSubmitFalseInputUnavailableEvidence, MsgSubmitWinnerInputDeliveryFault",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_BUILDER_INPUT_KEY_DELIVERY_RECEIPT_V1",
+      "event": "163 false_input_unavailable_recorded; 166 winner_input_delivery_fault_resolved",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "input_hash",
+        "input_size_bytes",
+        "key_package_hash",
+        "builder_address",
+        "service_authorization_nonce",
+        "delivered_attestation_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Dispatching Builder service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on chain during encrypted dispatch claims and challenges"
+    },
+    {
+      "consumers": "Producer Worker or Verifier, MsgRecordKeyPackageCustody",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_BUILDER_KEY_PACKAGE_RECEIPT_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "verify_round",
+        "manifest_hash",
+        "producer_operator_address",
+        "builder_operator_address",
+        "received_height",
+        "service_authorization_nonce",
+        "phase"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Builder service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "KeyPackageCustodyState.manifest_hash"
+    },
+    {
       "domain": "TRUEOPEN_BUILDER_SET_MEMBERS_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -467,6 +661,22 @@
       "note": "No chain_id: the binding is scoped by (slot, slot_version) inside one chain's store and is only ever consumed through candidate_pool_hash, which does bind chain_id. slot_version must stay in the preimage because the binding is immutable identity history for a reusable slot."
     },
     {
+      "consumers": "Builder recomputing prefix roots, SDK verifying frames, Task Keeper InferReceiptV3 and MsgSubmitOutputKeyComplaint (CiphertextFrameProofV1)",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 4.2",
+      "domain": "TRUEOPEN_CIPHERTEXT_OUTPUT_MMR_V1",
+      "event": "12 infer_receipt_accepted",
+      "fields": [
+        "leaves: exact AES-256-GCM encrypted output frames in emission order, leaf index = seq and leaf bytes = ciphertext_frame (plaintext chunk + 16-byte GCM tag)"
+      ],
+      "framing": "MMR_ROOT_V1",
+      "note": "Uses the shared MMR_ROOT_V1 primitive (TRUEOPEN_MMR_LEAF_V1 / TRUEOPEN_MMR_NODE_V1 / TRUEOPEN_MMR_EMPTY_V1). On PAYLOAD_MODE_V1_ENCRYPTED, InferReceiptV3.output_hash and ciphertext_output_root both commit this final root so no plaintext output fingerprint appears on chain. An empty encrypted output is one 16-byte tag leaf at seq 0, never the empty MMR.",
+      "preimage_diverges_from_contract": false,
+      "producer": "selected Worker on encrypted tasks, appending one leaf per encrypted output frame",
+      "query": "QueryInferReceipt",
+      "registered_in_contract": true,
+      "store": "InferReceiptState.ciphertext_output_root and InferReceiptState.output_hash on encrypted tasks"
+    },
+    {
       "domain": "TRUEOPEN_CLASSIFICATION_EVIDENCE_DIGEST_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -622,6 +832,47 @@
       "note": "The relayer/gas payer is read from Tx context only and never enters the preimage."
     },
     {
+      "consumers": "TaskOrderV3, InferReceiptV3, ResultReceiptV3, MsgSubmitAnchorOpening, MsgSubmitAnchorProof, key complaints",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 2",
+      "domain": "TRUEOPEN_DATA_KEY_COMMITMENT_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "key_usage",
+        "evidence_kind",
+        "data_key"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK, Worker, and Verifier object producers",
+      "query": "QueryInferReceipt, QueryResultReceipt, QueryAnchorAudit",
+      "registered_in_contract": true,
+      "store": "TaskOrderV3.input_key_commitment, InferReceiptState.*_key_commitment, ResultReceiptState.verifier_evidence_key_commitment, AnchorAuditState.*_key_commitment"
+    },
+    {
+      "consumers": "Authorized readers and MsgSubmitFalseInputUnavailableEvidence",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 4.1",
+      "domain": "TRUEOPEN_DATA_SEGMENT_AAD_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "session_id",
+        "task_id",
+        "key_usage",
+        "evidence_kind",
+        "artifact_id",
+        "segment_index",
+        "is_final"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "Task-scoped segmented objects only (INPUT, WORKER_EVIDENCE, VERIFIER_EVIDENCE, ANCHOR_MATERIAL). Epoch-shared anchor objects use TRUEOPEN_ANCHOR_EPOCH_SEGMENT_AAD_V1.",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK, Worker, and Verifier AES-256-GCM task-scoped object encryption",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; derived per 65536-byte AES-256-GCM segment"
+    },
+    {
       "domain": "TRUEOPEN_DATA_UNAVAILABLE_AGGREGATE_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -682,6 +933,29 @@
       "contract_section": "Public wire domain TRUEOPEN_DATA_UNAVAILABLE_REPORT_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "consumers": "DispatchInputResponseV1 chunk 0, BuilderInputKeyDeliveryReceiptV1, InputUnavailableClaimV1 (reason 5), MsgSubmitFalseInputUnavailableEvidence, MsgRebutDispatchCompensation, MsgRespondDispatchChallenge",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "order_digest",
+        "input_key_commitment",
+        "salted_generation_params_digest",
+        "signature_scheme",
+        "user_signature",
+        "signature_chain_id"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Dispatching Builder (BuilderInputKeyDeliveryReceiptV1), Target Worker (InputUnavailableClaimV1 reason 5), and Task Keeper recompute",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "DispatchCompensationClaimState.delivered_attestation_digest and DispatchChallengeState.challenged_delivered_attestation_digest"
     },
     {
       "domain": "TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1",
@@ -763,8 +1037,10 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "Node, Nexus, Cortex and SDK",
+      "contract_section": "Direct dispatch signing contract",
       "domain": "TRUEOPEN_DISPATCH_INPUT_RESPONSE_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "-",
       "fields": [
         "task_id",
         "dispatch_ticket_hash",
@@ -773,17 +1049,38 @@
         "input",
         "chunk_index",
         "chunk_count",
+        "service_authorization_nonce",
+        "OPTIONAL_V1(key_package_hash) (appended on encrypted orders when field 10 is present; omitted on plaintext orders)"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "The signed nonce selects current or the sole previous proof key. Previous material requires the associated order earliest_submit_height to be strictly before previous_retired_height. Retained and relayed with its original signed bytes; never re-signed after cutover. On encrypted orders, field 10 (key_package_hash) is appended via OPTIONAL_V1 on every chunk, while fields 11 (key_package), 12 (delivery_receipt), and 13 (salted_generation_params_attestation) are excluded from this preimage (bound by key_package_hash and delivery_receipt's Builder signature, which commits the exact delivered SaltedGenerationParamsAttestationV1 including user_signature via TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1).",
+      "preimage_diverges_from_contract": false,
+      "producer": "current registered service key or canonical verifier",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "canonical digest only where the operation is accepted"
+    },
+    {
+      "consumers": "SDK SubscribeDispatchOffers verification before DeliverInputKey",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_DISPATCH_OFFER_NOTICE_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "ticket",
+        "handraise_root",
+        "target_handraise_proof",
+        "prior_attempts",
+        "builder_address",
         "service_authorization_nonce"
       ],
-      "producer": "current registered service key or canonical verifier",
-      "consumers": "Node, Nexus, Cortex and SDK",
-      "store": "canonical digest only where the operation is accepted",
-      "event": "-",
-      "query": "-",
-      "contract_section": "Direct dispatch signing contract",
-      "registered_in_contract": true,
+      "framing": "H_FIELDS_V1",
       "preimage_diverges_from_contract": false,
-      "note": "The signed nonce selects current or the sole previous proof key. Previous material requires the associated order earliest_submit_height to be strictly before previous_retired_height. Retained and relayed with its original signed bytes; never re-signed after cutover."
+      "producer": "Dispatching Builder service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; off-chain parallel dispatch offer notice"
     },
     {
       "domain": "TRUEOPEN_DISPATCH_RECORD_ENTRY_V1",
@@ -1018,6 +1315,28 @@
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "consumers": "ResultReceiptV3.verifier_value_root on encrypted epoch-shared anchor panel rounds",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 6.4",
+      "domain": "TRUEOPEN_EPOCH_PROOF_VERDICT_RESULT_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "panel_lead_task_id",
+        "verify_round",
+        "verifier_operator_address",
+        "epoch_audit_scope_hash",
+        "proof_hash",
+        "verdict",
+        "task_verdicts"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Selected anchor-panel Verifier and Task Keeper commit/reveal verifier",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "ResultReceiptState.verifier_value_root and AnchorPanelVoteState.task_verdicts"
     },
     {
       "domain": "TRUEOPEN_EPOCH_TASK_SUMMARY_FOLD_V1",
@@ -1410,6 +1729,40 @@
       "note": "No chain_id and no task_id: this pure content commitment is consumed by TRUEOPEN_INFER_RECEIPT_V3, which binds chain_id, task_id, task_hash and the worker. The locked Profile requires exactly the two ordered Worker evidence kinds; an empty list is frameable but inadmissible."
     },
     {
+      "consumers": "MsgSubmitInferReceipt, InferReceiptState.infer_receipt_hash and infer_receipt_signing_digest on encrypted tasks",
+      "contract_section": "proto/task/v1/infer_receipt.proto and docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1",
+      "event": "12 infer_receipt_accepted",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "task_hash",
+        "worker_operator_address",
+        "service_authorization_nonce",
+        "generation_params_digest",
+        "output_hash",
+        "output_size_bytes",
+        "evidence_commitments_hash",
+        "expiry_height",
+        "generated_token_count",
+        "output_leaf_count",
+        "output_key_commitment",
+        "worker_token_key_commitment",
+        "worker_value_key_commitment",
+        "ciphertext_output_root",
+        "dispatch_ticket_hash",
+        "output_stream_header_digest",
+        "output_stream_header_service_authorization_nonce"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "selected Worker and Task Keeper recompute on PAYLOAD_MODE_V1_ENCRYPTED tasks",
+      "query": "QueryInferReceipt",
+      "registered_in_contract": true,
+      "store": "InferReceiptState.infer_receipt_hash, InferReceiptState.infer_receipt_signing_digest"
+    },
+    {
       "domain": "TRUEOPEN_INFER_RECEIPT_V3",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -1449,6 +1802,50 @@
       "note": "infer_receipt_hash and infer_receipt_signing_digest are the same value. service_signature (wire field 12) is excluded, the two required evidence commitments enter through their Keeper-derived list hash, and four encryption slots are zero32 in plaintext Phase 0. schema_version is exactly 3."
     },
     {
+      "consumers": "Task Builders and Task Keeper MsgRecordDispatch / MsgRebutDispatchCompensation / MsgRespondDispatchChallenge",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_INPUT_KEY_DELIVERY_AUTH_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "session_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "key_package_hash",
+        "user_recipient_pubkey",
+        "R"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "User SDK order-bound P-256 key (TaskOrderV3.user_recipient_pubkey) at DeliverInputKey",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on chain against immutable TaskOrderV3.user_recipient_pubkey without session-key history"
+    },
+    {
+      "consumers": "Dispatching Builder immediate dispatch recording and Task Keeper MsgRecordDispatch.winner_input_ready_acks (fast path; mutually exclusive with winner_silent_key_deliveries)",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_INPUT_READY_ACK_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "key_package_hash",
+        "worker_operator_address",
+        "service_authorization_nonce",
+        "salted_generation_params_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Target Worker service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on chain on the fast-record path (while silent-record entries use winner_silent_key_deliveries and MsgSubmitWinnerInputDeliveryFault)"
+    },
+    {
       "domain": "TRUEOPEN_INPUT_TOKEN_IDS_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -1464,6 +1861,32 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "The count occurs exactly once at the start of the single raw field. Token IDs retain their original order and are neither sorted nor individually framed."
+    },
+    {
+      "consumers": "Dispatching Builder, MsgRebutDispatchCompensation, MsgRespondDispatchChallenge, MsgSubmitFalseInputUnavailableEvidence",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1",
+      "event": "163 false_input_unavailable_recorded",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "key_package_hash",
+        "worker_operator_address",
+        "service_authorization_nonce",
+        "reason",
+        "failing_segment_index",
+        "OPTIONAL_V1(shared_secret_proof)",
+        "OPTIONAL_V1(observed_ciphertext_hash)",
+        "OPTIONAL_V1(delivered_attestation_digest)"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Target Worker service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on chain in compensation rebuttal, double-dispatch challenge response, and false-unavailable evidence"
     },
     {
       "domain": "TRUEOPEN_ISOLATED_SESSION_OWNER_PROOF_V1",
@@ -1494,6 +1917,129 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "schema_version is uint32_be(1). owner_pubkey is the 33-byte compressed secp256k1 public key; owner_address is keccak256(uncompressed_secp256k1_pubkey[1:])[12:] (20 bytes). funder_kind is uint32_be(SessionFunderKindV1); funder_account is the 20-byte canonical funder address when funder_kind is ACCOUNT or empty bytes for SHIELD_POOL. refund_kind is uint32_be(SessionRefundKindV1); refund_target is the 20-byte canonical refund address when refund_kind is ACCOUNT or the 32-byte canonical BN254 Fr refund_owner_binding (< r) for SHIELD_NOTE. initial_builder is 20-byte canonical address. initial_deposit, admin_reserve, and session_key_spend_cap must be canonical decimal amounts fitting in uint64 (values above 2^64-1 are rejected) encoded as uint64_be. has_session_key is 1-byte bool (0x00 absent, 0x01 present); when absent, session_key_address is empty bytes and session_key_expiry_height and session_key_spend_cap are 0. Signed with a strict low-S 64-byte compact secp256k1 ECDSA signature over the 32-byte digest."
+    },
+    {
+      "consumers": "Exact-replay vs conflicting-evidence discrimination on KeyComplaintState",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5.1",
+      "domain": "TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1",
+      "event": "-",
+      "fields": [
+        "kind",
+        "kind_specific_canonical_payload_fields"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Keeper key-complaint handlers",
+      "query": "QueryKeyComplaint",
+      "registered_in_contract": true,
+      "store": "KeyComplaintState.request_fingerprint"
+    },
+    {
+      "consumers": "KeyComplaintState primary key, exact-replay NOOP deduplication, QueryKeyComplaint, and events 162-166",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5.1",
+      "domain": "TRUEOPEN_KEY_COMPLAINT_ID_V1",
+      "event": "162 audit_key_complaint_resolved; 163 false_input_unavailable_recorded; 164 output_key_complaint_resolved; 165 verifier_key_complaint_resolved; 166 winner_input_delivery_fault_resolved",
+      "fields": [
+        "chain_id",
+        "kind",
+        "task_id_or_zero32",
+        "reference_hash",
+        "complainant_address"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Keeper key-complaint handlers",
+      "query": "QueryKeyComplaint",
+      "registered_in_contract": true,
+      "store": "KeyComplaintState.complaint_id"
+    },
+    {
+      "consumers": "HPKE SealBase/OpenBase info parameter and key complaints",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 3.1",
+      "domain": "TRUEOPEN_KEY_PACKAGE_CONTEXT_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "key_usage",
+        "evidence_kind",
+        "verify_round",
+        "sender_kind",
+        "sender_address",
+        "recipient_kind",
+        "recipient_address",
+        "recipient_pubkey",
+        "key_commitment"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "dispatch_ticket_hash is the target dispatch attempt ticket for INPUT (verify_round 0), the accepted winner ticket for User OUTPUT (verify_round 0), and ZERO32 for all verification-round packages (verify_round >= 1, including Verifier OUTPUT, WORKER_EVIDENCE, and VERIFIER_EVIDENCE).",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK, Worker, Verifier, and Task Keeper recompute",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; recomputed from authoritative task state"
+    },
+    {
+      "consumers": "Builders, Workers, Verifiers, SDK, and Task Keeper",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 3.2",
+      "domain": "TRUEOPEN_KEY_PACKAGE_POP_V1",
+      "event": "-",
+      "fields": [
+        "enc",
+        "R",
+        "ciphertext",
+        "recipient_pubkey",
+        "context_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "KeyPackageV1 sealer ephemeral P-256 private key",
+      "query": "QueryAnchorKeyPackageManifest",
+      "registered_in_contract": true,
+      "store": "AnchorKeyPackageManifestState.manifest.entries[].key_package.ephemeral_pop_signature"
+    },
+    {
+      "consumers": "KeyPackageUnavailableAggregateState and phase-close fault attribution",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_KEY_PACKAGE_UNAVAILABLE_REPORT_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "verify_round",
+        "phase",
+        "missing_producer_operator_address",
+        "evidence_kind",
+        "verifier_operator_address",
+        "unavailable_task_builder_bitmap",
+        "service_authorization_nonce_snapshot"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Keeper MsgReportDataUnavailable (reason KEY_PACKAGE_MISSING)",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "KeyPackageUnavailableReportState.report_digest"
+    },
+    {
+      "consumers": "OutputStreamHeaderV2.key_package_hash, DispatchInputResponseV1.key_package_hash, BuilderInputKeyDeliveryReceiptV1, AnchorKeyPackageManifestV1",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 3.2",
+      "domain": "TRUEOPEN_KEY_PACKAGE_V1",
+      "event": "-",
+      "fields": [
+        "enc",
+        "ciphertext",
+        "recipient_pubkey",
+        "context_digest",
+        "ephemeral_pop_signature"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK, Worker, Verifier, Builder, and Task Keeper",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted directly; referenced by key_package_hash"
     },
     {
       "domain": "TRUEOPEN_METRIC_SUMMARY_V1",
@@ -1618,22 +2164,22 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "Task Builder replicas verify the current live sender and receiver-scoped canonical batch",
+      "contract_section": "BuilderSyncService.Sync canonical batch authentication",
       "domain": "TRUEOPEN_NEXUS_BUILDER_SYNC_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "none",
       "fields": [
         "chain_id",
         "sender_operator_address",
         "batch"
       ],
-      "producer": "dispatch.SigningDigest for nexus.v1.SyncRequest",
-      "consumers": "Task Builder replicas verify the current live sender and receiver-scoped canonical batch",
-      "store": "local durable replication progress only; no on-chain authority",
-      "event": "none",
-      "query": "none",
-      "contract_section": "BuilderSyncService.Sync canonical batch authentication",
-      "registered_in_contract": true,
+      "framing": "H_FIELDS_V1",
+      "note": "Canonical projection of BuilderSyncBatchV1 in ascending field order. On plaintext tasks, BuilderSyncOutputV1 omits optional fields 6 (output_stream_header) and 7 (output_key_package) when both are absent, and BuilderSyncAttemptV1 omits optional field 7 (input_unavailable_claim) when absent, preserving existing preimages byte-for-byte; on encrypted tasks present optional fields are framed via OPTIONAL_V1.",
       "preimage_diverges_from_contract": false,
-      "note": "sender_operator_address is raw20. batch is the typed canonical BuilderSyncBatchV1 with REPEATED_V1 items, ONEOF_V1 proto tags and OPTIONAL_V1 presence. Round items include bound_change_height as uint64 after user_address, distinguishing binding generations before any ticket arrives. Nested business signatures remain payload; outer sender_signature is excluded. Raw protobuf serialization is never the preimage."
+      "producer": "dispatch.SigningDigest for nexus.v1.SyncRequest",
+      "query": "none",
+      "registered_in_contract": true,
+      "store": "local durable replication progress only; no on-chain authority"
     },
     {
       "domain": "TRUEOPEN_NODE_INVENTORY_REPORT_V1",
@@ -1833,6 +2379,25 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "Every signature binds the dispatch_ticket_hash from the stream header. Objective Worker evidence reconstructs it from the accepted InferReceiptV3, so a frame of another attempt cannot prove equivocation. finish_reason is the FinishReasonV1 enum number encoded as uint32_be. The closed set is EOS_TOKEN, STOP_SEQUENCE, MAX_OUTPUT_TOKENS, MAX_OUTPUT_DURATION, USER_STOP and STOP_TOKEN (1..6); UNSPECIFIED and unknown values fail closed before digest verification. A user stop produces a USER_STOP Fin -- a receipt implies a Fin -- and only a Worker's own failure or abandonment, which produces no receipt either, produces none. USER_STOP and MAX_OUTPUT_DURATION are Worker assertions: neither the stop signal nor elapsed wall-clock time is in any commitment, so no consumer can contradict them. The output_mmr_root is raw32 and worker_signature is excluded from its own preimage. Vectors: testdata/v1/task/output_mmr_v1.json."
+    },
+    {
+      "consumers": "User SDK, selected Verifiers, and Task Keeper MsgSubmitOutputKeyComplaint",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 4.2",
+      "domain": "TRUEOPEN_OUTPUT_FRAME_AAD_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "stream_instance",
+        "seq"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker output stream AES-256-GCM encryption",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; derived per encrypted output frame"
     },
     {
       "domain": "TRUEOPEN_OUTPUT_MMR_V1",
@@ -2099,20 +2664,20 @@
       "note": "The operator address is a decoded raw20 account address. verify_round and verdict are uint32_be. position_verdicts is a single field: uint32_be(count) followed, in frozen sampling order, by uint64_be(position) || uint32_be(verdict) per entry. The reason strings are informational and stay out of the preimage. abstain_reason (uint32_be) is framed only for an abstention, verdict NO_VERDICT on an audit of anchor commitment schema version 3; every other verdict frames the first eight fields, so its digest is unchanged."
     },
     {
+      "consumers": "page token RPC binding only; never enters consensus state",
+      "contract_section": "Public wire domain TRUEOPEN_QUERY_RPC_V1",
       "domain": "TRUEOPEN_QUERY_RPC_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "-",
       "fields": [
         "rpc_method"
       ],
-      "producer": "QueryRPCDigestV1",
-      "consumers": "page token RPC binding only; never enters consensus state",
-      "store": "not persisted",
-      "event": "-",
-      "query": "every paginated Query that emits or consumes PageTokenV1",
-      "contract_section": "Public wire domain TRUEOPEN_QUERY_RPC_V1",
-      "registered_in_contract": true,
+      "framing": "H_FIELDS_V1",
+      "note": "rpc_method is the ASCII fully-qualified /package.Service/Method literal. The closed set of paginated RPCs is QueryPageSelectorSchemaV1's key set; QueryRPCDigestV1 refuses any other method.",
       "preimage_diverges_from_contract": false,
-      "note": "rpc_method is the ASCII fully-qualified /package.Service/Method literal. The closed set of ten paginated RPCs is QueryPageSelectorSchemaV1's key set; QueryRPCDigestV1 refuses any other method."
+      "producer": "QueryRPCDigestV1",
+      "query": "every paginated Query that emits or consumes PageTokenV1",
+      "registered_in_contract": true,
+      "store": "not persisted"
     },
     {
       "domain": "TRUEOPEN_QUERY_SELECTOR_V1",
@@ -2175,6 +2740,12 @@
           "fields": [
             "from_leaf_index"
           ]
+        },
+        {
+          "fields": [
+            "height"
+          ],
+          "key": "/task.v1.Query/AuditRecipientKeys"
         },
         {
           "key": "/task.v1.Query/DataUnavailableReports",
@@ -2571,6 +3142,121 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "MsgSubmitAnchorCommitmentList and anchor auditors after decrypting kv_list_salt",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 7",
+      "domain": "TRUEOPEN_SALTED_ANCHOR_KV_LIST_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "rows",
+        "kv_list_salt",
+        "kv_list_bytes"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Selected Worker on encrypted two-step anchor audits",
+      "query": "QueryAnchorAudit",
+      "registered_in_contract": true,
+      "store": "AnchorAuditState.commitment_list_hash"
+    },
+    {
+      "consumers": "Winner Worker, Task Keeper MsgRecordDispatch, selected Verifiers, and anchor auditors authenticating hidden stop_sequences and stop_token_ids without reading the user prompt",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 7",
+      "domain": "TRUEOPEN_SALTED_GENERATION_PARAMS_ATTESTATION_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "order_digest",
+        "input_key_commitment",
+        "salted_generation_params_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "Embedded as attestationDigest in the SaltedGenerationParams EIP-712 typed struct (domain name 'TrueOpen Salted Generation Params', version '1') signed by the order signer AFTER encrypting EncryptedInputEnvelopeV1 and fixing TaskOrderV3's order_digest (binding order_digest, task_id, and input_key_commitment with zero cycle against input_hash), delivered on DispatchInputResponseV1 chunk 0 and MsgRecordDispatch, and forwarded into encrypted A-level evidence and anchor openings.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Order signer (wallet or session registered key) via SaltedGenerationParamsAttestationV1",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "TaskCoreState.accepted_salted_generation_params_digest (verified on chain against order_digest == accepted_task_hash)"
+    },
+    {
+      "consumers": "Worker, selected Verifiers, and anchor auditors (authenticated via SaltedGenerationParamsAttestationV1)",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 7",
+      "domain": "TRUEOPEN_SALTED_GENERATION_PARAMS_V1",
+      "event": "-",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "canonical_full_generation_params_json",
+        "generation_params_salt"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK on encrypted orders",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted directly; committed inside TRUEOPEN_SALTED_WORKER_TOKEN_COMMITMENT_V1 and SaltedGenerationParamsAttestationV1"
+    },
+    {
+      "consumers": "InferReceiptV3 WORKER_ANCHOR_OPENING entry and anchor auditors",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 7",
+      "domain": "TRUEOPEN_SALTED_WORKER_ANCHOR_COMMITMENT_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "accepted_task_hash",
+        "worker_operator_address",
+        "evidence_schema_hash",
+        "anchor_commit_ciphertext_hash",
+        "anchor_commit_ciphertext_size_bytes",
+        "anchor_commit_plaintext_hash",
+        "anchor_commit_plaintext_size_bytes",
+        "anchor_commitment_salt"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker on encrypted anchor-audited tasks",
+      "query": "QueryInferReceipt",
+      "registered_in_contract": true,
+      "store": "InferReceiptState.required_evidence_commitments"
+    },
+    {
+      "consumers": "InferReceiptV3 WORKER_TOKEN_OPENING entry, selected Verifiers, and anchor auditors",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 7",
+      "domain": "TRUEOPEN_SALTED_WORKER_TOKEN_COMMITMENT_V1",
+      "event": "-",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "accepted_task_hash",
+        "worker_operator_address",
+        "generation_params_digest",
+        "evidence_schema_hash",
+        "plaintext_output_hash",
+        "plaintext_output_size_bytes",
+        "output_leaf_count",
+        "finish_reason",
+        "generated_token_count",
+        "input_token_ids_hash",
+        "generated_token_ids_hash",
+        "input_token_ids_size_bytes",
+        "generated_token_ids_size_bytes",
+        "salted_generation_params_digest",
+        "token_commitment_salt"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker on encrypted tasks",
+      "query": "QueryInferReceipt",
+      "registered_in_contract": true,
+      "store": "InferReceiptState.required_evidence_commitments"
+    },
+    {
       "domain": "TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -2587,6 +3273,24 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "session_id and task_id are Hash32, raw 32 bytes after decoding the transport 0x-prefixed lowercase hex; last_seq is u64_be. The deprecated output_id does not enter the preimage. Off-chain request authentication only: no chain activation height, and the SDK and the Builder Ingress move to it together."
+    },
+    {
+      "consumers": "Nexus IngressAPI.DeliverInputKey",
+      "contract_section": "proto/nexus/v1/ingress.proto DeliverInputKeyRequest",
+      "domain": "TRUEOPEN_SDK_BODY_DELIVER_INPUT_KEY_V1",
+      "event": "-",
+      "fields": [
+        "session_id",
+        "task_id",
+        "dispatch_ticket_hash",
+        "key_package_hash"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK EIP-712 request signer",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; request body digest"
     },
     {
       "domain": "TRUEOPEN_SDK_BODY_GET_DISPATCH_ROSTER_V1",
@@ -2682,6 +3386,22 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "Both optional fields follow OPTIONAL_V1 presence: absent differs from present zero. The attempt hash is raw32 when present. The method-specific domain prevents SubscribeOutput/ResumeOutput replay."
+    },
+    {
+      "consumers": "Nexus IngressAPI.SubscribeDispatchOffers",
+      "contract_section": "proto/nexus/v1/ingress.proto SubscribeDispatchOffersRequest",
+      "domain": "TRUEOPEN_SDK_BODY_SUBSCRIBE_DISPATCH_OFFERS_V1",
+      "event": "-",
+      "fields": [
+        "session_id",
+        "task_id"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "SDK EIP-712 request signer",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; request body digest"
     },
     {
       "domain": "TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1",
@@ -2985,6 +3705,27 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "Builders and Task Keeper key-complaint handlers",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 3.3",
+      "domain": "TRUEOPEN_SHARED_SECRET_DLEQ_V1",
+      "event": "162 audit_key_complaint_resolved; 163 false_input_unavailable_recorded; 164 output_key_complaint_resolved; 165 verifier_key_complaint_resolved",
+      "fields": [
+        "chain_id",
+        "recipient_pubkey",
+        "enc",
+        "dh_point",
+        "commitment_g",
+        "commitment_enc",
+        "context_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Recipient proving ECDH shared secret for one key package",
+      "query": "QueryKeyComplaint",
+      "registered_in_contract": true,
+      "store": "not persisted; verified during dispute resolution"
+    },
+    {
       "domain": "TRUEOPEN_SHIELD_CREATE_SESSION_BINDING_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -3124,8 +3865,10 @@
       "note": "schema_version is uint32_be(1). circuit_version is uint32_be. signer_address and recipient_address are 20-byte canonical addresses. withdraw_amount and relay_fee are uint64_be. change_commitment is raw32 canonical BN254 Fr (zero32 if no change). change_encrypted_memo is raw ciphertext bytes (empty when omitted). Projected into BN254 Fr via bytes32_to_fr_253."
     },
     {
+      "consumers": "Node, Nexus, Cortex and SDK",
+      "contract_section": "Direct dispatch signing contract",
       "domain": "TRUEOPEN_STANDING_HANDRAISE_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "-",
       "fields": [
         "schema_version",
         "chain_id",
@@ -3136,16 +3879,17 @@
         "issued_height",
         "expiry_height",
         "handraise_nonce",
-        "service_authorization_nonce"
+        "service_authorization_nonce",
+        "encryption_supported (when schema_version >= 2; omitted when schema_version <= 1)",
+        "recipient_pubkey (when schema_version >= 2; omitted when schema_version <= 1)"
       ],
+      "framing": "H_FIELDS_V1",
+      "note": "Schema 1 omits fields 12 and 13 and forbids their presence on the wire, preserving legacy preimages byte-for-byte. Schema 2 appends encryption_supported (bool) and recipient_pubkey (65-byte on-curve uncompressed P-256 when encryption_supported=true, empty otherwise).",
+      "preimage_diverges_from_contract": false,
       "producer": "current registered service key or canonical verifier",
-      "consumers": "Node, Nexus, Cortex and SDK",
-      "store": "canonical digest only where the operation is accepted",
-      "event": "-",
       "query": "-",
-      "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
-      "preimage_diverges_from_contract": false
+      "store": "canonical digest only where the operation is accepted"
     },
     {
       "domain": "TRUEOPEN_SUPPORT_MODELS_V1",
@@ -3262,6 +4006,25 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "TaskDataRequestAuthV1.body_digest for GetVerifierKeyManifest",
+      "contract_section": "proto/nexus/v1/ingress.proto GetVerifierKeyManifestRequest",
+      "domain": "TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1",
+      "event": "-",
+      "fields": [
+        "task_id",
+        "verify_round",
+        "phase",
+        "producer_operator_address"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "CORTEX_SERVICE only (selected Verifier for the round or named producer). task_id is raw32, verify_round and phase are uint32_be, producer_operator_address is decoded raw20.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Selected Verifier or named producer service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; bound into TaskDataRequestAuthV1.body_digest as 0x-prefixed lowercase hex"
+    },
+    {
       "domain": "TRUEOPEN_TASK_DATA_METADATA_BODY_V2",
       "framing": "H_FIELDS_V1",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
@@ -3299,7 +4062,7 @@
         "expiry_height"
       ],
       "producer": "A CORTEX_SERVICE requester signing with its current service key",
-      "consumers": "Nexus Ingress request authentication for the five Task-data RPCs",
+      "consumers": "Nexus Ingress request authentication for the Task-data and verifier key-manifest RPCs",
       "store": "not persisted on chain; each Builder keeps a durable StoreOnce row keyed by (chain_id, builder_operator_address, requester_kind, requester_address, service_authorization_nonce, request_nonce)",
       "contract_section": "Public wire domain TRUEOPEN_TASK_DATA_REQUEST_V1",
       "note": "CORTEX_SERVICE only, and never with a session grant. The USER path signs EIP-712 typed data under the TrueOpen Task Data Request domain version 2 - these ten fields plus sessionGrantHash, which binds an optional SessionGrant - and never reaches this digest, so requester_kind alone selects the verifier: exactly 64 raw bytes here, exactly 65 there, with no length sniffing and no caller-supplied pubkey.",
@@ -3307,6 +4070,27 @@
       "query": "-",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "consumers": "TaskDataRequestAuthV1.body_digest for SubmitVerifierKeyManifest",
+      "contract_section": "proto/nexus/v1/ingress.proto SubmitVerifierKeyManifestRequest",
+      "domain": "TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1",
+      "event": "-",
+      "fields": [
+        "task_id",
+        "verify_round",
+        "phase",
+        "producer_operator_address",
+        "manifest_hash",
+        "manifest_signature_digest"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "CORTEX_SERVICE only (producer matching manifest.producer_operator_address). task_id, manifest_hash (TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1), and manifest_signature_digest (SHA256(manifest.service_signature)) are raw32; verify_round and phase are uint32_be; producer_operator_address is decoded raw20.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker or selected Verifier service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; bound into TaskDataRequestAuthV1.body_digest as 0x-prefixed lowercase hex"
     },
     {
       "domain": "TRUEOPEN_TASK_DATA_UPLOAD_BODY_V2",
@@ -3413,22 +4197,22 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "MsgUpdateTaskParams response, params metadata, genesis validation",
+      "contract_section": "Public wire domain TRUEOPEN_TASK_PARAMS_V1",
       "domain": "TRUEOPEN_TASK_PARAMS_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "111 task_params_updated",
       "fields": [
         "chain_id",
         "params_version",
         "params"
       ],
-      "producer": "TaskParamsHashV1",
-      "consumers": "MsgUpdateTaskParams response, params metadata, genesis validation",
-      "store": "TaskParamsMetaState.params_hash",
-      "event": "111 task_params_updated",
-      "query": "QueryParams",
-      "contract_section": "Public wire domain TRUEOPEN_TASK_PARAMS_V1",
-      "registered_in_contract": true,
+      "framing": "H_FIELDS_V1",
+      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session and field 15 encryption), schema_version 2 frames fields 1-14 (omitting field 15 encryption), and schema_version 3 frames fields 1-15. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7 and fee_rule_version 3 frames fields 1-9. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. testdata/v1/shared/params_v1.json publishes the conformance trees for each version.",
       "preimage_diverges_from_contract": false,
-      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7 and fee_rule_version 3 frames fields 1-9. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
+      "producer": "TaskParamsHashV1",
+      "query": "QueryParams",
+      "registered_in_contract": true,
+      "store": "TaskParamsMetaState.params_hash"
     },
     {
       "domain": "TRUEOPEN_TASK_ROUND_SUMMARY_V1",
@@ -3693,8 +4477,10 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "Node, Nexus, Cortex and SDK",
+      "contract_section": "Direct dispatch signing contract",
       "domain": "TRUEOPEN_VERIFIER_ASSIGNMENT_NOTIFY_V1",
-      "framing": "H_FIELDS_V1",
+      "event": "-",
       "fields": [
         "task_id",
         "task_hash",
@@ -3707,14 +4493,13 @@
         "verify_deadline_height",
         "binding"
       ],
+      "framing": "H_FIELDS_V1",
+      "note": "Each SelectedVerifierV1 element omits field 4 (recipient_pubkey) when empty on plaintext tasks and frames it when present on encrypted tasks.",
+      "preimage_diverges_from_contract": false,
       "producer": "current registered service key or canonical verifier",
-      "consumers": "Node, Nexus, Cortex and SDK",
-      "store": "canonical digest only where the operation is accepted",
-      "event": "-",
       "query": "-",
-      "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
-      "preimage_diverges_from_contract": false
+      "store": "canonical digest only where the operation is accepted"
     },
     {
       "domain": "TRUEOPEN_VERIFIER_FINALIZE_CURSOR_FOLD_V1",
@@ -3777,6 +4562,46 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "VerifierHandraiseV1 is task- and round-scoped. No Worker handraise contract remains."
+    },
+    {
+      "consumers": "TRUEOPEN_KEY_COMPLAINT_ID_V1 (kind VERIFIER_KEY)",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5.1",
+      "domain": "TRUEOPEN_VERIFIER_KEY_COMPLAINT_REF_V1",
+      "event": "165 verifier_key_complaint_resolved",
+      "fields": [
+        "manifest_hash",
+        "entry_index",
+        "key_package_hash"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Task Keeper MsgSubmitVerifierKeyComplaint",
+      "query": "QueryKeyComplaint",
+      "registered_in_contract": true,
+      "store": "KeyComplaintState.reference_hash"
+    },
+    {
+      "consumers": "Task Builders, selected Verifiers, Task Keeper MsgSubmitVerifierKeyComplaint and MsgRecordKeyPackageCustody",
+      "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
+      "domain": "TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1",
+      "event": "165 verifier_key_complaint_resolved",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "verify_round",
+        "producer_kind",
+        "producer_operator_address",
+        "service_authorization_nonce",
+        "entries",
+        "phase"
+      ],
+      "framing": "H_FIELDS_V1",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker or Verifier service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; verified on chain during verification key complaints and custody proofs"
     },
     {
       "domain": "TRUEOPEN_VERIFIER_LEGAL_SET_V1",

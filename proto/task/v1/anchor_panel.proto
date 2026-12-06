@@ -55,6 +55,12 @@ message AnchorPanelAssignmentV1 {
   uint32 profile_version = 8;
   // anchor_registration_hash of the Profile version (zero when it sets none).
   bytes registration_hash = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted audits only: deadline height by which the Worker must submit
+  // MsgSubmitAnchorEpochKeyPackages for this panel round. Zero on plaintext audits.
+  uint64 key_delivery_deadline_height = 10;
+  // Encrypted audits only: hash of the on-chain AnchorKeyPackageManifestV1 once
+  // delivered for this panel round; absent until delivered and on plaintext.
+  optional bytes key_package_manifest_hash = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // WorkerBatchState is the settlement batch of one Worker for one period: the
@@ -340,11 +346,14 @@ message EventAnchorPanelVote {
 message EventAnchorPanelRoundClosed {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 panel_round = 2;
-  // PASS, REJECT, UNAVAILABLE, or NO_VERDICT for a round without two equal votes.
+  // PASS, REJECT, UNAVAILABLE, or NO_VERDICT (when fewer than Q(k) =
+  // ceil(2 * k / 3) equal votes were cast, fewer than 2 members were drawn, or
+  // >= Q(k) backed REJECT votes split across epoch member tasks with no single
+  // task reaching Q(k) task-level REJECT votes).
   AnchorVerdictV1 result = 3;
   uint32 vote_count = 4;
-  // NO_VERDICT because the REJECT quorum lacked two members whose bond reached
-  // the task's minimum stake snapshot.
+  // NO_VERDICT because the REJECT quorum lacked Q_stake(k) = Q(k) members whose
+  // bond reached the required minimum stake snapshot.
   bool reject_unbacked = 5;
 }
 

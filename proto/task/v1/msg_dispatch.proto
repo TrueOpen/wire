@@ -11,6 +11,7 @@ import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
 import "task/v1/dispatch_state.proto";
+import "task/v1/encryption.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/msg_verification.proto";
 
@@ -29,6 +30,63 @@ message MsgRecordDispatch {
   // under the order's key, is refused. Used only when the task's frozen
   // input_token_tolerance is non-zero.
   repeated OrderInputTokensAttestationV1 input_tokens_attestations = 3;
+  // Required for every PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1 admitted by
+  // this message (matched by task_id, order_digest == accepted_task_hash, and
+  // input_key_commitment == order.input_key_commitment). TakeoverEntryV1
+  // registrations create no Task and do not carry an attestation; the takeover
+  // Builder supplies the attestation and either winner_input_ready_ack or
+  // winner_silent_key_delivery when it later records the DispatchEntryV1.
+  // Verified against the exact same recovered signer as SignedOrderV2 and
+  // frozen onto TaskCoreState.accepted_salted_generation_params_digest and
+  // TaskCoreState.accepted_delivered_attestation_digest. Unmatched or
+  // duplicate attestations are refused.
+  repeated SaltedGenerationParamsAttestationV1 salted_generation_params_attestations = 4;
+  // Required for every DispatchAttemptV1 whose outcome is INPUT_UNAVAILABLE
+  // across entries in this message, matched by (task_id, dispatch_ticket_hash,
+  // worker_operator_address) and TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1 ==
+  // attempt.reject_digest_or_zero32.
+  //   - BAD_KEY_PACKAGE_SIGNATURE (1) and KEY_COMMITMENT_MISMATCH (3): Keeper
+  //     verifies input_key_delivery_auth (P-256 Schnorr under immutable
+  //     order.user_recipient_pubkey), verifies worker_handraise inclusion in
+  //     the round's handraise_root_digest, and deterministically proves the
+  //     package defect on chain before counting a user-attributable skip
+  //     (bounded by max_input_unavailable_per_order per entry).
+  //   - CIPHERTEXT_AUTH_FAILED (4) and ENVELOPE_PARAMS_MISMATCH (5): admissible
+  //     at admission ONLY when an UPHELD FALSE_INPUT_UNAVAILABLE complaint
+  //     already exists for (task_id, dispatch_ticket_hash) with
+  //     complaint.adjudicated_claim_digest ==
+  //     TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1(unavailable_claim), attributing the
+  //     skip to Worker fault without consuming max_input_unavailable_per_order.
+  //   - CIPHERTEXT_HASH_MISMATCH (2): strictly refused at admission.
+  // Unmatched proofs are refused.
+  repeated InputUnavailableAdmissionProofV1 input_unavailable_proofs = 5;
+  // Fast-path admission proof for PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1
+  // entries, matched by (task_id, dispatch_ticket_hash == winner_ticket_hash,
+  // worker_operator_address == winner_ticket.member.operator_address). Each
+  // encrypted DispatchEntryV1 MUST appear in EXACTLY ONE of
+  // winner_input_ready_acks (fast path, when the winner Worker returned
+  // InputReadyAckV1 within input_key_delivery_timeout_ms) OR
+  // winner_silent_key_deliveries (silent-record path, when the winner Worker
+  // remained silent past input_key_delivery_timeout_ms without sending
+  // InputReadyAckV1 or a verified InputUnavailableClaimV1). Keeper verifies the
+  // Worker's service signature and requires
+  // ack.salted_generation_params_digest == att.salted_generation_params_digest.
+  // Unmatched, duplicate, or colliding entries are refused.
+  repeated InputReadyAckV1 winner_input_ready_acks = 6;
+  // Silent-record admission proof for PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1
+  // entries where the winner Worker remained silent past
+  // input_key_delivery_timeout_ms without sending InputReadyAckV1 or a verified
+  // InputUnavailableClaimV1 (mutually exclusive with winner_input_ready_acks
+  // per encrypted DispatchEntryV1). Keeper verifies delivery_receipt (binding
+  // key_package_hash and delivered_attestation_digest ==
+  // TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(att)),
+  // input_key_delivery_auth under order.user_recipient_pubkey, handraise
+  // inclusion in the winning round's handraise_root_digest, and key_package
+  // PoP/context before persisting WinnerSilentKeyDeliveryState so a withheld
+  // honest Worker can recover key_package + attestation from chain state or
+  // file MsgSubmitWinnerInputDeliveryFault. Unmatched, duplicate, or colliding
+  // entries are refused.
+  repeated WinnerSilentKeyDeliveryV1 winner_silent_key_deliveries = 7;
 }
 // MsgRecordDispatchResponse returns one result in input order. object_id is
 // dispatch_record_entry_digest for dispatch, takeover_entry_digest for takeover;
@@ -48,6 +106,10 @@ message MsgClaimDispatchCompensation {
   DispatchTicketV1 ticket = 2;
   DispatchAcceptV1 accept = 3;
   string submitter_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Required for encrypted orders (PAYLOAD_MODE_V1_ENCRYPTED): the compact
+  // Builder-signed receipt proving the Builder delivered the encrypted input
+  // and input key package to this Worker. Must be absent on plaintext orders.
+  optional BuilderInputKeyDeliveryReceiptV1 input_delivery_receipt = 5;
 }
 // MsgClaimDispatchCompensationResponse defines the canonical MsgClaimDispatchCompensationResponse fields.
 message MsgClaimDispatchCompensationResponse {
@@ -67,6 +129,11 @@ message MsgRebutDispatchCompensation {
   string responder_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   DispatchRecordV1 record = 3;
   optional DispatchRejectV1 reject = 4;
+  // Encrypted orders only: self-contained Worker-signed
+  // InputUnavailableClaimV1 plus its KeyPackageV1 and proven schema-2
+  // StandingHandraiseV1 rebutting a compensation claim that carried
+  // BuilderInputKeyDeliveryReceiptV1.
+  optional InputUnavailableRebuttalV1 input_unavailable_rebuttal = 5;
 }
 // MsgRebutDispatchCompensationResponse defines the canonical MsgRebutDispatchCompensationResponse fields.
 message MsgRebutDispatchCompensationResponse {
@@ -144,6 +211,21 @@ message MsgChallengeDispatchDoubleDispatch {
   string challenger_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   DispatchRecordV1 record = 2;
   SignedOrderV2 order = 3;
+  // Encrypted orders only: two Builder-signed delivery receipts (and their
+  // tickets) for two distinct attempts of the same order where the earlier
+  // Worker did not sign a verified InputUnavailableClaimV1 and the earlier
+  // attempt was not voided by a record rejection or binding change.
+  // Once a Builder issues BuilderInputKeyDeliveryReceiptV1 on chunk 0, it MUST
+  // NOT issue a second delivery receipt to a later rank unless it holds a
+  // verifiable InputUnavailableClaimV1 (defended via
+  // MsgRespondDispatchChallenge.input_unavailable_rebuttal) or the prior
+  // attempt was voided by a record rejection or binding change; post-delivery
+  // Worker silence past input_key_delivery_timeout_ms records the dispatch
+  // normally rather than failing over to another rank.
+  optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt_a = 4;
+  optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt_b = 5;
+  optional DispatchTicketV1 ticket_a = 6;
+  optional DispatchTicketV1 ticket_b = 7;
 }
 // MsgChallengeDispatchDoubleDispatchResponse defines the canonical MsgChallengeDispatchDoubleDispatchResponse fields.
 message MsgChallengeDispatchDoubleDispatchResponse {
@@ -160,6 +242,10 @@ message MsgRespondDispatchChallenge {
   oneof response {
     DispatchRejectV1 reject = 3;
     DispatchRosterV1 roster = 4;
+    // Encrypted orders only: proves an earlier dispatch attempt was voided by
+    // a verified Worker InputUnavailableClaimV1 when defending a
+    // MsgChallengeDispatchDoubleDispatch challenge.
+    InputUnavailableRebuttalV1 input_unavailable_rebuttal = 5;
   }
 }
 // MsgRespondDispatchChallengeResponse defines the canonical MsgRespondDispatchChallengeResponse fields.

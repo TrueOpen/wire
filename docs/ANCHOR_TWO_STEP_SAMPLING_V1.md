@@ -36,16 +36,28 @@ same record, at the same height, as in one-step sampling, and settles at once.
 generated tokens minus one, derived from the token commitment of the accepted
 receipt. The list is exactly R entries of 32 bytes, in row order
 (`list_size_bytes = 32 x R`). What an entry commits to is fixed by the
-verification registration of the Profile, not by this document.
+verification registration of the Profile, not by this document. (On encrypted
+orders with `PAYLOAD_MODE_V1_ENCRYPTED`, `list_hash` uses salted domain
+`TRUEOPEN_SALTED_ANCHOR_KV_LIST_V1` and `list_size_bytes` equals the exact
+encrypted DA ciphertext byte length `32*R + 16*max(1, ceil(32*R/65536))`; see
+`docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`.)
+
+**Plaintext tasks (`PAYLOAD_MODE_V1_PLAINTEXT`) only** (for encrypted tasks,
+see `TRUEOPEN_SALTED_ANCHOR_KV_LIST_V1` in `docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`
+section 7):
 
 ```
 list_hash = sha256("TRUEOPEN_ANCHOR_KV_LIST_V1" || chain_id || task_id || u64_be(R) || list)
 ```
 
 `chain_id` is its UTF-8 bytes without a length prefix; `task_id` is 32 bytes.
-The chain stores `list_hash` as an opaque value and never reads the list. A
-verifier recomputes it over the fetched list with the chain's R and takes the
-hash, R and the positions from the chain only, never from the Worker's package.
+The chain stores `list_hash` as an opaque value and never reads the list. On
+plaintext tasks, a verifier recomputes `TRUEOPEN_ANCHOR_KV_LIST_V1` over the
+fetched plaintext list with the chain's R (on encrypted tasks, the verifier
+decrypts the `K_mat` ciphertext under `artifact_index = 1`, recovers
+`kv_list_salt` from the encrypted opening, and recomputes
+`TRUEOPEN_SALTED_ANCHOR_KV_LIST_V1`), taking `list_hash`, R, and the positions
+from the chain only, never from the Worker's package.
 
 `MsgSubmitAnchorCommitmentList`:
 
@@ -53,7 +65,9 @@ hash, R and the positions from the chain only, never from the Worker's package.
   `MsgSubmitAnchorOpening`);
 - accepted only for a selected, not yet final audit with `sampling_mode = 1`,
   at a height not above `list_deadline_height`;
-- `list_size_bytes` must equal 32 x R; `list_uri` must lie under the audit's
+- `list_size_bytes` must equal 32 x R on plaintext tasks (or the exact
+  AES-256-GCM ciphertext byte length `32*R + 16*max(1, ceil(32*R/65536))` on
+  encrypted tasks); `list_uri` must lie under the audit's
   `da_uri_prefix` when one is frozen;
 - the first accepted message is final. The same hash and size again is a NOOP
   (a different URI in the repetition is ignored). Any other content is refused,
@@ -111,7 +125,10 @@ For a Verifier panel the effective verdict window adds two round spans and the
 publication window to the base verdict window. If late submission is enabled,
 it also adds that window and a further round span. One round span is candidate
 window delay + handraise window + twice the assignment delay + panel vote
-window + one block. The 256 blocks are chain-side draw grace.
+window + one block (plus `verifier_key_delivery_blocks` on encrypted tasks
+for both one-step `sampling_mode == 0` and two-step `sampling_mode == 1`,
+whose panel rounds include post-draw key delivery; see
+`docs/CONTENT_ENCRYPTION_CONTRACT_V1.md`). The 256 blocks are chain-side draw grace.
 
 For a drawn panel, the commit deadline is the vote deadline minus the smaller
 of the frozen reveal window and half the panel vote window (rounded down).

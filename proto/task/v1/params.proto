@@ -34,6 +34,12 @@ message TaskParamsV1 {
   // Historical schema_version 1 bodies frame fields 1-13 and leave these values
   // disabled/empty/zero so their published parameter commitments stay unchanged.
   IsolatedSessionParamsV1 isolated_session = 14 [(gogoproto.nullable) = false];
+  // Content encryption and anchor-audit key delivery parameters. Present and
+  // framed in TRUEOPEN_TASK_PARAMS_V1 only when schema_version >= 3. Historical
+  // schema_version 1 and 2 bodies keep their published parameter commitments
+  // unchanged; all-zero values keep encrypted payloads and audit key delivery
+  // inactive.
+  EncryptionParamsV1 encryption = 15 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsMetaState is written atomically with TaskParamsV1.
@@ -175,8 +181,10 @@ message VerificationParamsV1 {
   // Must equal ceil(2 * anchor_panel_size / 3) when panel mode is enabled.
   // Each round derives its quorum from its actual number of drawn members.
   uint32 anchor_panel_threshold = 20;
-  // Combined window for the signed commit and reveal after assignment; at
-  // least 2 when panel mode is enabled.
+  // Combined window for the signed commit and reveal after assignment on
+  // plaintext panel rounds, or after key_delivery_deadline_height on encrypted
+  // panel rounds (vote_deadline_height = key_delivery_deadline_height +
+  // anchor_panel_vote_window_blocks); at least 2 when panel mode is enabled.
   uint64 anchor_panel_vote_window_blocks = 21;
   // Publication period during which MsgOpenChallengeRound may open a challenge.
   uint64 anchor_publication_window_blocks = 22;
@@ -249,6 +257,9 @@ message EvidenceLimitParamsV1 {
   repeated string leaf_ordering_version_supported = 8;
   uint64 max_output_mmr_leaves = 9;
   uint32 min_output_stream_frame_bytes = 10;
+  // Monotonic non-decreasing once encryption_activation_height > 0 so delayed
+  // MsgSubmitFalseInputUnavailableEvidence filings for any admitted encrypted
+  // order remain bounded by max_worker_evidence_bytes_v1.
   uint64 max_worker_evidence_bytes_v1 = 11;
   // Zero keeps encryption inactive in fresh Phase 0.
   uint64 encryption_activation_height = 12;
@@ -400,4 +411,71 @@ message DispatchChallengeGasCapV1 {
 
   shared.v1.DispatchChallengeKindV1 kind = 1;
   uint64 gas_cap = 2;
+}
+
+// EncryptionParamsV1 bounds encrypted data-plane key delivery, rotation,
+// complaint windows, and anchor-audit key delivery deadlines. All fields are
+// zero by default; zero keeps encrypted orders inactive until governance sets
+// EvidenceLimitParamsV1.encryption_activation_height and positive values here.
+message EncryptionParamsV1 {
+  option (gogoproto.equal) = true;
+
+  // Milliseconds (bounded to 1..300000 when active) a Builder waits for the
+  // SDK's input key package after sending the dispatch offer notice (missing
+  // SDK delivery records NO_KEY_DELIVERED and may skip to the next rank), and
+  // separately waits after chunk-0 delivery for the Worker's InputReadyAckV1
+  // (which lets the Builder record immediately in parallel with prefill) or
+  // InputUnavailableClaimV1. If the Worker neither acknowledges nor submits a
+  // verified InputUnavailableClaimV1 within this timeout, the Builder signs
+  // DispatchRecordV1 and records the dispatch via
+  // MsgRecordDispatch.winner_silent_key_deliveries (which publishes the
+  // SDK-authorized KeyPackageV1 and full SaltedGenerationParamsAttestationV1
+  // on chain without disclosing K_in) rather than failing over to another
+  // rank, so a silent Worker cannot claim dispatch compensation or evade
+  // inference timeout while an honest Worker whose chunk 0 was withheld can
+  // still recover the key package on chain or file
+  // MsgSubmitWinnerInputDeliveryFault.
+  uint64 input_key_delivery_timeout_ms = 1;
+  // Rotation period in blocks for a Worker's standing-handraise P-256
+  // recipient public key.
+  uint64 worker_recipient_key_rotation_blocks = 2;
+  // Blocks after InferReceipt acceptance during which the user may file
+  // MsgSubmitOutputKeyComplaint.
+  uint64 output_key_complaint_blocks = 3;
+  // Maximum InputUnavailableClaimV1 attempts permitted for a single order
+  // before the Builder fails the order.
+  uint32 max_input_unavailable_per_order = 4;
+  // Blocks after verifier selection or anchor panel draw within which the
+  // producer or Worker must deliver key packages to selected auditors. On
+  // encrypted anchor panel rounds, vote_deadline_height starts after
+  // key_delivery_deadline_height (= assignment_height +
+  // verifier_key_delivery_blocks) so key delivery never races panel voting.
+  uint64 verifier_key_delivery_blocks = 5;
+  // Maximum age in blocks for a consensus validator's registered P-256 audit
+  // recipient public key before mandatory rotation (audit_mode 0 or 1).
+  uint64 audit_recipient_key_max_age_blocks = 6;
+  // Maximum number of member tasks permitted to join one encrypted
+  // epoch-shared anchor panel round, bounding atomic complaint and verdict
+  // propagation work within one block. Zero keeps encrypted anchor epochs inactive.
+  uint32 max_anchor_epoch_members = 7;
+  // Maximum serialized protobuf byte size of one on-chain
+  // AnchorKeyPackageManifestV1 (validator or panel mode).
+  uint64 max_anchor_key_manifest_bytes = 8;
+  // Post-report custody defense grace in blocks reserved at the end of each
+  // verification phase (commit, reveal, verify) so KEY_PACKAGE_MISSING reports
+  // close at phase_deadline - key_package_custody_grace_blocks and producers
+  // always have at least key_package_custody_grace_blocks to submit
+  // MsgRecordKeyPackageCustody before phase settlement.
+  // Governance invariant when encryption is active:
+  //   verifier_key_delivery_blocks > 0, key_package_custody_grace_blocks > 0,
+  //   verifier_key_delivery_blocks + key_package_custody_grace_blocks <
+  //     min(deadlines.commit_window_blocks, deadlines.reveal_window_blocks,
+  //         deadlines.collection_window_blocks - deadlines.commit_window_blocks - deadlines.reveal_window_blocks),
+  //   and when challenge.max_verify_round > 1, ALSO
+  //   verifier_key_delivery_blocks + key_package_custody_grace_blocks <
+  //     min(challenge.commit_window_blocks, challenge.reveal_window_blocks).
+  // Funded challenge rounds (verify_round >= 2) freeze
+  // reveal_deadline_height == verify_deadline_height, so KEY_PACKAGE_MISSING
+  // reports for VERIFIER_REVEAL are excluded on verify_round >= 2.
+  uint64 key_package_custody_grace_blocks = 9;
 }

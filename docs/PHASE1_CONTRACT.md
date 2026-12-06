@@ -105,7 +105,9 @@ roster and the pre-admission chain snapshot retained in DispatchRecordState;
 later rosters only filter. Sticky age is max(0, earliest_submit_height -
 sticky_anchor_height); underflow remains in the window for pipelined orders.
 A sticky candidate that rejects or times out does not
-restart the draw. Only rejects/timeouts consume the skip limit.
+restart the draw. On plaintext orders only rejects/timeouts consume the skip
+limit; on encrypted orders (`PAYLOAD_MODE_V1_ENCRYPTED`), `NO_KEY_DELIVERED`
+and `INPUT_UNAVAILABLE` outcomes also consume the skip limit.
 
 Keeper admission verifies signatures, VRF, reference height, winner eligibility,
 ticket/record consistency, deadlines, sequence and funds. It does not recompute
@@ -188,6 +190,11 @@ under `(task_id, bound_change_height, vrf_epoch, dispatch_round)` before the fir
 ticket arrives and require every associated ticket to match that full scope,
 including across batches. A takeover or return to the same Builder starts a new
 binding generation even when epoch, round number, root and roster are identical.
+Receivers also persist `(dispatch_ticket_hash -> outcome, input_unavailable_claim_digest)`
+across batches and reject any conflicting terminal outcome or claim digest for
+the same ticket (across standalone attempts and `record.rounds` within and
+across batches), while verifying Worker signatures on `input_unavailable_claim`
+via `VerifyDispatchProof`.
 Never infer that generation from a later ticket or the live Session binding.
 Validate raw request bytes before generated decoding can discard unknown or
 duplicate fields. The shared verifier accepts raw bytes for this reason, so Sync
@@ -411,6 +418,13 @@ hard limits, never mutable current governance values:
   + max(claim_window_hard_limit + rebuttal_hard_limit,
         challenge_window_hard_limit + response_hard_limit)
 ```
+
+For encrypted tasks, `InferReceiptState` additionally freezes the verified
+`output_stream_header_signer_pubkey` and `output_stream_header_digest` at
+`MsgSubmitInferReceipt` acceptance (and `ServiceKeyResponsibilityState` retains
+Worker service-key responsibility through `output_key_complaint_blocks`), so
+timely `MsgSubmitOutputKeyComplaint` filings never lose their verification key
+across later rotations.
 
 It protects previous before another registration; it never computes E+2.
 Network hard-limit values require release calibration; examples are not defaults.

@@ -30,6 +30,18 @@ enum DispatchAttemptOutcomeV1 {
   DISPATCH_ATTEMPT_OUTCOME_V1_VOIDED = 4;
   // REVOKED is the revoked value.
   DISPATCH_ATTEMPT_OUTCOME_V1_REVOKED = 5;
+  // NO_KEY_DELIVERED means the Builder did not receive a valid input key
+  // package from the SDK within input_key_delivery_timeout_ms and never sent
+  // an encrypted input response to this Worker. Counts toward max_skips.
+  DISPATCH_ATTEMPT_OUTCOME_V1_NO_KEY_DELIVERED = 6;
+  // INPUT_UNAVAILABLE means the Worker signed a verified InputUnavailableClaimV1
+  // within input_key_delivery_timeout_ms after receiving the input key package.
+  // Verified user-attributable package defects (reasons 1 and 3) count toward
+  // max_skips and max_input_unavailable_per_order; proven-false Worker refusals
+  // (reasons 4 and 5 backed by an UPHELD FALSE_INPUT_UNAVAILABLE complaint
+  // matching the exact adjudicated claim digest) are attributed to Worker fault
+  // and do not consume max_input_unavailable_per_order.
+  DISPATCH_ATTEMPT_OUTCOME_V1_INPUT_UNAVAILABLE = 7;
 }
 // DispatchRejectReasonV1 is the closed DispatchRejectReasonV1 registry.
 enum DispatchRejectReasonV1 {
@@ -228,6 +240,14 @@ message StandingHandraiseV1 {
   uint64 handraise_nonce = 9;
   uint64 service_authorization_nonce = 10;
   bytes service_signature = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // True when this Worker declares support for encrypted orders
+  // (PAYLOAD_MODE_V1_ENCRYPTED). Requires schema_version >= 2 and a valid
+  // 65-byte uncompressed P-256 recipient_pubkey.
+  bool encryption_supported = 12;
+  // Short-lived 65-byte uncompressed SEC1 P-256 HPKE recipient public key
+  // rotated on worker_recipient_key_rotation_blocks (independent of slot
+  // re-signing). Must be empty when encryption_supported is false.
+  bytes recipient_pubkey = 13 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 // HandraiseRootLeafV1 defines the canonical HandraiseRootLeafV1 fields.
 message HandraiseRootLeafV1 {
@@ -325,10 +345,22 @@ message DispatchAttemptV1 {
   uint32 rank = 2;
   CandidateMemberRefV1 member = 3;
   DispatchAttemptOutcomeV1 outcome = 4;
+  // When outcome is REJECTED, carries the DispatchRejectV1 signing digest.
+  // When outcome is INPUT_UNAVAILABLE (encrypted orders only), carries the
+  // TRUEOPEN_INPUT_UNAVAILABLE_CLAIM_V1 signing digest of the Worker's verified
+  // InputUnavailableClaimV1. Otherwise ZERO32.
   bytes reject_digest_or_zero32 = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // For a TIMEOUT attempt, the wait the Builder actually applied, in
-  // milliseconds (its RTT to the candidate plus the configured margin); zero
-  // for every other outcome. The field name predates the margin rule.
+  // milliseconds (its RTT to the candidate plus the configured margin for
+  // pre-accept dispatch offer timeouts); zero for every other outcome. On
+  // encrypted orders, post-delivery Worker silence past
+  // input_key_delivery_timeout_ms after BuilderInputKeyDeliveryReceiptV1 is
+  // NEVER skipped to a later rank or recorded as a TIMEOUT attempt: once the
+  // timeout elapses with no verified InputUnavailableClaimV1, the Builder
+  // records the dispatch as ACCEPTED via
+  // MsgRecordDispatch.winner_silent_key_deliveries so no second delivery
+  // receipt is issued and a silent Worker cannot evade inference timeout or
+  // claim dispatch compensation. The field name predates the margin rule.
   uint32 timeout_tier_or_zero = 6;
   // The reason copied from the Worker's signed DispatchRejectV1. Required
   // when outcome is REJECTED and UNSPECIFIED otherwise.
