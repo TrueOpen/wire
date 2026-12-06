@@ -459,13 +459,21 @@ uint64_be(i)`):
    - **Exit 2 (Record the dispatch)**: the Worker returns `InputReadyAckV1`
      (committing `salted_generation_params_digest` field 9) so the Builder can
      sign `DispatchRecordV1` and submit `MsgRecordDispatch` immediately in
-     parallel with prefill; OR if the Worker remains silent past
-     `input_key_delivery_timeout_ms` without sending either `InputReadyAckV1`
-     or a verified `InputUnavailableClaimV1`, the Builder signs
-     `DispatchRecordV1` and submits `MsgRecordDispatch` normally (omitting that
-     entry from `winner_input_ready_acks`), so any subsequent failure to
-     produce output falls under standard Worker inference timeout and a silent
-     Worker can neither evade accountability nor claim dispatch compensation.
+     parallel with prefill (fast path: `winner_input_ready_acks`); OR if the
+     Worker remains silent past `input_key_delivery_timeout_ms` without sending
+     either `InputReadyAckV1` or a verified `InputUnavailableClaimV1`, the
+     Builder signs `DispatchRecordV1` and submits `MsgRecordDispatch` via the
+     guarded silent-record path (`winner_silent_key_deliveries`), publishing
+     the SDK-authorized HPKE `KeyPackageV1` (never `K_in`) and full
+     `SaltedGenerationParamsAttestationV1` in `WinnerSilentKeyDeliveryState`.
+     This simultaneously prevents a silent Worker from blocking recording,
+     evading inference timeout, or claiming dispatch compensation, AND prevents
+     a malicious Builder from forcibly recording an honest Worker without SDK
+     key delivery or with a withheld chunk 0 (the honest Worker recovers
+     `key_package` and `attestation` directly from chain state via
+     `QueryWinnerSilentKeyDelivery`, or proves Builder attestation equivocation
+     or silent-recorded Reason 3/4/5 defects via
+     `MsgSubmitWinnerInputDeliveryFault`).
    Once a Builder has issued `BuilderInputKeyDeliveryReceiptV1` on chunk 0, it
    MUST NOT issue a second `BuilderInputKeyDeliveryReceiptV1` to a later rank
    unless it holds a verifiable `InputUnavailableClaimV1` defended via
@@ -512,14 +520,56 @@ uint64_be(i)`):
      `MsgSubmitFalseInputUnavailableEvidence` even after SDK reconnection.
      At `MsgRecordDispatch` admission:
      - For every encrypted `DispatchEntryV1` (not `TakeoverEntryV1`, which
-       records no Task), if the winner Worker returned `InputReadyAckV1` within
-       `input_key_delivery_timeout_ms`, the Builder includes it in
-       `MsgRecordDispatch.winner_input_ready_acks` (at most one per encrypted
-       entry); the Keeper verifies the Worker's service signature and requires
-       `ack.salted_generation_params_digest == att.salted_generation_params_digest`.
-       If the winner Worker remained silent past `input_key_delivery_timeout_ms`
-       without sending `InputReadyAckV1` or a verified `InputUnavailableClaimV1`,
-       the Builder omits that entry's ack and records the dispatch normally.
+       records no Task), the Builder MUST supply **EXACTLY ONE** (XOR) of:
+       (a) **Fast path (`MsgRecordDispatch.winner_input_ready_acks`)**: the
+           winner Worker's signed `InputReadyAckV1` (Keeper verifies the
+           Worker's service signature and requires
+           `ack.salted_generation_params_digest == att.salted_generation_params_digest`);
+           OR
+       (b) **Silent-record path (`MsgRecordDispatch.winner_silent_key_deliveries`)**:
+           used when the winner Worker remained silent past
+           `input_key_delivery_timeout_ms` without sending `InputReadyAckV1` or
+           a verified `InputUnavailableClaimV1`. Keeper verifies
+           `delivery_receipt` (Builder signature, scope,
+           `key_package_hash == TRUEOPEN_KEY_PACKAGE_V1(key_package)`, and
+           `delivered_attestation_digest == TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(att)`),
+           `input_key_delivery_auth` under immutable `order.user_recipient_pubkey`
+           (blocking zero-key forced recording), `handraise_root` and
+           `worker_handraise_proof` (schema-2 `encryption_supported == true`),
+           and `key_package` P-256 curve/scalar/PoP/context binding (blocking
+           Reason 1 bad-package forced recording), and persists
+           `WinnerSilentKeyDeliveryState` (exported in `GenesisState` field 117,
+           queryable via `QueryWinnerSilentKeyDelivery`) so an honest Worker
+           whose chunk 0 was withheld can recover `key_package` and
+           `attestation` directly from chain state and execute inference.
+       On BOTH paths, the Keeper freezes
+       `TaskCoreState.accepted_delivered_attestation_digest`,
+       `TaskCoreState.accepted_input_key_commitment`, and
+       `TaskCoreState.accepted_input_size_bytes`.
+     - `MsgSubmitWinnerInputDeliveryFault` lets the admitted winner Worker
+       (`TaskAssignmentState.winner_worker`'s ACTIVE service address), at or
+       before `TaskAssignmentState.infer_deadline_height` and before any
+       `InferReceipt` is accepted, prove an objective pre-receipt fault:
+       - `BUILDER_ATTESTATION_EQUIVOCATION (1)` (open on **ANY** recorded
+         encrypted task): Worker submits the Builder-signed chunk-0
+         `BuilderInputKeyDeliveryReceiptV1` for `(task_id,
+         accepted_dispatch_ticket_hash)`; UPHELD with zero secret disclosure
+         iff `delivery_receipt.delivered_attestation_digest !=
+         TaskCoreState.accepted_delivered_attestation_digest` (or, when
+         `WinnerSilentKeyDeliveryState` exists,
+         `delivery_receipt.key_package_hash !=
+         WinnerSilentKeyDeliveryState.key_package_hash`), voiding the task
+         without Worker fault and slashing the equivocating Builder.
+       - `KEY_COMMITMENT_MISMATCH (2)`, `CIPHERTEXT_AUTH_FAILED (3)`, and
+         `ENVELOPE_PARAMS_MISMATCH (4)` (open **ONLY** on silent-recorded tasks
+         where `WinnerSilentKeyDeliveryState` exists): deterministic on-chain
+         verification via DLEQ (`KEY_COMMITMENT_MISMATCH`) or committed
+         `input_ciphertext` + `input_key` (`CIPHERTEXT_AUTH_FAILED` /
+         `ENVELOPE_PARAMS_MISMATCH`, reusing `WinnerSilentKeyDeliveryState.attestation`).
+         Upheld voids the task without Worker fault; any false Worker filing
+         (where the key, ciphertext, or envelope actually verifies cleanly) is
+         REJECTED with objective Worker fraud slashing
+         (`objective_forgery_slash_bps_snapshot`).
      - For every `INPUT_UNAVAILABLE` attempt in `record.rounds`, the Builder
        MUST supply a matching `InputUnavailableAdmissionProofV1` in
        `MsgRecordDispatch.input_unavailable_proofs`:
@@ -700,7 +750,9 @@ uint64_be(i)`):
      - `SubmitVerifierKeyManifest` (`body_digest` domain
        `TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1` over
        `(task_id, uint32_be(verify_round), uint32_be(phase),
-       producer_operator_address_raw20, manifest_hash)`);
+       producer_operator_address_raw20, manifest_hash,
+       manifest_signature_digest)` where `manifest_signature_digest =
+       SHA256(manifest.service_signature)`);
      - `GetVerifierKeyManifest` (`body_digest` domain
        `TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1` over
        `(task_id, uint32_be(verify_round), uint32_be(phase),
@@ -767,6 +819,7 @@ Canonical `complainant_address` (raw20) and `reference_hash` per kind:
 | `FALSE_INPUT_UNAVAILABLE` (`2`) | `task_id` | `dispatch_ticket_hash` | Decoded `signed_order.order.user_address` |
 | `OUTPUT_KEY` (`3`) | `task_id` | `TRUEOPEN_OUTPUT_STREAM_HEADER_V1(stream_header)` (distinguishing frozen-header complaints from equivocation headers) | Decoded `TaskCoreState.user_address` |
 | `VERIFIER_KEY` (`4`) | `task_id` | `H_FIELDS_V1("TRUEOPEN_VERIFIER_KEY_COMPLAINT_REF_V1", manifest_hash, uint32_be(entry_index), key_package_hash)` | Decoded `manifest.entries[entry_index].recipient_operator_address` |
+| `WINNER_INPUT_DELIVERY_FAULT` (`5`) | `task_id` | `TaskAssignmentState.dispatch_ticket_hash` | Decoded `TaskAssignmentState.winner_worker` |
 
 `KeyComplaintState.request_fingerprint` commits the exact canonical complaint
 payload (excluding `submitter_address` and order EIP-712 signature metadata)
@@ -776,6 +829,7 @@ under `TRUEOPEN_KEY_COMPLAINT_FINGERPRINT_V1`:
 - `FALSE_INPUT_UNAVAILABLE (2)`: `(uint32_be(2), task_id, order_digest, ticket_digest, handraise_root_digest, delivery_receipt_digest, key_package_hash, unavailable_claim_digest, sha256(input_ciphertext), OPTIONAL_V1(attestation_digest), OPTIONAL_V1(input_key))`
 - `OUTPUT_KEY (3)`: `(uint32_be(3), task_id, output_stream_header_digest, OPTIONAL_V1(key_package_hash), OPTIONAL_V1(shared_secret_proof), OPTIONAL_V1(frame_proof))`
 - `VERIFIER_KEY (4)`: `(uint32_be(4), task_id, uint32_be(verify_round), manifest_hash, uint32_be(entry_index), key_package_hash, OPTIONAL_V1(shared_secret_proof))`
+- `WINNER_INPUT_DELIVERY_FAULT (5)`: `(uint32_be(5), task_id, uint32_be(fault_kind), OPTIONAL_V1(delivery_receipt_digest), OPTIONAL_V1(shared_secret_proof), sha256(input_ciphertext), OPTIONAL_V1(input_key), uint64_be(failing_segment_index))`
 
 Exact replay with matching `request_fingerprint` returns `MUTATION_STATUS_V1_NOOP`
 with the stored `KeyComplaintState`; a conflicting submission with a differing
@@ -794,23 +848,28 @@ eligible:
 - `FALSE_INPUT_UNAVAILABLE`: `last_legal_filing_height = order.order_expire_height + dispatch_claim_window_blocks + dispatch_rebuttal_window_blocks`; `retention_blocks = TaskCoreState.evidence_retention_blocks_snapshot` if recorded, else `TaskParamsV1.evidence.max_evidence_retention_blocks` frozen at `resolved_height`.
 - `OUTPUT_KEY`: `last_legal_filing_height = receipt_height + output_key_complaint_blocks`; `retention_blocks = TaskCoreState.evidence_retention_blocks_snapshot`.
 - `VERIFIER_KEY`: `last_legal_filing_height = VerifierAssignmentState.verify_deadline_height`; `retention_blocks = TaskCoreState.evidence_retention_blocks_snapshot`.
+- `WINNER_INPUT_DELIVERY_FAULT`: `last_legal_filing_height = TaskAssignmentState.infer_deadline_height`; `retention_blocks = TaskCoreState.evidence_retention_blocks_snapshot`.
 
 **Public key-disclosure policy**: submitting `SharedSecretProofV1` on chain
 reveals `dh_point = skR * enc` for that single key package (never `skR`), and
-submitting `input_key` in `MsgSubmitFalseInputUnavailableEvidence` reveals
-`K_in` for that single task. When that package actually sealed a valid symmetric
-key — specifically, a valid-key/bad-frame `MsgSubmitOutputKeyComplaint`
-(`K_out`), a rejected `MsgSubmitAuditKeyComplaint` (`K_epoch` and its on-chain
-wrapped member `K_mat`s), a `CIPHERTEXT_AUTH_FAILED` or
-`ENVELOPE_PARAMS_MISMATCH` `MsgSubmitFalseInputUnavailableEvidence` (`K_in`,
+submitting `input_key` in `MsgSubmitFalseInputUnavailableEvidence` or a
+silent-recorded `MsgSubmitWinnerInputDeliveryFault` (`CIPHERTEXT_AUTH_FAILED` /
+`ENVELOPE_PARAMS_MISMATCH`) reveals `K_in` for that single task (whereas
+`BUILDER_ATTESTATION_EQUIVOCATION` discloses zero secrets). When that package
+actually sealed a valid symmetric key — specifically, a valid-key/bad-frame
+`MsgSubmitOutputKeyComplaint` (`K_out`), a rejected `MsgSubmitAuditKeyComplaint`
+(`K_epoch` and its on-chain wrapped member `K_mat`s), a `CIPHERTEXT_AUTH_FAILED`
+or `ENVELOPE_PARAMS_MISMATCH` `MsgSubmitFalseInputUnavailableEvidence` (`K_in`,
 disclosed ONLY when voluntarily filed by the order owner, never by Builders on
-live refusals or rebuttals), or a rejected `MsgSubmitVerifierKeyComplaint`
-(that evidence key) — any chain observer can recover that single object's
-symmetric key and decrypt that single disputed object. Independent per-object
-keys isolate every other object and task. Complainants MUST verify locally
-before submitting on chain; a user who prioritizes confidentiality of intact
-earlier output frames over disputing a later corrupted frame may omit filing a
-bad-frame complaint.
+live refusals or rebuttals), a silent-recorded `MsgSubmitWinnerInputDeliveryFault`
+(`K_in`, where any false Worker filing incurs objective fraud slashing
+`objective_forgery_slash_bps_snapshot`), or a rejected
+`MsgSubmitVerifierKeyComplaint` (that evidence key) — any chain observer can
+recover that single object's symmetric key and decrypt that single disputed
+object. Independent per-object keys isolate every other object and task.
+Complainants MUST verify locally before submitting on chain; a user who
+prioritizes confidentiality of intact earlier output frames over disputing a
+later corrupted frame may omit filing a bad-frame complaint.
 
 ## 6. Anchor Audit Encryption
 
@@ -1153,17 +1212,24 @@ To prevent dictionary attacks on public chain state for encrypted orders:
    5. At `MsgRecordDispatch` admission, the Builder supplies that attestation in
       `MsgRecordDispatch.salted_generation_params_attestations` (mandatory for
       every encrypted `DispatchEntryV1`; not applicable to `TakeoverEntryV1`,
-      which records no Task) and includes the winner Worker's signed
-      `InputReadyAckV1` in `MsgRecordDispatch.winner_input_ready_acks` when
-      received before `input_key_delivery_timeout_ms` (omitted when recording
-      after post-delivery Worker silence); the Keeper verifies
+      which records no Task) AND supplies **EXACTLY ONE** of:
+      `MsgRecordDispatch.winner_input_ready_acks` (fast path when received
+      within `input_key_delivery_timeout_ms`) OR
+      `MsgRecordDispatch.winner_silent_key_deliveries` (guarded silent-record
+      path publishing `WinnerSilentKeyDeliveryState` with the SDK-authorized
+      `key_package` and full `attestation`). The Keeper verifies
       `attestation.order_digest == accepted_task_hash`, matches `(task_id,
       order.input_key_commitment)`, verifies recovery of the **exact same signer**
-      as `SignedOrderV2`, verifies any supplied `InputReadyAckV1` service
-      signature and `ack.salted_generation_params_digest == attestation.salted_generation_params_digest`,
-      and freezes `TaskCoreState.accepted_salted_generation_params_digest`,
-      `TaskCoreState.accepted_order_signer_address`, and
-      `TaskCoreState.accepted_user_recipient_pubkey` immutably on chain.
+      as `SignedOrderV2`, verifies either `InputReadyAckV1` (`salted_generation_params_digest`
+      equality) or `WinnerSilentKeyDeliveryV1` (`delivery_receipt.delivered_attestation_digest`
+      equality, `input_key_delivery_auth`, `handraise_root`/`worker_handraise_proof`,
+      and `key_package` PoP/context), and freezes
+      `TaskCoreState.accepted_salted_generation_params_digest`,
+      `TaskCoreState.accepted_delivered_attestation_digest`,
+      `TaskCoreState.accepted_order_signer_address`,
+      `TaskCoreState.accepted_user_recipient_pubkey`,
+      `TaskCoreState.accepted_input_key_commitment`, and
+      `TaskCoreState.accepted_input_size_bytes` immutably on chain.
    The Worker forwards canonical `SaltedGenerationParamsForwardingV1` inside the
    encrypted A-level evidence bundle (`K_token`) and encrypted anchor opening
    (`K_mat`). Verifiers and auditors without access to `input_ciphertext`

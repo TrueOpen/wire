@@ -126,10 +126,11 @@ message BuilderSyncInputChunkV1 {
 //   - An encrypted attempt transitions from UNSPECIFIED (0) to ACCEPTED (1)
 //     once InputReadyAckV1 is verified OR once input_key_delivery_timeout_ms
 //     elapses after chunk-0 delivery with no verified InputUnavailableClaimV1
-//     (at which point the Builder signs DispatchRecordV1 and records the
-//     dispatch), or from UNSPECIFIED (0) to NO_KEY_DELIVERED (6),
-//     INPUT_UNAVAILABLE (7), REJECTED (2), or pre-accept TIMEOUT (3). Once any
-//     nonzero outcome is synced for a ticket, it is immutable.
+//     (at which point the Builder signs DispatchRecordV1 and records via
+//     MsgRecordDispatch.winner_silent_key_deliveries), or from UNSPECIFIED (0)
+//     to NO_KEY_DELIVERED (6), INPUT_UNAVAILABLE (7), REJECTED (2), or
+//     pre-accept TIMEOUT (3). Once any nonzero outcome is synced for a ticket,
+//     it is immutable.
 message BuilderSyncAttemptV1 {
   task.v1.DispatchTicketV1 ticket = 1;
   bool sent = 2;

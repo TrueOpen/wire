@@ -149,4 +149,9 @@ service Msg {
   // and matching VerifierKeyPackageManifestV1 to attribute KEY_PACKAGE_MISSING
   // data unavailability to the Builder rather than the producer.
   rpc RecordKeyPackageCustody(MsgRecordKeyPackageCustody) returns (MsgRecordKeyPackageCustodyResponse);
+
+  // SubmitWinnerInputDeliveryFault lets the admitted winner Worker prove
+  // Builder attestation equivocation (on any recorded encrypted task) or
+  // key/ciphertext/envelope defects (on silent-recorded encrypted tasks).
+  rpc SubmitWinnerInputDeliveryFault(MsgSubmitWinnerInputDeliveryFault) returns (MsgSubmitWinnerInputDeliveryFaultResponse);
 }

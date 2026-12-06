@@ -241,9 +241,11 @@ message BuilderStorageConfirmationV1 {
   bytes service_signature = 9;
 }
 
-// TaskDataRequestAuthV1 authenticates one Task data request: upload,
-// finalize, metadata and fetch. requester_kind alone selects the verifier, and
-// no caller-supplied public key is ever trusted.
+// TaskDataRequestAuthV1 authenticates one Task data or verifier key-manifest
+// request: upload, finalize, metadata, fetch, SubmitVerifierKeyManifest
+// (CORTEX_SERVICE only), and GetVerifierKeyManifest (CORTEX_SERVICE only).
+// requester_kind alone selects the verifier, and no caller-supplied public key
+// is ever trusted.
 //
 // CORTEX_SERVICE signs H_FIELDS_V1("TRUEOPEN_TASK_DATA_REQUEST_V1", fields 1-10)
 // with its current service key: exactly 64 bytes R||S, low S. It must carry the
@@ -1378,8 +1380,9 @@ message DeliverInputKeyResponse {
 //   H_FIELDS_V1("TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1",
 //     manifest.task_id, uint32_be(manifest.verify_round),
 //     uint32_be(manifest.phase), manifest.producer_operator_address_raw20,
-//     manifest_hash)
-// where manifest_hash = TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1(manifest).
+//     manifest_hash, manifest_signature_digest)
+// where manifest_hash = TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1(manifest)
+// and manifest_signature_digest = SHA256(manifest.service_signature).
 message SubmitVerifierKeyManifestRequest {
   task.v1.VerifierKeyPackageManifestV1 manifest = 1;
   TaskDataRequestAuthV1 request_auth = 2;
@@ -1401,10 +1404,15 @@ message SubmitVerifierKeyManifestResponse {
 // packages after reconnects and probe every locked Task Builder deterministically
 // before filing MsgReportDataUnavailable(KEY_PACKAGE_MISSING).
 //
-// Authenticated by TaskDataRequestAuthV1 with requester_kind = CORTEX_SERVICE
-// (USER and session_grant are forbidden; caller must be a selected Verifier for
-// (task_id, verify_round) or the named producer itself), rpc_method =
-// "/nexus.v1.IngressAPI/GetVerifierKeyManifest".
+// Validation rules:
+//   - verify_round MUST be in 1..2 (or within the task's active challenge round
+//     bound); zero is rejected.
+//   - phase MUST be nonzero (WORKER_COMMIT, WORKER_REVEAL, or VERIFIER_REVEAL;
+//     UNSPECIFIED is rejected).
+//   - Authenticated by TaskDataRequestAuthV1 with requester_kind =
+//     CORTEX_SERVICE (USER and session_grant are forbidden; caller must be a
+//     selected Verifier for (task_id, verify_round) or the named producer
+//     itself), rpc_method = "/nexus.v1.IngressAPI/GetVerifierKeyManifest".
 // body_digest is 0x-prefixed lowercase hex of:
 //   H_FIELDS_V1("TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1",
 //     task_id, uint32_be(verify_round), uint32_be(phase),
@@ -1418,7 +1426,9 @@ message GetVerifierKeyManifestRequest {
 }
 
 // GetVerifierKeyManifestResponse returns the stored manifest and Builder
-// custody receipt when held by this Builder.
+// custody receipt when held by this Builder. When found is false, both manifest
+// and receipt MUST be absent; when found is true, both manifest and receipt
+// MUST be present.
 message GetVerifierKeyManifestResponse {
   bool found = 1;
   optional task.v1.VerifierKeyPackageManifestV1 manifest = 2;

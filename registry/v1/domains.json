@@ -431,10 +431,10 @@
       "note": "The field list is deliberately identical to TRUEOPEN_BUILDER_EVIDENCE_ID_V2; only the domain literal differs. evidence_id is the submission idempotency key and fault_id is the punishable-fact primary key derived from it, so the two digests must stay distinct values and neither may substitute for the other."
     },
     {
-      "consumers": "Target Worker, Task Keeper MsgClaimDispatchCompensation, MsgChallengeDispatchDoubleDispatch, MsgSubmitFalseInputUnavailableEvidence",
+      "consumers": "Target Worker, Task Keeper MsgRecordDispatch (winner_silent_key_deliveries), MsgClaimDispatchCompensation, MsgChallengeDispatchDoubleDispatch, MsgSubmitFalseInputUnavailableEvidence, MsgSubmitWinnerInputDeliveryFault",
       "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
       "domain": "TRUEOPEN_BUILDER_INPUT_KEY_DELIVERY_RECEIPT_V1",
-      "event": "163 false_input_unavailable_recorded",
+      "event": "163 false_input_unavailable_recorded; 166 winner_input_delivery_fault_resolved",
       "fields": [
         "schema_version",
         "chain_id",
@@ -1824,7 +1824,7 @@
       "store": "not persisted; verified on chain against immutable TaskOrderV3.user_recipient_pubkey without session-key history"
     },
     {
-      "consumers": "Dispatching Builder immediate dispatch recording and Task Keeper MsgRecordDispatch.winner_input_ready_acks",
+      "consumers": "Dispatching Builder immediate dispatch recording and Task Keeper MsgRecordDispatch.winner_input_ready_acks (fast path; mutually exclusive with winner_silent_key_deliveries)",
       "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5",
       "domain": "TRUEOPEN_INPUT_READY_ACK_V1",
       "event": "-",
@@ -1843,7 +1843,7 @@
       "producer": "Target Worker service key",
       "query": "-",
       "registered_in_contract": true,
-      "store": "not persisted; verified on chain at MsgRecordDispatch to prevent same-order attestation equivocation"
+      "store": "not persisted; verified on chain on the fast-record path (while silent-record entries use winner_silent_key_deliveries and MsgSubmitWinnerInputDeliveryFault)"
     },
     {
       "domain": "TRUEOPEN_INPUT_TOKEN_IDS_V1",
@@ -1935,10 +1935,10 @@
       "store": "KeyComplaintState.request_fingerprint"
     },
     {
-      "consumers": "KeyComplaintState primary key, exact-replay NOOP deduplication, QueryKeyComplaint, and events 162-165",
+      "consumers": "KeyComplaintState primary key, exact-replay NOOP deduplication, QueryKeyComplaint, and events 162-166",
       "contract_section": "docs/CONTENT_ENCRYPTION_CONTRACT_V1.md section 5.1",
       "domain": "TRUEOPEN_KEY_COMPLAINT_ID_V1",
-      "event": "162 audit_key_complaint_resolved; 163 false_input_unavailable_recorded; 164 output_key_complaint_resolved; 165 verifier_key_complaint_resolved",
+      "event": "162 audit_key_complaint_resolved; 163 false_input_unavailable_recorded; 164 output_key_complaint_resolved; 165 verifier_key_complaint_resolved; 166 winner_input_delivery_fault_resolved",
       "fields": [
         "chain_id",
         "kind",
@@ -4081,10 +4081,11 @@
         "verify_round",
         "phase",
         "producer_operator_address",
-        "manifest_hash"
+        "manifest_hash",
+        "manifest_signature_digest"
       ],
       "framing": "H_FIELDS_V1",
-      "note": "CORTEX_SERVICE only (producer matching manifest.producer_operator_address). task_id and manifest_hash (TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1) are raw32, verify_round and phase are uint32_be, producer_operator_address is decoded raw20.",
+      "note": "CORTEX_SERVICE only (producer matching manifest.producer_operator_address). task_id, manifest_hash (TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1), and manifest_signature_digest (SHA256(manifest.service_signature)) are raw32; verify_round and phase are uint32_be; producer_operator_address is decoded raw20.",
       "preimage_diverges_from_contract": false,
       "producer": "Winner Worker or selected Verifier service key",
       "query": "-",

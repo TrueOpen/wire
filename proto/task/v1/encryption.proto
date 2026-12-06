@@ -145,6 +145,45 @@ enum KeyComplaintKindV1 {
   KEY_COMPLAINT_KIND_V1_OUTPUT_KEY = 3;
   // KEY_COMPLAINT_KIND_V1_VERIFIER_KEY identifies MsgSubmitVerifierKeyComplaint.
   KEY_COMPLAINT_KIND_V1_VERIFIER_KEY = 4;
+  // KEY_COMPLAINT_KIND_V1_WINNER_INPUT_DELIVERY_FAULT identifies
+  // MsgSubmitWinnerInputDeliveryFault.
+  KEY_COMPLAINT_KIND_V1_WINNER_INPUT_DELIVERY_FAULT = 5;
+}
+
+// WinnerInputDeliveryFaultKindV1 classifies an objective pre-receipt complaint
+// filed by the admitted winner Worker via MsgSubmitWinnerInputDeliveryFault.
+enum WinnerInputDeliveryFaultKindV1 {
+  // WINNER_INPUT_DELIVERY_FAULT_KIND_V1_UNSPECIFIED is invalid and rejected.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_UNSPECIFIED = 0;
+  // BUILDER_ATTESTATION_EQUIVOCATION is open on ANY recorded encrypted task:
+  // the Builder signed a chunk-0 BuilderInputKeyDeliveryReceiptV1 for
+  // (task_id, accepted_dispatch_ticket_hash) whose delivered_attestation_digest
+  // differs from TaskCoreState.accepted_delivered_attestation_digest (or whose
+  // key_package_hash differs from WinnerSilentKeyDeliveryState.key_package_hash
+  // when silent-recorded). Requires zero secret disclosure; voids the task
+  // without Worker fault and slashes the equivocating Builder.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_BUILDER_ATTESTATION_EQUIVOCATION = 1;
+  // KEY_COMMITMENT_MISMATCH is open ONLY on silent-recorded encrypted tasks
+  // (where WinnerSilentKeyDeliveryState exists): the winner Worker proves via
+  // SharedSecretProofV1 that the on-chain silent-recorded KeyPackageV1 fails
+  // HPKE OpenBaseWithDH or opens to a key whose commitment differs from
+  // TaskCoreState.accepted_input_key_commitment.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_KEY_COMMITMENT_MISMATCH = 2;
+  // CIPHERTEXT_AUTH_FAILED is open ONLY on silent-recorded encrypted tasks:
+  // the winner Worker supplies the committed input_ciphertext, K_in matching
+  // accepted_input_key_commitment, and failing_segment_index < num_segments to
+  // prove AES-256-GCM authentication failure on chain. A false filing where
+  // authentication succeeds is REJECTED with objective Worker fraud slashing.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_CIPHERTEXT_AUTH_FAILED = 3;
+  // ENVELOPE_PARAMS_MISMATCH is open ONLY on silent-recorded encrypted tasks:
+  // the winner Worker supplies the committed input_ciphertext and K_in matching
+  // accepted_input_key_commitment so the chain decrypts EncryptedInputEnvelopeV1
+  // and verifies decode, salted generation params digest against
+  // TaskCoreState.accepted_salted_generation_params_digest, and redacted
+  // projection against TaskAssignmentState.generation_params_digest. A false
+  // filing where every check passes is REJECTED with objective Worker fraud
+  // slashing.
+  WINNER_INPUT_DELIVERY_FAULT_KIND_V1_ENVELOPE_PARAMS_MISMATCH = 4;
 }
 
 // KeyComplaintVerdictV1 records the deterministic on-chain outcome of a key
@@ -530,10 +569,12 @@ message BuilderInputKeyDeliveryReceiptV1 {
 // encrypted input, key package, and SaltedGenerationParamsAttestationV1
 // verified cleanly against the decrypted EncryptedInputEnvelopeV1 so the
 // Builder may record the dispatch immediately in parallel with prefill.
-// Carrying salted_generation_params_digest binds the Worker's on-chain
+// Carrying salted_generation_params_digest binds the Worker's fast-path
 // admission (MsgRecordDispatch.winner_input_ready_acks) to the exact salted
-// parameters digest it decrypted and checked, preventing same-order attestation
-// equivocation.
+// parameters digest it decrypted and checked; when omitted on the silent-record
+// path, MsgRecordDispatch.winner_silent_key_deliveries and
+// MsgSubmitWinnerInputDeliveryFault enforce attestation consistency and
+// key-package availability on chain.
 //
 // Signed over TRUEOPEN_INPUT_READY_ACK_V1 excluding service_signature.
 message InputReadyAckV1 {
@@ -671,6 +712,62 @@ message InputUnavailableRebuttalV1 {
   // so a Builder cannot substitute a corrupted key package and attribute it to
   // the user.
   InputKeyDeliveryAuthorizationV1 key_delivery_auth = 7 [(gogoproto.nullable) = false];
+}
+
+// WinnerSilentKeyDeliveryV1 is the required on-chain admission proof submitted
+// in MsgRecordDispatch.winner_silent_key_deliveries when an encrypted
+// DispatchEntryV1 is recorded after the winner Worker remained silent past
+// input_key_delivery_timeout_ms without sending InputReadyAckV1 or a verified
+// InputUnavailableClaimV1.
+//
+// Keeper verification at MsgRecordDispatch admission:
+//   1. delivery_receipt verifies under the dispatching Builder's service key,
+//      matches (task_id, winner_ticket_hash, order.input_hash,
+//      order.input_size_bytes), binds TRUEOPEN_KEY_PACKAGE_V1(key_package), and
+//      binds TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(attestation).
+//   2. input_key_delivery_auth verifies under immutable
+//      order.user_recipient_pubkey for (session_id, task_id, winner_ticket_hash,
+//      key_package_hash), proving the SDK authorized key delivery to this exact
+//      ticket (blocking zero-key forced recording).
+//   3. handraise_root matches the winning round's handraise_root_digest and
+//      worker_handraise_proof proves inclusion of schema-2 worker_handraise
+//      (encryption_supported == true).
+//   4. key_package passes P-256 curve/scalar checks, ephemeral Schnorr PoP, and
+//      recomputed TRUEOPEN_KEY_PACKAGE_CONTEXT_V1 bound to winner_ticket_hash,
+//      worker_handraise.recipient_pubkey, and order.input_key_commitment
+//      (blocking Reason 1 bad-package forced recording).
+// On acceptance, the Keeper persists WinnerSilentKeyDeliveryState (publishing
+// the HPKE-sealed key_package and full attestation without disclosing K_in) so
+// an honest Worker whose chunk-0 delivery was withheld can still recover
+// key_package and attestation from chain state and execute inference, or file
+// MsgSubmitWinnerInputDeliveryFault on Reason 3/4/5 defects.
+message WinnerSilentKeyDeliveryV1 {
+  BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 1 [(gogoproto.nullable) = false];
+  KeyPackageV1 key_package = 2 [(gogoproto.nullable) = false];
+  InputKeyDeliveryAuthorizationV1 input_key_delivery_auth = 3 [(gogoproto.nullable) = false];
+  StandingHandraiseV1 worker_handraise = 4 [(gogoproto.nullable) = false];
+  SignedHandraiseRootV1 handraise_root = 5 [(gogoproto.nullable) = false];
+  HandraiseInclusionProofV1 worker_handraise_proof = 6 [(gogoproto.nullable) = false];
+}
+
+// WinnerSilentKeyDeliveryState persists the validated silent-recorded input
+// key package and full SaltedGenerationParamsAttestationV1 keyed by task_id,
+// written only when MsgRecordDispatch admits an encrypted DispatchEntryV1 via
+// winner_silent_key_deliveries (without winner_input_ready_acks). Retained
+// until prune_height (>= task_finality_height + evidence_retention_blocks_snapshot)
+// and exported in GenesisState field 117.
+message WinnerSilentKeyDeliveryState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes key_package_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  KeyPackageV1 key_package = 4 [(gogoproto.nullable) = false];
+  // 65-byte uncompressed SEC1 P-256 recipient public key verified from
+  // worker_handraise at admission.
+  bytes worker_recipient_pubkey = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  SaltedGenerationParamsAttestationV1 attestation = 6 [(gogoproto.nullable) = false];
+  bytes delivery_receipt_digest = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 recorded_height = 8;
+  uint64 prune_height = 9;
 }
 
 // VerifierKeyPackageEntryV1 binds one recipient Verifier and object scope to
@@ -814,8 +911,9 @@ message KeyPackageUnavailableAggregateState {
 // OutputStreamHeaderProofV1 carries the exact Worker-signed stream header
 // fields verified against TRUEOPEN_OUTPUT_STREAM_HEADER_V1 at
 // MsgSubmitInferReceipt acceptance (and frozen on InferReceiptState) and during
-// MsgSubmitOutputKeyComplaint, and relayed to SDKs on SubscribeOutputResponse,
-// ResumeOutputResponse, TaskDataObjectMetadataV1, and BuilderSyncOutputV1.
+// MsgSubmitOutputKeyComplaint, and relayed on SubmitInferReceiptRequest,
+// SubscribeOutputResponse, ResumeOutputResponse, TaskDataObjectMetadataV1, and
+// BuilderSyncOutputV1.
 //
 // service_authorization_nonce does NOT enter TRUEOPEN_OUTPUT_STREAM_HEADER_V1;
 // it MUST equal OutputStreamHeaderV2.request_auth.service_authorization_nonce
@@ -1243,6 +1341,99 @@ message MsgRecordKeyPackageCustodyResponse {
   shared.v1.MutationStatusV1 status = 2;
 }
 
+// MsgSubmitWinnerInputDeliveryFault lets the admitted winner Worker of a
+// recorded encrypted task prove, at or before TaskAssignmentState.infer_deadline_height
+// and before any InferReceipt is accepted (TaskCoreState.receipt_status ==
+// RECEIPT_STATUS_UNSPECIFIED), one of four objective pre-receipt delivery faults:
+//   1. BUILDER_ATTESTATION_EQUIVOCATION (open on ANY recorded encrypted task):
+//      requires delivery_receipt (all other optional proof fields MUST be
+//      absent/empty). Keeper verifies the dispatching Builder's signature on
+//      delivery_receipt for (task_id, TaskAssignmentState.dispatch_ticket_hash)
+//      and upholds the complaint iff
+//      delivery_receipt.delivered_attestation_digest !=
+//        TaskCoreState.accepted_delivered_attestation_digest
+//      OR (when WinnerSilentKeyDeliveryState exists)
+//      delivery_receipt.key_package_hash !=
+//        WinnerSilentKeyDeliveryState.key_package_hash.
+//      Requires zero secret disclosure; voids the task without Worker fault and
+//      slashes the equivocating Builder.
+//   2. KEY_COMMITMENT_MISMATCH (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires shared_secret_proof (all other optional fields absent).
+//      Keeper verifies the DLEQ proof against
+//      WinnerSilentKeyDeliveryState.worker_recipient_pubkey and opens
+//      WinnerSilentKeyDeliveryState.key_package via HPKE OpenBaseWithDH. Upheld
+//      iff AEAD opening fails or the opened key fails to match
+//      TaskCoreState.accepted_input_key_commitment (voiding the task without
+//      Worker fault); if the key matches, REJECTED with objective Worker fraud
+//      slashing (objective_forgery_slash_bps_snapshot).
+//   3. CIPHERTEXT_AUTH_FAILED (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires input_ciphertext (len == accepted_input_size_bytes <=
+//      max_worker_evidence_bytes_v1, SHA256 == accepted_input_hash), 32-byte
+//      input_key (matching accepted_input_key_commitment), and
+//      failing_segment_index < (accepted_input_size_bytes + 65551) / 65552.
+//      Upheld iff AES-256-GCM authentication fails on failing_segment_index
+//      (voiding the task without Worker fault); if authentication succeeds,
+//      REJECTED with objective Worker fraud slashing.
+//   4. ENVELOPE_PARAMS_MISMATCH (open ONLY when WinnerSilentKeyDeliveryState
+//      exists): requires input_ciphertext and 32-byte input_key (verified as
+//      above, failing_segment_index == 0). Keeper decrypts all segments into
+//      EncryptedInputEnvelopeV1 and verifies protobuf decode,
+//      TRUEOPEN_SALTED_GENERATION_PARAMS_V1 ==
+//        TaskCoreState.accepted_salted_generation_params_digest,
+//      and redacted projection == TaskAssignmentState.generation_params_digest
+//      using WinnerSilentKeyDeliveryState.attestation. Upheld iff any check
+//      fails (voiding the task without Worker fault); if all checks pass,
+//      REJECTED with objective Worker fraud slashing.
+//
+// Submitter must be the current ACTIVE service address of
+// TaskAssignmentState.winner_worker.
+//
+// Key-disclosure policy: BUILDER_ATTESTATION_EQUIVOCATION discloses zero
+// secrets. On silent-recorded tasks, an honest KEY_COMMITMENT_MISMATCH reveals
+// only a mismatched key, whereas CIPHERTEXT_AUTH_FAILED /
+// ENVELOPE_PARAMS_MISMATCH (or a false KEY_COMMITMENT_MISMATCH) publishes K_in
+// for this single task; any false Worker filing triggers objective fraud
+// slashing (objective_forgery_slash_bps_snapshot).
+message MsgSubmitWinnerInputDeliveryFault {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitWinnerInputDeliveryFault";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  WinnerInputDeliveryFaultKindV1 fault_kind = 2;
+  // Required only for BUILDER_ATTESTATION_EQUIVOCATION; absent otherwise.
+  optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 3;
+  // Required only for KEY_COMMITMENT_MISMATCH; absent otherwise.
+  optional SharedSecretProofV1 shared_secret_proof = 4;
+  // Required only for CIPHERTEXT_AUTH_FAILED and ENVELOPE_PARAMS_MISMATCH;
+  // empty otherwise.
+  bytes input_ciphertext = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Required only for CIPHERTEXT_AUTH_FAILED and ENVELOPE_PARAMS_MISMATCH;
+  // absent otherwise.
+  optional bytes input_key = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Required segment index for CIPHERTEXT_AUTH_FAILED; zero otherwise.
+  uint64 failing_segment_index = 7;
+  string submitter_address = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitWinnerInputDeliveryFaultResponse reports the resolved complaint state.
+message MsgSubmitWinnerInputDeliveryFaultResponse {
+  KeyComplaintState complaint = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// QueryWinnerSilentKeyDeliveryRequest queries the persisted silent-recorded
+// input key package and attestation for one encrypted task.
+message QueryWinnerSilentKeyDeliveryRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryWinnerSilentKeyDeliveryResponse returns the stored silent-recorded key
+// delivery state so an honest winner Worker can recover key_package and
+// attestation from chain state if chunk 0 was withheld.
+message QueryWinnerSilentKeyDeliveryResponse {
+  WinnerSilentKeyDeliveryState delivery = 1 [(gogoproto.nullable) = false];
+}
+
 // QueryAuditRecipientKeyRequest queries one consensus validator's audit
 // recipient public key active at height (0 means the latest registered key).
 message QueryAuditRecipientKeyRequest {
@@ -1363,4 +1554,18 @@ message EventVerifierKeyComplaintResolved {
   KeyComplaintVerdictV1 verdict = 6;
   // Absent when no fault record was emitted; raw32 fault_id otherwise.
   optional bytes fault_id = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventWinnerInputDeliveryFaultResolved is event code 166, emitted when
+// MsgSubmitWinnerInputDeliveryFault resolves.
+message EventWinnerInputDeliveryFaultResolved {
+  bytes complaint_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  WinnerInputDeliveryFaultKindV1 fault_kind = 4;
+  string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_operator_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  KeyComplaintVerdictV1 verdict = 7;
+  // Absent when no fault record was emitted; raw32 fault_id otherwise.
+  optional bytes fault_id = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }

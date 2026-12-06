@@ -135,6 +135,7 @@ message GenesisState {
   repeated KeyPackageUnavailableReportState key_package_unavailable_reports = 114 [(gogoproto.nullable) = false];
   repeated KeyPackageUnavailableAggregateState key_package_unavailable_aggregates = 115 [(gogoproto.nullable) = false];
   repeated AnchorEpochKeyLockState anchor_epoch_key_locks = 116 [(gogoproto.nullable) = false];
+  repeated WinnerSilentKeyDeliveryState winner_silent_key_deliveries = 117 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

@@ -273,6 +273,21 @@ message TaskCoreState {
   // OutputStreamHeaderProofV1.user_recipient_pubkey against authoritative state.
   // Absent on plaintext.
   optional bytes accepted_user_recipient_pubkey = 27 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Encrypted orders only: canonical
+  // TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1 digest of the admitted
+  // SaltedGenerationParamsAttestationV1 frozen at MsgRecordDispatch so an
+  // honest Worker can prove Builder attestation equivocation via
+  // MsgSubmitWinnerInputDeliveryFault without disclosing secrets. Absent on
+  // plaintext.
+  optional bytes accepted_delivered_attestation_digest = 28 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted orders only: frozen from TaskOrderV3.input_key_commitment at
+  // MsgRecordDispatch admission so silent-recorded Winner delivery fault
+  // complaints verify K_in against authoritative state. Absent on plaintext.
+  optional bytes accepted_input_key_commitment = 29 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Encrypted orders only: frozen from TaskOrderV3.input_size_bytes at
+  // MsgRecordDispatch admission so silent-recorded Winner delivery fault
+  // complaints validate ciphertext size and segment count. Zero on plaintext.
+  uint64 accepted_input_size_bytes = 30;
 }
 
 // TaskAssignmentState holds Worker assignment facts only (key = task_id).

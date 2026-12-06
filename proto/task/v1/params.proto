@@ -427,10 +427,14 @@ message EncryptionParamsV1 {
   // (which lets the Builder record immediately in parallel with prefill) or
   // InputUnavailableClaimV1. If the Worker neither acknowledges nor submits a
   // verified InputUnavailableClaimV1 within this timeout, the Builder signs
-  // DispatchRecordV1 and records the dispatch normally (omitting that entry
-  // from winner_input_ready_acks) rather than failing over to another rank, so
-  // any subsequent failure to produce output is attributed as Worker inference
-  // timeout and a silent Worker cannot claim dispatch compensation.
+  // DispatchRecordV1 and records the dispatch via
+  // MsgRecordDispatch.winner_silent_key_deliveries (which publishes the
+  // SDK-authorized KeyPackageV1 and full SaltedGenerationParamsAttestationV1
+  // on chain without disclosing K_in) rather than failing over to another
+  // rank, so a silent Worker cannot claim dispatch compensation or evade
+  // inference timeout while an honest Worker whose chunk 0 was withheld can
+  // still recover the key package on chain or file
+  // MsgSubmitWinnerInputDeliveryFault.
   uint64 input_key_delivery_timeout_ms = 1;
   // Rotation period in blocks for a Worker's standing-handraise P-256
   // recipient public key.

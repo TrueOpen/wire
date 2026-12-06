@@ -240,6 +240,12 @@ service Query {
   rpc KeyComplaint(QueryKeyComplaintRequest) returns (QueryKeyComplaintResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/key_complaint/{complaint_id}";
   }
+
+  // WinnerSilentKeyDelivery returns the persisted silent-recorded input key
+  // package and attestation for an encrypted task.
+  rpc WinnerSilentKeyDelivery(QueryWinnerSilentKeyDeliveryRequest) returns (QueryWinnerSilentKeyDeliveryResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/winner_silent_key_delivery/{task_id}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or

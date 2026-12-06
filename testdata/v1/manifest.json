@@ -226,11 +226,11 @@
       "sha256": "68a5c14659ba04c39bea24f6ceae16efd0332faf48a01108f470f09289607fc2"
     },
     {
-      "bytes": 149253,
+      "bytes": 157979,
       "contract_section": "Content encryption and anchor audit encryption contract; see docs/CONTENT_ENCRYPTION_CONTRACT_V1.md",
       "origin": "wire",
       "path": "task/content_encryption_v1.json",
-      "sha256": "632877dd56b558870df6e61ace0d1f4d59f42db6d54dc9751dcf845fad8618fd"
+      "sha256": "7e76a4df8c2103718f7ae430459d4d2e0c4c5a48d6e6a82052c9b28de8fde414"
     },
     {
       "path": "task/dispatch_compensation_v1.json",

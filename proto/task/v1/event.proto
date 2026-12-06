@@ -423,6 +423,7 @@ message TaskProtocolEventPayloadV1 {
     EventFalseInputUnavailableRecorded false_input_unavailable_recorded = 163;
     EventOutputKeyComplaintResolved output_key_complaint_resolved = 164;
     EventVerifierKeyComplaintResolved verifier_key_complaint_resolved = 165;
+    EventWinnerInputDeliveryFaultResolved winner_input_delivery_fault_resolved = 166;
   }
 }
 

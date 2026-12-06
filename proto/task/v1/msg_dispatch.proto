@@ -34,10 +34,11 @@ message MsgRecordDispatch {
   // this message (matched by task_id, order_digest == accepted_task_hash, and
   // input_key_commitment == order.input_key_commitment). TakeoverEntryV1
   // registrations create no Task and do not carry an attestation; the takeover
-  // Builder supplies the attestation and winner_input_ready_ack when it later
-  // records the DispatchEntryV1. Verified against the exact same recovered
-  // signer as SignedOrderV2 and frozen onto
-  // TaskCoreState.accepted_salted_generation_params_digest. Unmatched or
+  // Builder supplies the attestation and either winner_input_ready_ack or
+  // winner_silent_key_delivery when it later records the DispatchEntryV1.
+  // Verified against the exact same recovered signer as SignedOrderV2 and
+  // frozen onto TaskCoreState.accepted_salted_generation_params_digest and
+  // TaskCoreState.accepted_delivered_attestation_digest. Unmatched or
   // duplicate attestations are refused.
   repeated SaltedGenerationParamsAttestationV1 salted_generation_params_attestations = 4;
   // Required for every DispatchAttemptV1 whose outcome is INPUT_UNAVAILABLE
@@ -59,19 +60,33 @@ message MsgRecordDispatch {
   //   - CIPHERTEXT_HASH_MISMATCH (2): strictly refused at admission.
   // Unmatched proofs are refused.
   repeated InputUnavailableAdmissionProofV1 input_unavailable_proofs = 5;
-  // Optional at most 1-to-1 per PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1 in
+  // Fast-path admission proof for PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1
   // entries, matched by (task_id, dispatch_ticket_hash == winner_ticket_hash,
-  // worker_operator_address == winner_ticket.member.operator_address). When the
-  // winner Worker returns InputReadyAckV1 within input_key_delivery_timeout_ms,
-  // the Builder records immediately and includes it here so the Keeper verifies
-  // the Worker's service signature and requires
+  // worker_operator_address == winner_ticket.member.operator_address). Each
+  // encrypted DispatchEntryV1 MUST appear in EXACTLY ONE of
+  // winner_input_ready_acks (fast path, when the winner Worker returned
+  // InputReadyAckV1 within input_key_delivery_timeout_ms) OR
+  // winner_silent_key_deliveries (silent-record path, when the winner Worker
+  // remained silent past input_key_delivery_timeout_ms without sending
+  // InputReadyAckV1 or a verified InputUnavailableClaimV1). Keeper verifies the
+  // Worker's service signature and requires
   // ack.salted_generation_params_digest == att.salted_generation_params_digest.
-  // When the winner Worker remains silent past input_key_delivery_timeout_ms
-  // without sending InputReadyAckV1 or a verified InputUnavailableClaimV1, the
-  // Builder omits that entry's ack and records the dispatch normally so a
-  // silent Worker cannot block recording, evade inference timeout, or claim
-  // dispatch compensation. Unmatched or duplicate acks are refused.
+  // Unmatched, duplicate, or colliding entries are refused.
   repeated InputReadyAckV1 winner_input_ready_acks = 6;
+  // Silent-record admission proof for PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1
+  // entries where the winner Worker remained silent past
+  // input_key_delivery_timeout_ms without sending InputReadyAckV1 or a verified
+  // InputUnavailableClaimV1 (mutually exclusive with winner_input_ready_acks
+  // per encrypted DispatchEntryV1). Keeper verifies delivery_receipt (binding
+  // key_package_hash and delivered_attestation_digest ==
+  // TRUEOPEN_DELIVERED_SALTED_PARAMS_ATTESTATION_V1(att)),
+  // input_key_delivery_auth under order.user_recipient_pubkey, handraise
+  // inclusion in the winning round's handraise_root_digest, and key_package
+  // PoP/context before persisting WinnerSilentKeyDeliveryState so a withheld
+  // honest Worker can recover key_package + attestation from chain state or
+  // file MsgSubmitWinnerInputDeliveryFault. Unmatched, duplicate, or colliding
+  // entries are refused.
+  repeated WinnerSilentKeyDeliveryV1 winner_silent_key_deliveries = 7;
 }
 // MsgRecordDispatchResponse returns one result in input order. object_id is
 // dispatch_record_entry_digest for dispatch, takeover_entry_digest for takeover;

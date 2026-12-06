@@ -22,21 +22,23 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `AnchorEpochManifestV1`, `EncryptedInputEnvelopeV1`,
   `SaltedGenerationParamsForwardingV1`, `SaltedGenerationParamsAttestationV1`,
   `InputKeyDeliveryAuthorizationV1`, `InputUnavailableAdmissionProofV1`,
-  `KeyDeliveryPhaseV1`, `KeyPackageCustodyState`,
+  `WinnerInputDeliveryFaultKindV1`, `WinnerSilentKeyDeliveryV1`,
+  `WinnerSilentKeyDeliveryState`, `KeyDeliveryPhaseV1`, `KeyPackageCustodyState`,
   `KeyPackageUnavailableReportState`, `KeyPackageUnavailableAggregateState`,
   `BuilderInputKeyDeliveryReceiptV1`, `InputReadyAckV1`,
   `InputUnavailableClaimV1`, `InputUnavailableRebuttalV1`,
   `VerifierKeyPackageManifestV1`, `BuilderKeyPackageReceiptV1`,
   `OutputStreamHeaderProofV1`, `CiphertextFrameProofV1`, `KeyComplaintState`
   (including `adjudicated_claim_digest` and `prune_height`),
-  seven `task.v1.Msg` RPCs (`RegisterAuditRecipientKey`,
+  eight `task.v1.Msg` RPCs (`RegisterAuditRecipientKey`,
   `SubmitAnchorEpochKeyPackages`, `SubmitAuditKeyComplaint`,
   `SubmitFalseInputUnavailableEvidence`, `SubmitOutputKeyComplaint`,
-  `SubmitVerifierKeyComplaint`, `RecordKeyPackageCustody`), four
-  `task.v1.Query` RPCs (`AuditRecipientKey`, snapshot-pinned paginated
-  `AuditRecipientKeys`, `AnchorKeyPackageManifest`, `KeyComplaint`), and event
-  codes `160..165` (`shared/v1/event.proto`, `task/v1/event.proto`) plus
-  genesis tables `110..116` (`task/v1/genesis.proto`).
+  `SubmitVerifierKeyComplaint`, `RecordKeyPackageCustody`,
+  `SubmitWinnerInputDeliveryFault`), five `task.v1.Query` RPCs
+  (`AuditRecipientKey`, snapshot-pinned paginated `AuditRecipientKeys`,
+  `AnchorKeyPackageManifest`, `KeyComplaint`, `WinnerSilentKeyDelivery`), and
+  event codes `160..166` (`shared/v1/event.proto`, `task/v1/event.proto`) plus
+  genesis tables `110..117` (`task/v1/genesis.proto`).
 - Extend `TaskParamsV1` (`task/v1/params.proto`) with
   `EncryptionParamsV1 encryption = 15`. The `TRUEOPEN_TASK_PARAMS_V1` frame
   follows `TaskParamsV1.schema_version`: schema version 1 bodies frame fields
@@ -59,7 +61,7 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   verdicts, and post-draw panel key delivery.
 - Extend `TaskOrderV3` (encrypted input admission cap
   `16 <= input_size_bytes <= max_worker_evidence_bytes_v1` with monotonic
-  non-decreasing `max_worker_evidence_bytes_v1`), `TaskCoreState` (fields 25-27),
+  non-decreasing `max_worker_evidence_bytes_v1`), `TaskCoreState` (fields 25-30),
   `TaskCandidateFactState` (`recipient_pubkey = 20`), `VerifierAssignmentState`
   (`reveal_start_height = 15`), `DispatchAttemptOutcomeV1` (`NO_KEY_DELIVERED = 6`,
   `INPUT_UNAVAILABLE = 7`), `StandingHandraiseV1` (`encryption_supported = 12`,
@@ -68,8 +70,9 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `DataUnavailableReportState` (fields 8-9),
   `DataUnavailableReasonV1` (`KEY_PACKAGE_MISSING = 3`),
   `MsgReportDataUnavailable` (fields 7-8),
-  `MsgRecordDispatch` (fields 4-6: `salted_generation_params_attestations`,
-  `input_unavailable_proofs`, `winner_input_ready_acks`),
+  `MsgRecordDispatch` (fields 4-7: `salted_generation_params_attestations`,
+  `input_unavailable_proofs`, `winner_input_ready_acks`,
+  `winner_silent_key_deliveries`),
   `MsgSubmitInferReceipt` (`output_stream_header = 3`),
   `InferReceiptState` (fields 20-24),
   `DispatchRecordState` (`winner_service_authorization_nonce = 25`),

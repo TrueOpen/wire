@@ -307,6 +307,8 @@ enum ProtocolEventCodeV1 {
   PROTOCOL_EVENT_CODE_V1_OUTPUT_KEY_COMPLAINT_RESOLVED = 164;
   // Task-domain payload: a verification-round key complaint resolved.
   PROTOCOL_EVENT_CODE_V1_VERIFIER_KEY_COMPLAINT_RESOLVED = 165;
+  // Task-domain payload: a winner input delivery fault complaint resolved.
+  PROTOCOL_EVENT_CODE_V1_WINNER_INPUT_DELIVERY_FAULT_RESOLVED = 166;
   // Shield-domain payload: a new Shield params version took effect.
   PROTOCOL_EVENT_CODE_V1_SHIELD_PARAMS_UPDATED = 200;
   // Shield-domain payload: a fixed-denomination shielded pool deposit committed.

@@ -357,9 +357,10 @@ message DispatchAttemptV1 {
   // input_key_delivery_timeout_ms after BuilderInputKeyDeliveryReceiptV1 is
   // NEVER skipped to a later rank or recorded as a TIMEOUT attempt: once the
   // timeout elapses with no verified InputUnavailableClaimV1, the Builder
-  // records the dispatch as ACCEPTED normally so no second delivery receipt is
-  // issued and a silent Worker cannot evade inference timeout or claim
-  // dispatch compensation. The field name predates the margin rule.
+  // records the dispatch as ACCEPTED via
+  // MsgRecordDispatch.winner_silent_key_deliveries so no second delivery
+  // receipt is issued and a silent Worker cannot evade inference timeout or
+  // claim dispatch compensation. The field name predates the margin rule.
   uint32 timeout_tier_or_zero = 6;
   // The reason copied from the Worker's signed DispatchRejectV1. Required
   // when outcome is REJECTED and UNSPECIFIED otherwise.
