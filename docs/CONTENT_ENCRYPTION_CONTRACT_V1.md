@@ -549,7 +549,8 @@ uint64_be(i)`):
      - `MsgSubmitWinnerInputDeliveryFault` lets the admitted winner Worker
        (`TaskAssignmentState.winner_worker`'s ACTIVE service address), at or
        before `TaskAssignmentState.infer_deadline_height` and before any
-       `InferReceipt` is accepted, prove an objective pre-receipt fault:
+       `InferReceipt` is accepted (`TaskCoreState.receipt_status ==
+       RECEIPT_STATUS_NONE`), prove an objective pre-receipt fault:
        - `BUILDER_ATTESTATION_EQUIVOCATION (1)` (open on **ANY** recorded
          encrypted task): Worker submits the Builder-signed chunk-0
          `BuilderInputKeyDeliveryReceiptV1` for `(task_id,

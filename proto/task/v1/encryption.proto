@@ -1344,7 +1344,7 @@ message MsgRecordKeyPackageCustodyResponse {
 // MsgSubmitWinnerInputDeliveryFault lets the admitted winner Worker of a
 // recorded encrypted task prove, at or before TaskAssignmentState.infer_deadline_height
 // and before any InferReceipt is accepted (TaskCoreState.receipt_status ==
-// RECEIPT_STATUS_UNSPECIFIED), one of four objective pre-receipt delivery faults:
+// RECEIPT_STATUS_NONE), one of four objective pre-receipt delivery faults:
 //   1. BUILDER_ATTESTATION_EQUIVOCATION (open on ANY recorded encrypted task):
 //      requires delivery_receipt (all other optional proof fields MUST be
 //      absent/empty). Keeper verifies the dispatching Builder's signature on
