@@ -4006,6 +4006,25 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "consumers": "TaskDataRequestAuthV1.body_digest for GetVerifierKeyManifest",
+      "contract_section": "proto/nexus/v1/ingress.proto GetVerifierKeyManifestRequest",
+      "domain": "TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1",
+      "event": "-",
+      "fields": [
+        "task_id",
+        "verify_round",
+        "phase",
+        "producer_operator_address"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "CORTEX_SERVICE only (selected Verifier for the round or named producer). task_id is raw32, verify_round and phase are uint32_be, producer_operator_address is decoded raw20.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Selected Verifier or named producer service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; bound into TaskDataRequestAuthV1.body_digest as 0x-prefixed lowercase hex"
+    },
+    {
       "domain": "TRUEOPEN_TASK_DATA_METADATA_BODY_V2",
       "framing": "H_FIELDS_V1",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
@@ -4043,7 +4062,7 @@
         "expiry_height"
       ],
       "producer": "A CORTEX_SERVICE requester signing with its current service key",
-      "consumers": "Nexus Ingress request authentication for the five Task-data RPCs",
+      "consumers": "Nexus Ingress request authentication for the Task-data and verifier key-manifest RPCs",
       "store": "not persisted on chain; each Builder keeps a durable StoreOnce row keyed by (chain_id, builder_operator_address, requester_kind, requester_address, service_authorization_nonce, request_nonce)",
       "contract_section": "Public wire domain TRUEOPEN_TASK_DATA_REQUEST_V1",
       "note": "CORTEX_SERVICE only, and never with a session grant. The USER path signs EIP-712 typed data under the TrueOpen Task Data Request domain version 2 - these ten fields plus sessionGrantHash, which binds an optional SessionGrant - and never reaches this digest, so requester_kind alone selects the verifier: exactly 64 raw bytes here, exactly 65 there, with no length sniffing and no caller-supplied pubkey.",
@@ -4051,6 +4070,26 @@
       "query": "-",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "consumers": "TaskDataRequestAuthV1.body_digest for SubmitVerifierKeyManifest",
+      "contract_section": "proto/nexus/v1/ingress.proto SubmitVerifierKeyManifestRequest",
+      "domain": "TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1",
+      "event": "-",
+      "fields": [
+        "task_id",
+        "verify_round",
+        "phase",
+        "producer_operator_address",
+        "manifest_hash"
+      ],
+      "framing": "H_FIELDS_V1",
+      "note": "CORTEX_SERVICE only (producer matching manifest.producer_operator_address). task_id and manifest_hash (TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1) are raw32, verify_round and phase are uint32_be, producer_operator_address is decoded raw20.",
+      "preimage_diverges_from_contract": false,
+      "producer": "Winner Worker or selected Verifier service key",
+      "query": "-",
+      "registered_in_contract": true,
+      "store": "not persisted; bound into TaskDataRequestAuthV1.body_digest as 0x-prefixed lowercase hex"
     },
     {
       "domain": "TRUEOPEN_TASK_DATA_UPLOAD_BODY_V2",

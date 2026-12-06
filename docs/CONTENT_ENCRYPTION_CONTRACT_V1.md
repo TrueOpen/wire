@@ -424,7 +424,7 @@ uint64_be(i)`):
    owner retains the signed receipt for any later
    `MsgSubmitFalseInputUnavailableEvidence` and no party can substitute a valid
    signature for an invalid chunk-0 attestation.
-3. **Delivery & three exits**: The Builder verifies the key package's PoP,
+3. **Delivery & two exits**: The Builder verifies the key package's PoP,
    context, and `key_delivery_auth` before forwarding it on chunk 0 of
    `DispatchInputResponseV1` along with `key_package_hash` (REQUIRED on EVERY
    chunk `chunk_index >= 0` of an encrypted order and included in
@@ -438,30 +438,39 @@ uint64_be(i)`):
    inference the Worker MUST verify `attestation.order_digest == ticket.task_hash`,
    `TRUEOPEN_SALTED_GENERATION_PARAMS_V1` matches the decrypted
    `EncryptedInputEnvelopeV1`, and the redacted parameter projection matches
-   `TaskOrderV3.generation_params`). From that point, the Worker has
-   `input_key_delivery_timeout_ms` either to send `InputReadyAckV1` (committing
-   `salted_generation_params_digest` field 9 so `MsgRecordDispatch` prevents
-   same-order attestation equivocation) or to sign `InputUnavailableClaimV1`
-   (including `ENVELOPE_PARAMS_MISMATCH = 5` with `delivered_attestation_digest`
-   field 13 if the decrypted envelope fails decode, attestation signature/digest,
-   or redacted-projection verification). Post-delivery Worker silence past
-   `input_key_delivery_timeout_ms` (after `BuilderInputKeyDeliveryReceiptV1` has
-   been signed) without `InputReadyAckV1` or `InputUnavailableClaimV1` MUST NOT
-   record the dispatch (winner `InputReadyAckV1` is mandatory) and MUST NOT
-   issue a second `BuilderInputKeyDeliveryReceiptV1` to a later rank (because
-   off-chain network silence has no Worker-signed proof to defend
-   `MsgChallengeDispatchDoubleDispatch`); the Builder fails the unrecorded
-   dispatch locally (`ASSIGN_TIMEOUT` / `TASK_FAILED`), leaving the session
-   sequence unconsumed. Because the Builder already issued a
-   `BuilderInputKeyDeliveryReceiptV1` for that `order_digest`, neither the
-   Builder nor the client may reuse the exact same `order_digest` for a second
-   delivery receipt: to retry at the unconsumed session sequence, the SDK
-   generates a fresh random `K_in'` / `user_recipient_pubkey'` (producing a new
-   `order_digest`) and re-signs a fresh `SignedOrderV2`. Every permitted
-   Builder failover to a later rank on the same `order_digest` therefore either
-   has no prior delivery receipt (pre-accept offer `TIMEOUT` using RTT+margin,
-   `REJECTED`, or `NO_KEY_DELIVERED`) or has a verifiable
-   `InputUnavailableClaimV1` defended via `InputUnavailableRebuttalV1`.
+   `TaskOrderV3.generation_params`). From that point, there are strictly two
+   exits within `input_key_delivery_timeout_ms`:
+   - **Exit 1 (Verified `InputUnavailableClaimV1`)**: the Worker signs a valid
+     `InputUnavailableClaimV1` (including `ENVELOPE_PARAMS_MISMATCH = 5` with
+     `delivered_attestation_digest` field 13 if the decrypted envelope fails
+     decode, attestation signature/digest, or redacted-projection verification),
+     voiding the attempt. For Reasons 1 and 3 (`BAD_KEY_PACKAGE_SIGNATURE` and
+     `KEY_COMMITMENT_MISMATCH`), the Builder may fail over to the next rank on
+     the same `order_digest`. For Reasons 4 and 5 (`CIPHERTEXT_AUTH_FAILED` and
+     `ENVELOPE_PARAMS_MISMATCH`), because the encrypted input and envelope are
+     identical across ranks and the live Builder holds neither `K_in` nor an
+     on-chain upheld falsity verdict, the live Builder MUST NOT fail over
+     directly to a later rank on the same `order_digest` unless an UPHELD
+     `FALSE_INPUT_UNAVAILABLE` complaint already exists on chain for
+     `(task_id, dispatch_ticket_hash)`; instead it terminates live dispatch for
+     that `order_digest` and emits `GetTaskEvents(INPUT_UNAVAILABLE)` so the
+     owner can either file `MsgSubmitFalseInputUnavailableEvidence` or re-sign
+     a fresh `SignedOrderV2` with a new `K_in'`.
+   - **Exit 2 (Record the dispatch)**: the Worker returns `InputReadyAckV1`
+     (committing `salted_generation_params_digest` field 9) so the Builder can
+     sign `DispatchRecordV1` and submit `MsgRecordDispatch` immediately in
+     parallel with prefill; OR if the Worker remains silent past
+     `input_key_delivery_timeout_ms` without sending either `InputReadyAckV1`
+     or a verified `InputUnavailableClaimV1`, the Builder signs
+     `DispatchRecordV1` and submits `MsgRecordDispatch` normally (omitting that
+     entry from `winner_input_ready_acks`), so any subsequent failure to
+     produce output falls under standard Worker inference timeout and a silent
+     Worker can neither evade accountability nor claim dispatch compensation.
+   Once a Builder has issued `BuilderInputKeyDeliveryReceiptV1` on chunk 0, it
+   MUST NOT issue a second `BuilderInputKeyDeliveryReceiptV1` to a later rank
+   unless it holds a verifiable `InputUnavailableClaimV1` defended via
+   `InputUnavailableRebuttalV1` (or the prior attempt was voided by a record
+   rejection or binding change).
    To prevent live refusals or Builder sync from disclosing `K_in` to Builders,
    `InputUnavailableClaimV1.shared_secret_proof` is required ONLY for
    `KEY_COMMITMENT_MISMATCH (3)` (where an honest disclosure opens a mismatched
@@ -488,10 +497,11 @@ uint64_be(i)`):
      `outcome = UNSPECIFIED (0)` and `accept` absent, a received provisional
      `DispatchAcceptV1` prior to `InputReadyAckV1` MUST be synced with
      `outcome = UNSPECIFIED (0)` carrying `accept` (field 6), and the attempt
-     transitions from `0` to `ACCEPTED (1)` only after `InputReadyAckV1`, or
-     from `0` to `NO_KEY_DELIVERED (6)`, `INPUT_UNAVAILABLE (7)`, `REJECTED (2)`,
-     or pre-accept `TIMEOUT (3)` — once any nonzero outcome is synced for a
-     ticket, it is immutable). For **ALL FIVE**
+     transitions from `0` to `ACCEPTED (1)` once `InputReadyAckV1` is verified
+     OR once `input_key_delivery_timeout_ms` elapses after chunk-0 delivery with
+     no verified `InputUnavailableClaimV1`, or from `0` to `NO_KEY_DELIVERED (6)`,
+     `INPUT_UNAVAILABLE (7)`, `REJECTED (2)`, or pre-accept `TIMEOUT (3)` — once
+     any nonzero outcome is synced for a ticket, it is immutable). For **ALL FIVE**
      `InputUnavailableReasonV1` values — explicitly including
      `CIPHERTEXT_HASH_MISMATCH (2)` even though Reason 2 never enters
      `DispatchRecordV1`, `BuilderSyncAttemptV1`, `MsgRecordDispatch`, or
@@ -502,12 +512,14 @@ uint64_be(i)`):
      `MsgSubmitFalseInputUnavailableEvidence` even after SDK reconnection.
      At `MsgRecordDispatch` admission:
      - For every encrypted `DispatchEntryV1` (not `TakeoverEntryV1`, which
-       records no Task), the Builder MUST supply the winner Worker's
-       `InputReadyAckV1` in `MsgRecordDispatch.winner_input_ready_acks`; the
-       Keeper verifies the Worker's service signature and requires
-       `ack.salted_generation_params_digest == att.salted_generation_params_digest`
-       so neither signer nor Builder can freeze a second attestation for the
-       same order after Worker verification.
+       records no Task), if the winner Worker returned `InputReadyAckV1` within
+       `input_key_delivery_timeout_ms`, the Builder includes it in
+       `MsgRecordDispatch.winner_input_ready_acks` (at most one per encrypted
+       entry); the Keeper verifies the Worker's service signature and requires
+       `ack.salted_generation_params_digest == att.salted_generation_params_digest`.
+       If the winner Worker remained silent past `input_key_delivery_timeout_ms`
+       without sending `InputReadyAckV1` or a verified `InputUnavailableClaimV1`,
+       the Builder omits that entry's ack and records the dispatch normally.
      - For every `INPUT_UNAVAILABLE` attempt in `record.rounds`, the Builder
        MUST supply a matching `InputUnavailableAdmissionProofV1` in
        `MsgRecordDispatch.input_unavailable_proofs`:
@@ -628,7 +640,9 @@ uint64_be(i)`):
      `output_stream_header_digest` and
      `uint64_be(output_stream_header_service_authorization_nonce)`), committing
      the exact accepted stream header and upload key generation so no relayer
-     can substitute an alternate header. At `MsgSubmitInferReceipt`, the
+     can substitute an alternate header. At `MsgSubmitInferReceipt` (and on
+     `nexus.v1.SubmitInferReceiptRequest` field 2 when relaying through a Task
+     Builder that may not yet hold the replicated output stream), the
      submitter MUST attach `MsgSubmitInferReceipt.output_stream_header`; the
      Keeper verifies `TRUEOPEN_OUTPUT_STREAM_HEADER_V1(header) == receipt.output_stream_header_digest`,
      `header.service_authorization_nonce == receipt.output_stream_header_service_authorization_nonce`,
@@ -675,6 +689,22 @@ uint64_be(i)`):
      without `KeyPackageV1` curve/scalar/width semantic rejection) before
      checking `KeyPackageV1` curve, width, scalar, PoP, and context validity
      (whereas live delivery continues to enforce full strict semantic checks).
+     In addition to push delivery on `DispatchStreamFrameV1` (fields 21–22),
+     `nexus.v1.IngressAPI` exposes two `CORTEX_SERVICE`-authenticated
+     `TaskDataRequestAuthV1` RPCs so producers can deliver manifests and collect
+     `BuilderKeyPackageReceiptV1` custody receipts from every locked Task
+     Builder without opening a `DispatchStream` to each Builder, and selected
+     Verifiers can actively pull manifests across reconnects and probe every
+     locked Task Builder deterministically before filing
+     `MsgReportDataUnavailable(KEY_PACKAGE_MISSING)`:
+     - `SubmitVerifierKeyManifest` (`body_digest` domain
+       `TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1` over
+       `(task_id, uint32_be(verify_round), uint32_be(phase),
+       producer_operator_address_raw20, manifest_hash)`);
+     - `GetVerifierKeyManifest` (`body_digest` domain
+       `TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1` over
+       `(task_id, uint32_be(verify_round), uint32_be(phase),
+       producer_operator_address_raw20)`).
    - **Phase- and producer-scoped key-package availability, custody grace, and
      Genesis recomputation**:
      Governance invariant when encryption is active:
@@ -1121,15 +1151,16 @@ To prevent dictionary attacks on public chain state for encrypted orders:
       — forbidding `shared_secret_proof` — on mismatch, and otherwise committing
       `salted_generation_params_digest` in `InputReadyAckV1` field 9).
    5. At `MsgRecordDispatch` admission, the Builder supplies that attestation in
-      `MsgRecordDispatch.salted_generation_params_attestations` AND the winner
-      Worker's signed `InputReadyAckV1` in
-      `MsgRecordDispatch.winner_input_ready_acks` (both mandatory for every
-      encrypted `DispatchEntryV1`; not applicable to `TakeoverEntryV1`, which
-      records no Task); the Keeper verifies
+      `MsgRecordDispatch.salted_generation_params_attestations` (mandatory for
+      every encrypted `DispatchEntryV1`; not applicable to `TakeoverEntryV1`,
+      which records no Task) and includes the winner Worker's signed
+      `InputReadyAckV1` in `MsgRecordDispatch.winner_input_ready_acks` when
+      received before `input_key_delivery_timeout_ms` (omitted when recording
+      after post-delivery Worker silence); the Keeper verifies
       `attestation.order_digest == accepted_task_hash`, matches `(task_id,
       order.input_key_commitment)`, verifies recovery of the **exact same signer**
-      as `SignedOrderV2`, verifies the winner Worker's service signature on
-      `InputReadyAckV1` and `ack.salted_generation_params_digest == attestation.salted_generation_params_digest`,
+      as `SignedOrderV2`, verifies any supplied `InputReadyAckV1` service
+      signature and `ack.salted_generation_params_digest == attestation.salted_generation_params_digest`,
       and freezes `TaskCoreState.accepted_salted_generation_params_digest`,
       `TaskCoreState.accepted_order_signer_address`, and
       `TaskCoreState.accepted_user_recipient_pubkey` immutably on chain.

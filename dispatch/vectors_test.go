@@ -920,6 +920,101 @@ func TestEncryptedDispatchShapeValidation(t *testing.T) {
 		t.Fatal("BuilderSyncOutputV1 accepted output_stream_header without output_key_package")
 	}
 
+	// OutputStreamHeaderProofV1 must enforce stream_instance == 1 and
+	// service_authorization_nonce > 0, and BuilderSyncOutputV1 must enforce
+	// task_hash and recipient_pubkey agreement with winner_ticket / key_package.
+	decHdr, err := decode("task.v1.OutputStreamHeaderProofV1", bytesAt(decOut, 6), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badHdrInstance := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decHdr, 1)),
+		wireBytes(2, bytesAt(decHdr, 2)),
+		{0x18, 0x02}, // stream_instance = 2
+		wireBytes(4, bytesAt(decHdr, 4)),
+		wireBytes(5, bytesAt(decHdr, 5)),
+		wireBytes(6, bytesAt(decHdr, 6)),
+		{0x38, 0x01},
+		wireBytes(8, bytesAt(decHdr, 8)),
+	}, nil)
+	if err := ValidateMessage("task.v1.OutputStreamHeaderProofV1", badHdrInstance); err == nil {
+		t.Fatal("OutputStreamHeaderProofV1 accepted stream_instance != 1")
+	}
+	badHdrZeroNonce := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decHdr, 1)),
+		wireBytes(2, bytesAt(decHdr, 2)),
+		{0x18, 0x01},
+		wireBytes(4, bytesAt(decHdr, 4)),
+		wireBytes(5, bytesAt(decHdr, 5)),
+		wireBytes(6, bytesAt(decHdr, 6)),
+		wireBytes(8, bytesAt(decHdr, 8)),
+	}, nil)
+	if err := ValidateMessage("task.v1.OutputStreamHeaderProofV1", badHdrZeroNonce); err == nil {
+		t.Fatal("OutputStreamHeaderProofV1 accepted zero service_authorization_nonce")
+	}
+	wrongTaskHash := append([]byte(nil), bytesAt(decHdr, 1)...)
+	wrongTaskHash[0] ^= 0xff
+	hdrWrongTaskHash := bytes.Join([][]byte{
+		wireBytes(1, wrongTaskHash),
+		wireBytes(2, bytesAt(decHdr, 2)),
+		{0x18, 0x01},
+		wireBytes(4, bytesAt(decHdr, 4)),
+		wireBytes(5, bytesAt(decHdr, 5)),
+		wireBytes(6, bytesAt(decHdr, 6)),
+		{0x38, 0x01},
+		wireBytes(8, bytesAt(decHdr, 8)),
+	}, nil)
+	outWrongTaskHash := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decOut, 1)),
+		wireBytes(2, bytesAt(decOut, 2)),
+		wireBytes(3, bytesAt(decOut, 3)),
+		wireBytes(4, bytesAt(decOut, 4)),
+		wireBytes(6, hdrWrongTaskHash),
+		wireBytes(7, bytesAt(decOut, 7)),
+	}, nil)
+	if err := ValidateMessage("nexus.v1.BuilderSyncOutputV1", outWrongTaskHash); err == nil {
+		t.Fatal("BuilderSyncOutputV1 accepted output_stream_header with mismatched task_hash")
+	}
+	decOutKP, err := decode("task.v1.KeyPackageV1", bytesAt(decOut, 7), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Swap recipient_pubkey to the package's own valid on-curve enc point so
+	// both points stay on-curve P-256 while differing from hdr.user_recipient_pubkey.
+	kpAltRecip := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decOutKP, 1)),
+		wireBytes(2, bytesAt(decOutKP, 2)),
+		wireBytes(3, bytesAt(decOutKP, 1)),
+		wireBytes(4, bytesAt(decOutKP, 4)),
+		wireBytes(5, bytesAt(decOutKP, 5)),
+	}, nil)
+	kpAltDec, err := decode("task.v1.KeyPackageV1", kpAltRecip, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kpAltHash := keyPackageHashFromDecoded(kpAltDec)
+	hdrMismatchRecip := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decHdr, 1)),
+		wireBytes(2, bytesAt(decHdr, 2)),
+		{0x18, 0x01},
+		wireBytes(4, bytesAt(decHdr, 4)),
+		wireBytes(5, bytesAt(decHdr, 5)),
+		wireBytes(6, kpAltHash[:]),
+		{0x38, 0x01},
+		wireBytes(8, bytesAt(decHdr, 8)),
+	}, nil)
+	outMismatchRecip := bytes.Join([][]byte{
+		wireBytes(1, bytesAt(decOut, 1)),
+		wireBytes(2, bytesAt(decOut, 2)),
+		wireBytes(3, bytesAt(decOut, 3)),
+		wireBytes(4, bytesAt(decOut, 4)),
+		wireBytes(6, hdrMismatchRecip),
+		wireBytes(7, kpAltRecip),
+	}, nil)
+	if err := ValidateMessage("nexus.v1.BuilderSyncOutputV1", outMismatchRecip); err == nil {
+		t.Fatal("BuilderSyncOutputV1 accepted output_key_package with recipient_pubkey differing from stream header")
+	}
+
 	// BuilderSyncBatchV1 carrying conflicting attempt outcomes OR conflicting INPUT_UNAVAILABLE
 	// claim digests for the same ticket MUST reject (H4 sync conflict rejection).
 	attUnavail1 := bytes.Join([][]byte{

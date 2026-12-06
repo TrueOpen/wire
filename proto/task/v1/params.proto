@@ -423,12 +423,14 @@ message EncryptionParamsV1 {
   // Milliseconds (bounded to 1..300000 when active) a Builder waits for the
   // SDK's input key package after sending the dispatch offer notice (missing
   // SDK delivery records NO_KEY_DELIVERED and may skip to the next rank), and
-  // separately waits after chunk-0 delivery for the Worker's mandatory
-  // InputReadyAckV1 (required for MsgRecordDispatch) or
-  // InputUnavailableClaimV1. Post-delivery Worker silence past this timeout
-  // fails the unrecorded dispatch locally (ASSIGN_TIMEOUT / TASK_FAILED)
-  // without issuing a second BuilderInputKeyDeliveryReceiptV1 to another rank,
-  // and never records the dispatch without a valid winner InputReadyAckV1.
+  // separately waits after chunk-0 delivery for the Worker's InputReadyAckV1
+  // (which lets the Builder record immediately in parallel with prefill) or
+  // InputUnavailableClaimV1. If the Worker neither acknowledges nor submits a
+  // verified InputUnavailableClaimV1 within this timeout, the Builder signs
+  // DispatchRecordV1 and records the dispatch normally (omitting that entry
+  // from winner_input_ready_acks) rather than failing over to another rank, so
+  // any subsequent failure to produce output is attributed as Worker inference
+  // timeout and a silent Worker cannot claim dispatch compensation.
   uint64 input_key_delivery_timeout_ms = 1;
   // Rotation period in blocks for a Worker's standing-handraise P-256
   // recipient public key.

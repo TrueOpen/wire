@@ -81,14 +81,18 @@ and positive encryption parameters. Image and video orders remain plaintext-only
   `nexus.v1.OpenTaskHeader` (`salted_generation_params_attestation = 14`),
   `nexus.v1.DeliverInputKeyRequest` (`key_delivery_auth = 6`),
   `nexus.v1.DeliverInputKeyResponse` (`delivery_receipt = 4`),
+  `nexus.v1.SubmitInferReceiptRequest` (`output_stream_header = 2`),
   `nexus.v1.TaskEventDetailV1` (fields 9-13 and `INPUT_UNAVAILABLE` event code),
   `nexus.v1.DispatchInputResponseV1`, `nexus.v1.DispatchStreamFrameV1`,
   `nexus.v1.OutputStreamHeaderV2`, `nexus.v1.TaskDataObjectMetadataV1`,
   `nexus.v1.SubscribeOutputResponse`, `nexus.v1.BuilderSyncAttemptV1`,
   `nexus.v1.BuilderSyncOutputV1`,
   `nexus.v1.SessionGrantV1`/`SDKRequestEnvelopeV2` allowlist, and
-  `nexus.v1.IngressAPI` (`SubscribeDispatchOffers`, `DeliverInputKey`).
-- Register 36 new `_V1` domains (including `TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1`,
+  `nexus.v1.IngressAPI` (`SubscribeDispatchOffers`, `DeliverInputKey`,
+  `SubmitVerifierKeyManifest`, `GetVerifierKeyManifest`).
+- Register 38 new `_V1` domains (including `TRUEOPEN_INFER_RECEIPT_ENCRYPTED_V1`,
+  `TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1`,
+  `TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1`,
   `TRUEOPEN_ANCHOR_EPOCH_AUDIT_SCOPE_V1`,
   `TRUEOPEN_EPOCH_PROOF_VERDICT_RESULT_V1`,
   `TRUEOPEN_ANCHOR_EPOCH_SEGMENT_AAD_V1`,

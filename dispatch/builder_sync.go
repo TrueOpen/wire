@@ -140,9 +140,16 @@ func validateBuilderSyncShape(name string, fields decoded) error {
 			return fmt.Errorf("%w: encrypted sync output requires both output_stream_header and output_key_package", ErrDecode)
 		}
 		if hasHdr {
+			winnerTicket, err := decode("task.v1.DispatchTicketV1", bytesAt(fields, 2), 1)
+			if err != nil {
+				return err
+			}
 			hdr, err := decode("task.v1.OutputStreamHeaderProofV1", bytesAt(fields, 6), 1)
 			if err != nil {
 				return err
+			}
+			if !bytes.Equal(bytesAt(hdr, 1), bytesAt(winnerTicket, fieldNumber("task.v1.DispatchTicketV1", "task_hash"))) {
+				return fmt.Errorf("%w: sync output stream header task_hash mismatch", ErrDecode)
 			}
 			if !bytes.Equal(bytesAt(hdr, 2), bytesAt(fields, 1)) {
 				return fmt.Errorf("%w: sync output stream header ticket mismatch", ErrDecode)
@@ -150,6 +157,9 @@ func validateBuilderSyncShape(name string, fields decoded) error {
 			kp, err := decode("task.v1.KeyPackageV1", bytesAt(fields, 7), 1)
 			if err != nil {
 				return err
+			}
+			if !bytes.Equal(bytesAt(kp, 3), bytesAt(hdr, 4)) {
+				return fmt.Errorf("%w: sync output key_package recipient_pubkey differs from stream header", ErrDecode)
 			}
 			kpHash := keyPackageHashFromDecoded(kp)
 			if !bytes.Equal(kpHash[:], bytesAt(hdr, 6)) {

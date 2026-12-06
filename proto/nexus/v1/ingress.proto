@@ -77,6 +77,14 @@ service IngressAPI {
   // DeliverInputKey submits one SDK-sealed input HPKE key package bound to a
   // specific dispatch_ticket_hash.
   rpc DeliverInputKey(DeliverInputKeyRequest) returns (DeliverInputKeyResponse);
+  // SubmitVerifierKeyManifest stores a producer-signed verification-round key
+  // package manifest on this Task Builder and returns the Builder's signed
+  // custody receipt (idempotent for identical manifests).
+  rpc SubmitVerifierKeyManifest(SubmitVerifierKeyManifestRequest) returns (SubmitVerifierKeyManifestResponse);
+  // GetVerifierKeyManifest retrieves a stored verification-round key package
+  // manifest and Builder custody receipt for a selected Verifier or producer
+  // across reconnects and across all locked Task Builders.
+  rpc GetVerifierKeyManifest(GetVerifierKeyManifestRequest) returns (GetVerifierKeyManifestResponse);
 }
 
 // TaskDataObjectKind defines the TaskDataObjectKind wire type.
@@ -857,6 +865,13 @@ message FinalizeVerifierEvidenceResponse {
 // SubmitInferReceiptRequest defines the SubmitInferReceiptRequest wire type.
 message SubmitInferReceiptRequest {
   task.v1.InferReceiptV3 receipt = 1;
+  // Encrypted tasks (PAYLOAD_MODE_V1_ENCRYPTED) only: the accepted
+  // Worker-signed OutputStreamHeaderProofV1 committed by
+  // receipt.output_stream_header_digest and
+  // receipt.output_stream_header_service_authorization_nonce, allowing any
+  // Task Builder to relay MsgSubmitInferReceipt even before output replication
+  // completes. Must be absent on plaintext tasks.
+  optional task.v1.OutputStreamHeaderProofV1 output_stream_header = 2;
 }
 
 // SubmitInferReceiptResponse defines the SubmitInferReceiptResponse wire type.
@@ -1349,4 +1364,63 @@ message DeliverInputKeyResponse {
   bytes key_package_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string reason = 3;
   optional task.v1.BuilderInputKeyDeliveryReceiptV1 delivery_receipt = 4;
+}
+
+// SubmitVerifierKeyManifestRequest submits one producer-signed
+// VerifierKeyPackageManifestV1 to a locked Task Builder without requiring an
+// active DispatchStream to every Task Builder in the task's builder set.
+//
+// Authenticated by TaskDataRequestAuthV1 with requester_kind = CORTEX_SERVICE
+// (USER and session_grant are forbidden), rpc_method =
+// "/nexus.v1.IngressAPI/SubmitVerifierKeyManifest", and requester_address equal
+// to manifest.producer_operator_address.
+// body_digest is 0x-prefixed lowercase hex of:
+//   H_FIELDS_V1("TRUEOPEN_TASK_DATA_SUBMIT_VERIFIER_KEY_MANIFEST_BODY_V1",
+//     manifest.task_id, uint32_be(manifest.verify_round),
+//     uint32_be(manifest.phase), manifest.producer_operator_address_raw20,
+//     manifest_hash)
+// where manifest_hash = TRUEOPEN_VERIFIER_KEY_PACKAGE_MANIFEST_V1(manifest).
+message SubmitVerifierKeyManifestRequest {
+  task.v1.VerifierKeyPackageManifestV1 manifest = 1;
+  TaskDataRequestAuthV1 request_auth = 2;
+}
+
+// SubmitVerifierKeyManifestResponse returns the Builder's signed custody
+// receipt once the manifest passes full signature, phase, and selected-Verifier
+// coverage checks. Re-submitting the identical manifest is idempotent and
+// returns the same receipt.
+message SubmitVerifierKeyManifestResponse {
+  bool accepted = 1;
+  bool idempotent = 2;
+  optional task.v1.BuilderKeyPackageReceiptV1 receipt = 3;
+}
+
+// GetVerifierKeyManifestRequest actively queries a locked Task Builder for one
+// producer's stored VerifierKeyPackageManifestV1 for (task_id, verify_round,
+// phase, producer_operator_address), enabling selected Verifiers to pull key
+// packages after reconnects and probe every locked Task Builder deterministically
+// before filing MsgReportDataUnavailable(KEY_PACKAGE_MISSING).
+//
+// Authenticated by TaskDataRequestAuthV1 with requester_kind = CORTEX_SERVICE
+// (USER and session_grant are forbidden; caller must be a selected Verifier for
+// (task_id, verify_round) or the named producer itself), rpc_method =
+// "/nexus.v1.IngressAPI/GetVerifierKeyManifest".
+// body_digest is 0x-prefixed lowercase hex of:
+//   H_FIELDS_V1("TRUEOPEN_TASK_DATA_GET_VERIFIER_KEY_MANIFEST_BODY_V1",
+//     task_id, uint32_be(verify_round), uint32_be(phase),
+//     producer_operator_address_raw20).
+message GetVerifierKeyManifestRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 verify_round = 2;
+  task.v1.KeyDeliveryPhaseV1 phase = 3;
+  string producer_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  TaskDataRequestAuthV1 request_auth = 5;
+}
+
+// GetVerifierKeyManifestResponse returns the stored manifest and Builder
+// custody receipt when held by this Builder.
+message GetVerifierKeyManifestResponse {
+  bool found = 1;
+  optional task.v1.VerifierKeyPackageManifestV1 manifest = 2;
+  optional task.v1.BuilderKeyPackageReceiptV1 receipt = 3;
 }

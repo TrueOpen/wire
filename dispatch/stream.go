@@ -168,7 +168,7 @@ func validateStreamShape(name string, fields decoded) error {
 			return fmt.Errorf("%w: DispatchOfferNoticeV1 requires schema_version 1 and chain_id", ErrDecode)
 		}
 	case "task.v1.OutputStreamHeaderProofV1":
-		if len(bytesAt(fields, 1)) != 32 || len(bytesAt(fields, 2)) != 32 || !isValidP256Uncompressed(bytesAt(fields, 4)) || len(bytesAt(fields, 5)) != 32 || len(bytesAt(fields, 6)) != 32 || len(bytesAt(fields, 8)) != SignatureSize {
+		if len(bytesAt(fields, 1)) != 32 || len(bytesAt(fields, 2)) != 32 || scalarAt(fields, 3) != 1 || !isValidP256Uncompressed(bytesAt(fields, 4)) || len(bytesAt(fields, 5)) != 32 || len(bytesAt(fields, 6)) != 32 || scalarAt(fields, 7) == 0 || len(bytesAt(fields, 8)) != SignatureSize {
 			return fmt.Errorf("%w: malformed OutputStreamHeaderProofV1 fields", ErrDecode)
 		}
 	case "task.v1.InputUnavailableClaimV1":

@@ -59,13 +59,18 @@ message MsgRecordDispatch {
   //   - CIPHERTEXT_HASH_MISMATCH (2): strictly refused at admission.
   // Unmatched proofs are refused.
   repeated InputUnavailableAdmissionProofV1 input_unavailable_proofs = 5;
-  // Required 1-to-1 for every PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1 in
+  // Optional at most 1-to-1 per PAYLOAD_MODE_V1_ENCRYPTED DispatchEntryV1 in
   // entries, matched by (task_id, dispatch_ticket_hash == winner_ticket_hash,
-  // worker_operator_address == winner_ticket.member.operator_address). Keeper
-  // verifies the winner Worker's service signature and requires
-  // ack.salted_generation_params_digest == att.salted_generation_params_digest,
-  // preventing same-order attestation equivocation between Worker execution and
-  // on-chain freezing. Unmatched or duplicate acks are refused.
+  // worker_operator_address == winner_ticket.member.operator_address). When the
+  // winner Worker returns InputReadyAckV1 within input_key_delivery_timeout_ms,
+  // the Builder records immediately and includes it here so the Keeper verifies
+  // the Worker's service signature and requires
+  // ack.salted_generation_params_digest == att.salted_generation_params_digest.
+  // When the winner Worker remains silent past input_key_delivery_timeout_ms
+  // without sending InputReadyAckV1 or a verified InputUnavailableClaimV1, the
+  // Builder omits that entry's ack and records the dispatch normally so a
+  // silent Worker cannot block recording, evade inference timeout, or claim
+  // dispatch compensation. Unmatched or duplicate acks are refused.
   repeated InputReadyAckV1 winner_input_ready_acks = 6;
 }
 // MsgRecordDispatchResponse returns one result in input order. object_id is
@@ -195,12 +200,13 @@ message MsgChallengeDispatchDoubleDispatch {
   // tickets) for two distinct attempts of the same order where the earlier
   // Worker did not sign a verified InputUnavailableClaimV1 and the earlier
   // attempt was not voided by a record rejection or binding change.
-  // Because post-delivery Worker silence past input_key_delivery_timeout_ms
-  // terminates the unrecorded dispatch locally (ASSIGN_TIMEOUT / TASK_FAILED)
-  // without issuing a second delivery receipt, every permitted Builder failover
-  // either has no prior delivery receipt (pre-accept offer TIMEOUT, REJECTED,
-  // or NO_KEY_DELIVERED) or has a verifiable InputUnavailableClaimV1 defended
-  // via MsgRespondDispatchChallenge.input_unavailable_rebuttal.
+  // Once a Builder issues BuilderInputKeyDeliveryReceiptV1 on chunk 0, it MUST
+  // NOT issue a second delivery receipt to a later rank unless it holds a
+  // verifiable InputUnavailableClaimV1 (defended via
+  // MsgRespondDispatchChallenge.input_unavailable_rebuttal) or the prior
+  // attempt was voided by a record rejection or binding change; post-delivery
+  // Worker silence past input_key_delivery_timeout_ms records the dispatch
+  // normally rather than failing over to another rank.
   optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt_a = 4;
   optional BuilderInputKeyDeliveryReceiptV1 delivery_receipt_b = 5;
   optional DispatchTicketV1 ticket_a = 6;
