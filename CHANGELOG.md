@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+### Worker bond against the order (`hub.v1`)
+
+- Add `ServiceParamsV1.worker_bond_order_value_multiple` (29). With k > 0 a
+  Worker serves an order only when its bond in force is at least k times the
+  order's `order_value` (`worker_max + verify_max`); the dispatch record of any
+  other winner is refused as winner ineligible (BOND_INSUFFICIENT). A
+  `LIABILITY_EXHAUSTED` reject of such an order holds, and a TIMEOUT attempt of
+  such a member is not counted as a reject. Zero (the default) leaves the rule
+  off; the upgrade `v0.6.9-worker-bond-multiple` writes the design value 400.
+  The field is framed for every body, so this changes the
+  `TRUEOPEN_HUB_PARAMS_V2` commitment; `shared/params_v1.json` is regenerated.
+  See `docs/PHASE1_CONTRACT.md`, "Funds, delayed actions and takeover".
+
+### Offer-stage input read (`nexus.v1` semantics, no schema change)
+
+- A `DispatchInputRequestV1` whose `dispatch_accept_digest` is ZERO32 asks for
+  the order's input before the ticket is answered. The Builder serves it for
+  the ticket out to the signer of an image, video or speech order, within its
+  input bound, before the accept deadline, at most three times per ticket,
+  with the usual signed `DispatchInputResponseV1` chunks. The Worker refuses an
+  input whose full request it cannot build (its rules or its checker's)
+  `INVALID_TICKET`, counted against no one; a Builder ends an order after
+  `input_refusal_limit` such refusals of Workers that read its input, before
+  anything reaches the chain. No message, field, domain or digest changes;
+  `task/dispatch_offer_input_read_v1.json` (new) publishes a signed request and
+  the rules. See `docs/PHASE1_CONTRACT.md`, "Offer-stage input read".
+
+### Speech generation (`shared.v1`, `nexus.v1` comments)
+
+Text-to-speech profiles, served and audited as image and video profiles are
+(runtime class `DIFFUSION_STEP_SAMPLE_V1`, anchor commitment schema version 3,
+whole-file delivery, Verifier panel). The rules that differ are in
+`docs/ANCHOR_SPEECH_GENERATION_V1.md`. Additive: no message, field, domain or
+parameter changes, and no published digest changes.
+
+- Add `TaskType.TASK_TYPE_SPEECH_GENERATION` (8), accepted only by profiles of
+  runtime class `DIFFUSION_STEP_SAMPLE_V1`, and reserve
+  `TaskType.TASK_TYPE_AUDIO_GENERATION` (9), which no profile accepts. The
+  generation params canonical JSON writes the former as `"SPEECH_GENERATION"`.
+- A speech order's input is a JSON object of `phonemes`, `voice` and `seed`;
+  its W names an input length tier of a registry entry of `kind` `speech`; the
+  delivered file is a canonical 16-bit PCM WAV uploaded as `audio/wav`; the
+  file leaf uses the `AUD1` prefix in a tree sized by the file's sample count.
+- Sampling, the opening and the panel verdict table are unchanged. A speech
+  checker recomputes the whole order and does not read the two recorded
+  sample values.
+- `task/anchor_speech_v1.json` (new): a speech registry entry and its model
+  id, input cases, checker requests and refusals, canonical WAV cases, file
+  audit paths and the generation params of a speech order.
+
 ### Shielded pool (`shield.v1`, `shield.module.v1`, `nexus.v1`)
 
 Adds the privacy shielded pool protocol, Groth16 (BN254) proof binding domains,

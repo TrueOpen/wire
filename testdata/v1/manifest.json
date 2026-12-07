@@ -111,8 +111,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 166213,
-      "sha256": "cc087a5305f4b850ea27132f87bf4a075db4bcba1690ea58c57fe52387368685"
+      "bytes": 166656,
+      "sha256": "d6176862e92307639e3adeb34ca9e2ba1ef5ffbda2944ea368974e0361081625"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -168,6 +168,13 @@
       "contract_section": "Sequence compensation, binding-scoped round acceptors and bounded Session compaction",
       "bytes": 10095,
       "sha256": "54114eeb59ab945bb687521022599c0549fa9d433f50bce792b2edcdb2d3556c"
+    },
+    {
+      "path": "task/dispatch_offer_input_read_v1.json",
+      "origin": "wire",
+      "contract_section": "Offer-stage input read: the signed input request with a ZERO32 accept digest, the Builder's serving rules and the Worker's answers; docs/PHASE1_CONTRACT.md",
+      "bytes": 6457,
+      "sha256": "75bdac1600d57fe4c41bb5dc33a13f29c6cff8a2b18c0de077211b65631aac91"
     },
     {
       "path": "task/dispatch_v1.json",
@@ -386,11 +393,32 @@
       "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
     },
     {
+      "path": "task/anchor_diffusion_reference_v1.json",
+      "origin": "wire",
+      "contract_section": "Reference images in image orders (input form imgvid-ref-v1): input cases, PNG checks, requests and refusals; docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md",
+      "bytes": 62396,
+      "sha256": "114152c191da6ae81ffe111ab845ef3ae76da480b58c23e17b39b1749f6eed06"
+    },
+    {
       "path": "task/anchor_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
       "bytes": 27965,
       "sha256": "f324fe9c17820dc57cfe7ccf7e3c6670b349fbacf762b70ff01513b55a983f44"
+    },
+    {
+      "path": "task/anchor_speech_v1.json",
+      "origin": "wire",
+      "contract_section": "Speech generation: speech registry entry and model ids, order input, checker request and its refusals, canonical WAV, file audit path and fixed generation params",
+      "bytes": 35341,
+      "sha256": "65b2646d1d8c0eb04a907dd589d5f17526a4126319692ce058e81b2e42ac35af"
+    },
+    {
+      "path": "task/anchor_speech_qwen3tts_v1.json",
+      "origin": "wire",
+      "contract_section": "Speech generation, Qwen3-TTS text input forms: registry entries per form, order input rules, checker request and its refusals, weighted length, frame-capped files and the checker's head leaf (from the checker's own rules)",
+      "bytes": 61243,
+      "sha256": "a79c2f3ce8550a7cd716cbe4aafa3fdf72980cda4465653fb1943019a5f535d1"
     },
     {
       "path": "task/anchor_panel_round_v1.json",

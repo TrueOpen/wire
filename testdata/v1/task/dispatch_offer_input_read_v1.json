@@ -1,0 +1,131 @@
+{
+  "schema": "trueopen-dispatch-offer-input-read-v1",
+  "contract_section": "docs/PHASE1_CONTRACT.md \"Offer-stage input read\"",
+  "notes": [
+    "An offer-stage read is a nexus.v1.DispatchInputRequestV1 whose dispatch_accept_digest is 32 zero bytes (ZERO32): the Worker a ticket is out to asks for the order's input before it answers the ticket. Its signing projection, domain and signature are those of every input request; only the value of field 6 differs.",
+    "request is the published accepted-path input request vector of dispatch_v1.json (nexus_v1_dispatchinputrequestv1) with dispatch_accept_digest set to ZERO32 and signed again with the test key below. test_private_key_hex is a test-only key, SHA-256 of the UTF-8 string test_key_seed_utf8; it signs nothing else.",
+    "The Builder answers an offer-stage read with the same signed DispatchInputResponseV1 chunks as the accepted path (input_chunk_assembly in dispatch_v1.json); builder_rules lists when it serves one, worker_answers how the Worker answers the ticket after it."
+  ],
+  "test_key_seed_utf8": "trueopen wire test key: offer-stage input read v1",
+  "test_private_key_hex": "88baec0a9d149b904f64fb434fa4719bf1732ecf39e667d2d39f3a19e2d39fec",
+  "request": {
+    "name": "offer_stage_input_request",
+    "message_name": "nexus.v1.DispatchInputRequestV1",
+    "domain": "TRUEOPEN_DISPATCH_INPUT_REQUEST_V1",
+    "fields": [
+      {
+        "hex": "14bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf",
+        "name": "task_id",
+        "type": "bytes"
+      },
+      {
+        "hex": "6c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa6",
+        "name": "dispatch_ticket_hash",
+        "type": "bytes"
+      },
+      {
+        "fields": [
+          {
+            "hex": "68f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a",
+            "name": "candidate_pool_snapshot_id",
+            "type": "bytes"
+          },
+          {
+            "name": "slot",
+            "type": "uint32",
+            "value": 1
+          },
+          {
+            "name": "slot_version",
+            "type": "uint64",
+            "value": 1
+          },
+          {
+            "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+            "name": "operator_address",
+            "type": "address"
+          }
+        ],
+        "name": "member",
+        "type": "frame"
+      },
+      {
+        "name": "service_authorization_nonce",
+        "type": "uint64",
+        "value": 1
+      },
+      {
+        "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+        "name": "dispatch_accept_digest",
+        "type": "bytes"
+      }
+    ],
+    "protobuf_hex": "0a2014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf12206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa61a570a2068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a10011801222f747275656f70656e3172666a7a3772337538743635746561766835757471756a336b7776736a39383370336a636c7a20012a404110fba3d7d6ec22bd7494ee0b0c937f2d83ce020939ed39b9a8c7e642389f8301a92175aa4ba4b486537479be05cf75b10b62876d0c4864695902fcf7033b3932200000000000000000000000000000000000000000000000000000000000000000",
+    "preimage_hex": "0000000000000022545255454f50454e5f44495350415443485f494e5055545f524551554553545f5631000000000000002014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf00000000000000206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa60000000000000060000000000000002068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a0000000000000004000000010000000000000008000000000000000100000000000000141a642f0e3c3af545e7acbd38b07251b3990914f10000000000000008000000000000000100000000000000200000000000000000000000000000000000000000000000000000000000000000",
+    "digest_hex": "bcb31f61e637563e6cc020be7d69dd3e888c8efdf1d0738fe1c3255a3895e102",
+    "public_key_hex": "0266e943c777720f5615ba6a563a27e5a95d3cb7e58c821b8a5fd3824a2c0e6ff7",
+    "signature_field": 5,
+    "signature_hex": "4110fba3d7d6ec22bd7494ee0b0c937f2d83ce020939ed39b9a8c7e642389f8301a92175aa4ba4b486537479be05cf75b10b62876d0c4864695902fcf7033b39",
+    "accepted_path_vector": "nexus_v1_dispatchinputrequestv1"
+  },
+  "builder_rules": [
+    {
+      "name": "serves",
+      "when": "the ticket named is the one out (not yet answered) to the signer, the signer is its target member, task_id is the ticket's, the Builder's clock is before accept_deadline_ms, the order's task type is IMAGE_GENERATION, VIDEO_GENERATION or SPEECH_GENERATION, input_size_bytes is within the Builder's offer-stage bound, and fewer than 3 offer-stage reads were served for the ticket",
+      "serve": true
+    },
+    {
+      "name": "another_worker",
+      "when": "the signer is not the ticket's target",
+      "serve": false
+    },
+    {
+      "name": "ticket_answered",
+      "when": "the ticket was accepted, rejected, timed out, voided or revoked",
+      "serve": false
+    },
+    {
+      "name": "past_deadline",
+      "when": "the Builder's clock is at or past accept_deadline_ms",
+      "serve": false
+    },
+    {
+      "name": "other_task_type",
+      "when": "the order is not an image, video or speech order",
+      "serve": false
+    },
+    {
+      "name": "input_too_large",
+      "when": "input_size_bytes is above the Builder's offer-stage bound",
+      "serve": false
+    },
+    {
+      "name": "reads_used_up",
+      "when": "3 offer-stage reads were already served for the ticket",
+      "serve": false
+    }
+  ],
+  "worker_answers": [
+    {
+      "name": "input_refused",
+      "when": "the input matches input_hash and input_size_bytes, and the Worker's input rules or its step checker's give no full request",
+      "answer": "DispatchRejectV1 INVALID_TICKET"
+    },
+    {
+      "name": "input_not_the_orders",
+      "when": "the bytes served do not match the ticket's input_hash and input_size_bytes",
+      "answer": "DispatchRejectV1 INVALID_TICKET"
+    },
+    {
+      "name": "input_good",
+      "when": "the input gives a full request",
+      "answer": "DispatchAcceptV1; the bytes read may stand for the accepted path's input"
+    },
+    {
+      "name": "no_answer_in_time",
+      "when": "the Builder serves no offer-stage read, or the read or the check does not finish within the accept window",
+      "answer": "as without the read: the Worker's other checks decide"
+    }
+  ]
+}
