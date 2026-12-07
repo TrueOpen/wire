@@ -48,6 +48,9 @@ Pull requests are checked for breaking changes against `main`. See
 - [Diffusion step sampling](docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md): image
   and video generation profiles, orders priced in work units, whole-file
   delivery and anchor commitment schema version 3.
+- [Speech generation](docs/ANCHOR_SPEECH_GENERATION_V1.md): text-to-speech
+  profiles under the same audit; phoneme input, input length tiers and
+  canonical WAV delivery.
 - `release`: release manifest policy. A release is cut by pushing a `v*` tag;
   see [release/README.md](release/README.md) and [VERSIONING.md](VERSIONING.md).
 

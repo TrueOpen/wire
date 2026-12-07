@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Speech generation (`shared.v1`, `nexus.v1` comments)
+
+Text-to-speech profiles, served and audited as image and video profiles are
+(runtime class `DIFFUSION_STEP_SAMPLE_V1`, anchor commitment schema version 3,
+whole-file delivery, Verifier panel). The rules that differ are in
+`docs/ANCHOR_SPEECH_GENERATION_V1.md`. Additive: no message, field, domain or
+parameter changes, and no published digest changes.
+
+- Add `TaskType.TASK_TYPE_SPEECH_GENERATION` (8), accepted only by profiles of
+  runtime class `DIFFUSION_STEP_SAMPLE_V1`, and reserve
+  `TaskType.TASK_TYPE_AUDIO_GENERATION` (9), which no profile accepts. The
+  generation params canonical JSON writes the former as `"SPEECH_GENERATION"`.
+- A speech order's input is a JSON object of `phonemes`, `voice` and `seed`;
+  its W names an input length tier of a registry entry of `kind` `speech`; the
+  delivered file is a canonical 16-bit PCM WAV uploaded as `audio/wav`; the
+  file leaf uses the `AUD1` prefix in a tree sized by the file's sample count.
+- Sampling, the opening and the panel verdict table are unchanged. A speech
+  checker recomputes the whole order and does not read the two recorded
+  sample values.
+- `task/anchor_speech_v1.json` (new): a speech registry entry and its model
+  id, input cases, checker requests and refusals, canonical WAV cases, file
+  audit paths and the generation params of a speech order.
+
 ## v0.6.3
 
 ### Image and video generation: anchor commitment schema version 3
