@@ -12,6 +12,10 @@ requires them to be bit for bit equal. Who checks what, and how a recomputed
 step is compared, is the step checker's (`ivc`) business; this page fixes what
 the chain, the Builders, the SDK and the Workers exchange.
 
+Speech generation (`SPEECH_GENERATION`, task type 8) uses the same profile
+class, order, receipt, opening and panel; what differs for it is in
+`docs/ANCHOR_SPEECH_GENERATION_V1.md`.
+
 ```
 order: max_output_tokens = W (work units of the chosen spec)
   -> Worker generates; commits the Merkle root of the denoiser outputs and the file
