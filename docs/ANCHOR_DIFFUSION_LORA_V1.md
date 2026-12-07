@@ -141,8 +141,24 @@ directory:
 | Call | Answer |
 |---|---|
 | `PUT /v1/loras/{sha256}` with the canonical file as the body, `Authorization: Bearer <upload token>` and `X-Lora-Checked-Registrations: <hex>[,<hex>...]` | `200 {"sha256", "size", "checked": [...]}`. The store refuses a body whose SHA-256 is not the path (`400`), above 402653184 bytes (`413`), without the token (`401`). `checked` names the registration hashes (model ids, 64 hex) of the entries the uploader checked the file against with the full rules of section 3; an upload of the same bytes adds to the list |
-| `GET /v1/loras/{sha256}` | `200` with the bytes, or `404` |
-| `GET /v1/loras/{sha256}/meta` | `200 {"sha256", "size", "checked"}`, or `404` |
+| `GET /v1/loras/{sha256}` with a signed read (below), `X-Lora-Model-Id` and `X-Lora-Profile-Version` | `200` with the bytes, or `404`; `401` without a signed read or the upload token, `403` when the reader does not serve the profile or the file was not checked against its registration |
+| `GET /v1/loras/{sha256}/meta`, signed the same way (method `/nexus.v1.LoraStore/GetLoraMeta`) | `200 {"sha256", "size", "checked"}`, or `404` |
+
+A read is served only to a Cortex that serves the profile: the request carries
+`X-Trueopen-Request-Auth`, base64url (no padding) of the JSON form of the
+task-data CORTEX_SERVICE request authentication (`schema_version`, `chain_id`,
+`builder_operator_address` = the store's Builder, `rpc_method`
+`/nexus.v1.LoraStore/GetLoraFile`, `body_digest`, `requester_address`,
+`service_authorization_nonce`, `request_nonce`, `expiry_height`, `signature`,
+the byte fields as lowercase hex), signed with the requester's current service
+key over the task-data request digest. `body_digest` is SHA-256 of the UTF-8
+text `TRUEOPEN_LORA_FETCH_V1\n<rpc_method>\n<sha256>\n<model id>\n<profile version>`
+(hashes as 64 lowercase hex, the version in decimal). The store checks the
+signature, nonce and expiry against the chain, that the file's `checked` list
+holds the profile's registration hash, and that the requester declared support
+for the model (`ModelSupport.declared_support`: Worker or Auditor). The store
+also bounds transfers (in flight, per reader, a minimum rate) and what one
+uploader (`X-Lora-Uploader`) may hold and upload per hour.
 
 The upload is the platform API's (`POST /v1/loras`): it converts the user's file
 to the canonical form, checks it against the entry the user names, and uploads it
@@ -164,6 +180,17 @@ it, and generates. It serves every file it used at its data endpoint,
 `/opening/` (the same endpoint and rule as the opening and the input), **until
 the audit of every task that used it is final**.
 
+The Worker serves `<base>/lora/{sha256}` and `<base>/input/{task id}` only to
+the task's panel members: the read carries `X-Trueopen-Request-Auth` as in 5.1,
+with `builder_operator_address` the Worker, `rpc_method`
+`/cortex.v1.WorkerData/GetLora` or `/cortex.v1.WorkerData/GetInput`,
+`X-Trueopen-Task-Id` naming the task, and `body_digest` SHA-256 of
+`TRUEOPEN_WORKER_DATA_V1\n<rpc_method>\n<task id>\n<name>` (`name` the file's
+hash, or the task id for the input). The requester must be a member of a panel
+round of the task's audit, and a LoRA must be one the task's order named. The
+opening stays public. The input holds the prompt and any reference photo or
+voice profile, and the file can reproduce a likeness, so neither is public.
+
 ### 5.4 Panel member
 
 A new check between the base document's check 3 (opening) and 4: for each LoRA
@@ -177,7 +204,10 @@ the entry: abstain `REQUEST_INVALID` (the Builder should not have dispatched it)
 ### 5.5 Retention
 
 The store keeps a file at least until the last task naming it is final; a user
-who deletes a LoRA only stops new orders from naming it. The Worker keeps what it
+who deletes a LoRA only stops new orders from naming it. The dispatch Builder
+records each dispatched task against the files it names and may delete a file
+once every such task is final plus a margin, or a file no task named some time
+after its upload. The Worker keeps what it
 used until the audits are final; a panel member may delete after it voted. A LoRA
 can reproduce a person's likeness: the uploader states it has the right to use
 the file; encryption would not help, since every reader needs the plain weights.
