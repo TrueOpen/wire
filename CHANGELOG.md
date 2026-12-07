@@ -15,6 +15,20 @@
   `TRUEOPEN_HUB_PARAMS_V2` commitment; `shared/params_v1.json` is regenerated.
   See `docs/PHASE1_CONTRACT.md`, "Funds, delayed actions and takeover".
 
+### Offer-stage input read (`nexus.v1` semantics, no schema change)
+
+- A `DispatchInputRequestV1` whose `dispatch_accept_digest` is ZERO32 asks for
+  the order's input before the ticket is answered. The Builder serves it for
+  the ticket out to the signer of an image, video or speech order, within its
+  input bound, before the accept deadline, at most three times per ticket,
+  with the usual signed `DispatchInputResponseV1` chunks. The Worker refuses an
+  input whose full request it cannot build (its rules or its checker's)
+  `INVALID_TICKET`, counted against no one; a Builder ends an order after
+  `input_refusal_limit` such refusals of Workers that read its input, before
+  anything reaches the chain. No message, field, domain or digest changes;
+  `task/dispatch_offer_input_read_v1.json` (new) publishes a signed request and
+  the rules. See `docs/PHASE1_CONTRACT.md`, "Offer-stage input read".
+
 ### Speech generation (`shared.v1`, `nexus.v1` comments)
 
 Text-to-speech profiles, served and audited as image and video profiles are

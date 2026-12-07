@@ -249,7 +249,11 @@ entry's form before it looks at W.
 The dispatch Builder dispatches an order only when it has a request, the
 input is valid (section 3) and the timeout found for W covers generation,
 upload, check and inclusion, as in the base contract. A Worker that receives
-an order with no request rejects it with `INVALID_TICKET`.
+an order with no request rejects it with `INVALID_TICKET`; as in the base
+contract it reads the input before it accepts (offer-stage read) and refuses
+an input whose request it cannot build, by its own rules or its checker's,
+with `INVALID_TICKET` as well. A voice profile (about 11 KB) and the longest
+text fit in any accept window.
 
 As in the base contract the request is never hashed, so its JSON form is
 free; the vectors write it in checker canonical JSON.

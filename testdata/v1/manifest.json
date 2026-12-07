@@ -170,6 +170,13 @@
       "sha256": "54114eeb59ab945bb687521022599c0549fa9d433f50bce792b2edcdb2d3556c"
     },
     {
+      "path": "task/dispatch_offer_input_read_v1.json",
+      "origin": "wire",
+      "contract_section": "Offer-stage input read: the signed input request with a ZERO32 accept digest, the Builder's serving rules and the Worker's answers; docs/PHASE1_CONTRACT.md",
+      "bytes": 6457,
+      "sha256": "75bdac1600d57fe4c41bb5dc33a13f29c6cff8a2b18c0de077211b65631aac91"
+    },
+    {
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
