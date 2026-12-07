@@ -393,6 +393,13 @@
       "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
     },
     {
+      "path": "task/anchor_diffusion_reference_v1.json",
+      "origin": "wire",
+      "contract_section": "Reference images in image orders (input form imgvid-ref-v1): input cases, PNG checks, requests and refusals; docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md",
+      "bytes": 62396,
+      "sha256": "114152c191da6ae81ffe111ab845ef3ae76da480b58c23e17b39b1749f6eed06"
+    },
+    {
       "path": "task/anchor_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
