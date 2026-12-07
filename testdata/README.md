@@ -87,6 +87,13 @@ REJECT reveal with an unjudged position and an abstention. Values above 2^53
 in these files are decimal strings. See
 `docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md`.
 
+`v1/task/anchor_speech_v1.json` publishes speech generation under the same
+commitment schema version: a registry with a speech entry, order input cases
+(valid, and one per rejection rule in the contract's order), the checker
+request with one case per refusal, canonical WAV files, the delivered file's
+audit path in a tree sized by the file's sample count, and the fixed
+generation parameters. See `docs/ANCHOR_SPEECH_GENERATION_V1.md`.
+
 ## Integers above 2^53
 
 JSON numbers in these files are exact decimal integers, and some exceed 2^53,

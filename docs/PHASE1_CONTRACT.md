@@ -151,6 +151,24 @@ orders do not consume delegated cap. CLOSE stops new dispatch and waits for admi
 it may replace an AMOUNT request. Maturity transfers only currently available
 funds. Lifecycle expiry uses the same delayed CLOSE/refund path.
 
+Worker bond against the order: with Hub `ServiceParamsV1`
+`worker_bond_order_value_multiple` (field 29) at k > 0, a Worker may be the
+recorded winner of an order only when its bond in force (the effective active
+bond of the current epoch, the bond the tier floor reads) is at least k times the
+order's `order_value` (`worker_max + verify_max`). The product is taken without
+overflow; one that does not fit in a uint64 exceeds every bond. A record naming
+any other winner is refused as winner ineligible with reason BOND_INSUFFICIENT.
+The rule holds in both admission modes, so while k > 0 a Worker with no bond
+serves no order; Verifier duties are not affected. A Worker refuses such an offer
+with `LIABILITY_EXHAUSTED`: the chain checks the claim at record height, and a
+bond in force below k times the order value makes it hold (a Worker with no
+bond row has a bond of zero). The dispatch Builder offers no ticket to such a
+member: its ticket times out unsent, and the chain does not count a TIMEOUT
+attempt of a member whose bond in force is below k times the order value as a
+reject. An omission challenge for such a member fails, since it could not take
+the duty. Zero leaves the rule off and is the default; the upgrade
+`v0.6.9-worker-bond-multiple` writes the design value 400.
+
 Key rotation, CLEAR, restrictive cap/expiry changes and CancelOrder register
 pending changes. Same-key nonrestrictive renewal can apply immediately. Preserve
 cumulative spent across all key changes. At the delayed height, cancellation of
@@ -536,6 +554,38 @@ persisted verifier_value_evidence_window_closed_height before round
 finalization; its close index rebuilds when close is present and closed is
 absent. Double-dispatch windows use the signed record's bound_change_height,
 never mutable session state.
+
+Offer-stage input read: a `DispatchInputRequestV1` whose
+`dispatch_accept_digest` is 32 zero bytes (ZERO32) asks for the order's input
+before the ticket is answered. No accept digest is ZERO32, so the two kinds of
+request never collide; the signing projection, domain, service key and nonce
+rules are those of every input request. A Builder serves it only for the
+ticket it has out to the signing Cortex (the signer is the ticket's target, the
+request's `task_id` is the ticket's, the ticket is unanswered and the Builder's
+clock is before `accept_deadline_ms`), only for an `IMAGE_GENERATION`,
+`VIDEO_GENERATION` or `SPEECH_GENERATION` order whose `input_size_bytes` is
+within its local offer-stage bound, and at most three times per ticket. It
+answers with the same signed `DispatchInputResponseV1` chunks as after an
+accept; anything else it refuses without answering, and a Cortex treats no
+answer as no read. The Worker checks the bytes against the ticket's
+`input_hash` and `input_size_bytes`, then builds the order's full request
+with its own input rules and its step checker's. When there is none, or the
+bytes are not the order's input, it rejects the ticket with `INVALID_TICKET`;
+otherwise it accepts, and may use the bytes read as the accepted input. A read
+or check that does not finish within the accept window changes nothing: the
+Worker answers as it would without it. The read must therefore fit in the
+window the Builder gives (RTT plus the network's accept margin): a margin of a
+few seconds covers the registered inputs (a 3,000,000-byte reference PNG is
+about 4 MB of JSON). `INVALID_TICKET` is the dispatch Builder's fault and is
+counted against no Worker, on chain or by a Builder. Once
+`input_refusal_limit` Workers (a Builder-local setting, 2 by default) that read
+an order's input refused it `INVALID_TICKET`, the Builder ends the order without
+a winner: its rules and the Workers' disagree. Nothing reaches the chain, the
+order's funds stay unreserved and the order's sequence is not consumed. The
+Worker sees the input of an order it is offered a little earlier than one it
+wins; it sees no input of an order it is not offered.
+`task/dispatch_offer_input_read_v1.json` publishes a signed offer-stage request,
+the Builder's serving rules and the Worker's answers.
 
 ## Event routing and gap recovery
 
