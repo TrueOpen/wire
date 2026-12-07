@@ -151,6 +151,24 @@ orders do not consume delegated cap. CLOSE stops new dispatch and waits for admi
 it may replace an AMOUNT request. Maturity transfers only currently available
 funds. Lifecycle expiry uses the same delayed CLOSE/refund path.
 
+Worker bond against the order: with Hub `ServiceParamsV1`
+`worker_bond_order_value_multiple` (field 29) at k > 0, a Worker may be the
+recorded winner of an order only when its bond in force (the effective active
+bond of the current epoch, the bond the tier floor reads) is at least k times the
+order's `order_value` (`worker_max + verify_max`). The product is taken without
+overflow; one that does not fit in a uint64 exceeds every bond. A record naming
+any other winner is refused as winner ineligible with reason BOND_INSUFFICIENT.
+The rule holds in both admission modes, so while k > 0 a Worker with no bond
+serves no order; Verifier duties are not affected. A Worker refuses such an offer
+with `LIABILITY_EXHAUSTED`: the chain checks the claim at record height, and a
+bond in force below k times the order value makes it hold (a Worker with no
+bond row has a bond of zero). The dispatch Builder offers no ticket to such a
+member: its ticket times out unsent, and the chain does not count a TIMEOUT
+attempt of a member whose bond in force is below k times the order value as a
+reject. An omission challenge for such a member fails, since it could not take
+the duty. Zero leaves the rule off and is the default; the upgrade
+`v0.6.9-worker-bond-multiple` writes the design value 400.
+
 Key rotation, CLEAR, restrictive cap/expiry changes and CancelOrder register
 pending changes. Same-key nonrestrictive renewal can apply immediately. Preserve
 cumulative spent across all key changes. At the delayed height, cancellation of
