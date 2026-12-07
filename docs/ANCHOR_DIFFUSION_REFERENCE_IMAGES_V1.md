@@ -103,7 +103,11 @@ that also reads ancillary chunks, and refuses some malformed ones (an empty
 `gAMA`, a short `pHYs`, a `tRNS` of the wrong length, a `zTXt` with an unknown
 compression method, text or ICC data inflating past 1 MiB). An order whose
 reference the Task Builder and the Worker accept but the checker refuses would
-time out an honest Worker, so the contract admits no other chunk at all. A
+time out an honest Worker, so the contract admits no other chunk at all. The
+Worker also reads the input before it accepts (`PHASE1_CONTRACT.md`,
+"Offer-stage input read") and has its step checker build the request: should
+the rules still disagree, it refuses the order `INVALID_TICKET` rather than
+accepting it. A
 client re-encodes an image into this form before it signs the order (any PNG
 encoder writing only the three chunks will do; the API does it for uploads).
 
