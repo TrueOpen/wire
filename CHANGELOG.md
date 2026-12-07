@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Worker bond against the order (`hub.v1`)
+
+- Add `ServiceParamsV1.worker_bond_order_value_multiple` (29). With k > 0 a
+  Worker serves an order only when its bond in force is at least k times the
+  order's `order_value` (`worker_max + verify_max`); the dispatch record of any
+  other winner is refused as winner ineligible (BOND_INSUFFICIENT). A
+  `LIABILITY_EXHAUSTED` reject of such an order holds, and a TIMEOUT attempt of
+  such a member is not counted as a reject. Zero (the default) leaves the rule
+  off; the upgrade `v0.6.9-worker-bond-multiple` writes the design value 400.
+  The field is framed for every body, so this changes the
+  `TRUEOPEN_HUB_PARAMS_V2` commitment; `shared/params_v1.json` is regenerated.
+  See `docs/PHASE1_CONTRACT.md`, "Funds, delayed actions and takeover".
+
 ### Speech generation (`shared.v1`, `nexus.v1` comments)
 
 Text-to-speech profiles, served and audited as image and video profiles are
