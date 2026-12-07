@@ -400,11 +400,11 @@
       "sha256": "65b2646d1d8c0eb04a907dd589d5f17526a4126319692ce058e81b2e42ac35af"
     },
     {
-      "path": "task/anchor_speech_qwen_v1.json",
+      "path": "task/anchor_speech_qwen3tts_v1.json",
       "origin": "wire",
-      "contract_section": "Speech generation, Qwen3-TTS text input forms: registry entries per form, order input rules, checker request and its refusals, weighted length",
-      "bytes": 87249,
-      "sha256": "e956a8f4b465e7033179d8ec4a28abb0d1adf62d8d9aadb9808df0cedd29937f"
+      "contract_section": "Speech generation, Qwen3-TTS text input forms: registry entries per form, order input rules, checker request and its refusals, weighted length, frame-capped files and the checker's head leaf (from the checker's own rules)",
+      "bytes": 61243,
+      "sha256": "a79c2f3ce8550a7cd716cbe4aafa3fdf72980cda4465653fb1943019a5f535d1"
     },
     {
       "path": "task/anchor_panel_round_v1.json",

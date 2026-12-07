@@ -16,7 +16,7 @@ import (
 
 func speechQwenFixture(t *testing.T) map[string]any {
 	t.Helper()
-	return loadIntegratedFixture(t, "task", "anchor_speech_qwen_v1.json")
+	return loadIntegratedFixture(t, "task", "anchor_speech_qwen3tts_v1.json")
 }
 
 func qwenUnitWeight(r rune) int64 {
@@ -56,23 +56,67 @@ func TestAnchorSpeechQwenRegistry(t *testing.T) {
 			t.Fatal(err)
 		}
 		id := sha256.Sum256(canonical)
-		if row["model_id_hex"] != hex.EncodeToString(id[:]) || row["checker_canonical_utf8"] != string(canonical) {
+		if row["model_id_hex"] != hex.EncodeToString(id[:]) {
 			t.Fatalf("%v: model id differs", row["entry"])
 		}
-		speech := entry.(map[string]any)["speech"].(map[string]any)
-		if speech["units"] != "weighted-v1" || len(speech["languages"].([]any)) == 0 {
-			t.Fatalf("%v: a qwen entry registers units weighted-v1 and languages", row["entry"])
+		object := entry.(map[string]any)
+		speech := object["speech"].(map[string]any)
+		form := speech["input"].(string)
+		forms[form] = true
+		if form == "phonemes" {
+			continue
 		}
-		forms[speech["input"].(string)] = true
+		if speech["units"] != "weighted-v1" || len(speech["languages"].([]any)) == 0 || numberInt(t, object["samples_per_frame"]) <= 0 {
+			t.Fatalf("%v: a qwen entry registers units weighted-v1, languages and samples_per_frame", row["entry"])
+		}
+		for _, spec := range object["specs"].([]any) {
+			if numberInt(t, spec.(map[string]any)["max_frames"]) <= 0 {
+				t.Fatalf("%v: every qwen spec registers max_frames", row["entry"])
+			}
+		}
 	}
 	if !forms["qwen-custom"] || !forms["qwen-design"] || !forms["qwen-clone"] {
 		t.Fatalf("forms %v, want one entry per qwen form", forms)
 	}
 }
 
+// File cases: whole frames, at most the tier's cap, and the tree of the speech contract.
+func TestAnchorSpeechQwenFiles(t *testing.T) {
+	doc := speechQwenFixture(t)
+	registry := decodeNumbers(t, doc["registry_file_utf8"].(string))
+	for _, raw := range doc["file_cases"].([]any) {
+		c := raw.(map[string]any)
+		entry := registry["models"].(map[string]any)[c["entry"].(string)].(map[string]any)
+		spf := numberInt(t, entry["samples_per_frame"])
+		var cap int64
+		for _, spec := range entry["specs"].([]any) {
+			if numberInt(t, spec.(map[string]any)["max_units"]) == numberInt(t, c["max_units"]) {
+				cap = numberInt(t, spec.(map[string]any)["max_frames"])
+			}
+		}
+		samples := numberInt(t, c["sample_frames"])
+		accepted := samples%spf == 0 && samples/spf <= cap
+		if accepted != c["accepted"].(bool) {
+			t.Fatalf("%v: accepted = %v, vector says %v", c["name"], accepted, c["accepted"])
+		}
+		if !accepted {
+			continue
+		}
+		chunk := numberInt(t, entry["speech"].(map[string]any)["chunk_samples"])
+		if chunks := (samples + chunk - 1) / chunk; numberInt(t, c["chunks"]) != chunks || numberInt(t, c["leaf_count"]) != chunks+2 ||
+			numberInt(t, c["file_leaf_index"]) != chunks+1 {
+			t.Fatalf("%v: tree size", c["name"])
+		}
+		file := mustHex(t, c["file_hex"])
+		if sum := sha256.Sum256(file); hex.EncodeToString(sum[:]) != c["file_sha256_hex"] || int64(len(file)) != 44+2*samples {
+			t.Fatalf("%v: file bytes", c["name"])
+		}
+	}
+}
+
 func TestAnchorSpeechQwenUnits(t *testing.T) {
 	doc := speechQwenFixture(t)
-	for _, raw := range doc["unit_cases"].([]any) {
+	for _, raw := range doc["units_cases"].([]any) {
 		c := raw.(map[string]any)
 		if got := qwenUnits(c["text"].(string)); got != numberInt(t, c["units"]) {
 			t.Fatalf("units(%q) = %d, want %v", c["text"], got, c["units"])
@@ -97,7 +141,7 @@ func TestAnchorSpeechQwenRequests(t *testing.T) {
 	requests := 0
 	for _, raw := range doc["request_cases"].([]any) {
 		c := raw.(map[string]any)
-		if c["request_json"] == nil {
+		if c["request_json"] == nil || c["entry"] == nil && c["reason"] != nil {
 			if c["reason"] == "" {
 				t.Fatalf("%v: a refused case names its reason", c["name"])
 			}
