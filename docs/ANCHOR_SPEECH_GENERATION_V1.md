@@ -18,7 +18,7 @@ What differs:
 |---|---|---|
 | Task type | `IMAGE_GENERATION` (5), `VIDEO_GENERATION` (7) | `SPEECH_GENERATION` (8) |
 | Registry entry | `kind` `image` or `video`; specs by width, height, frames, steps | `kind` `speech`; specs by input length tier (section 2) |
-| Order input | prompt, negative prompt, seed, guidance | phonemes, voice, seed (section 3) |
+| Order input | prompt, negative prompt, seed, guidance | by the entry's input form: phonemes, voice, seed; or text, language and the members of a Qwen3-TTS form (section 3) |
 | Delivered file | PNG or MP4 | canonical WAV, media type `audio/wav` (section 5) |
 | Leaf prefix and tree size | `IVC1`; fixed by the spec | `AUD1`; fixed by the file's sample count (section 5) |
 | What a panel member recomputes | two sampled denoising steps and the decode | the whole order (section 7) |
@@ -63,15 +63,26 @@ as every entry (base section 3). Three members are read outside the checker:
 
 - `kind`: `"speech"`.
 - `speech`: an object with
-  - `input`: `"phonemes"`, the input form of section 3. Other forms are
-    reserved;
+  - `input`: the input form of section 3: `"phonemes"`, `"qwen-custom"`,
+    `"qwen-design"` or `"qwen-clone"`. Other forms are reserved;
   - `sample_rate`, `channels`: positive integers, those of the delivered WAV;
   - `chunk_samples`: a positive integer, the number of sample frames one PCM
     chunk leaf commits to (section 5);
-  - `voices`: a non-empty array of distinct non-empty strings, the voices an
-    order may name;
-  - `alphabet`: a non-empty string; an order's `phonemes` may contain only
-    code points that occur in it.
+  - `voices`: an array of distinct non-empty strings, the voices an order may
+    name: non-empty for `phonemes` and `qwen-custom`, empty or absent for
+    `qwen-design` and `qwen-clone`;
+  - `alphabet` (`phonemes` only): a non-empty string; an order's `phonemes`
+    may contain only code points that occur in it;
+  - for the three `qwen-*` forms: `units`, `"weighted-v1"`; `languages`, a
+    non-empty array of distinct non-empty strings, the languages an order may
+    name; `instruct_max_units`, a positive integer, the longest `instruct` in
+    units;
+  - for `qwen-clone` in addition: `spk_emb_dim` (positive integer, values of
+    the speaker embedding), `spk_emb_abs_max` (positive integer, the largest
+    magnitude of a value), `codebook_size` (positive integer, every reference
+    code is below it), `ref_frames` (`[min, max]`, 0 < min <= max, the
+    reference length in frames of 16 codes) and `ref_text_max_units`
+    (positive integer, the longest reference transcript in units).
 - `specs`: each spec has `max_units` (a positive integer, unique within the
   entry), `batch_cap` and, when it is open, `work_units` (W, a positive
   integer, unique within the entry). W is the batch-1 time on the registered
@@ -82,9 +93,24 @@ A speech entry has no `calls_per_step`, and its specs have no `width`,
 `height`, `frames` or `steps`.
 
 The length of an input in units, for `input = "phonemes"`, is the number of
-Unicode code points of `phonemes`.
+Unicode code points of `phonemes`. For a `qwen-*` form it is the weighted
+length of `text` (`units = "weighted-v1"`): the sum over its code points, with
+no normalisation, of
+
+| Weight | Code points |
+|---|---|
+| 3 | decimal digits U+0030..U+0039 and U+FF10..U+FF19; Han U+3400..U+4DBF, U+4E00..U+9FFF, U+F900..U+FAFF, U+20000..U+3FFFF |
+| 2 | kana U+3040..U+30FF, U+31F0..U+31FF, U+FF66..U+FF9F; Hangul U+AC00..U+D7AF, U+1100..U+11FF, U+3130..U+318F |
+| 1 | every other code point |
+
+`instruct_max_units` and `ref_text_max_units` are in the same units.
 
 ## 3. Input
+
+The input form is the `speech.input` of the entry whose model id is the
+profile's `registration_hash`; every reader parses the input by that form.
+
+### 3.1 Phonemes
 
 The order input is one UTF-8 JSON object with exactly three members:
 
@@ -112,6 +138,65 @@ never re-encoded. It is refused for the first rule it breaks, in this order:
 These rules need no registry. The rules that need one are part of building
 the request (section 4).
 
+### 3.2 Qwen3-TTS text forms
+
+The order input is one UTF-8 JSON object. Every member is a string except
+`voice_prompt`, an object whose members are strings.
+
+| Form | Required members | Optional |
+|---|---|---|
+| `qwen-custom` (CustomVoice) | `text`, `language`, `voice`, `seed` | `instruct` (a style instruction) |
+| `qwen-design` (VoiceDesign) | `text`, `language`, `instruct` (the voice description), `seed` | |
+| `qwen-clone` (Base, voice cloning) | `text`, `language`, `voice_prompt`, `seed` | |
+
+`seed` is as in section 3.1. `voice_prompt` is the voice profile the signer
+computed from a reference recording before signing; the Worker and the panel
+read it as signed and run no resampler, spectrogram or audio encoder. It is
+exactly `{"mode": "icl", "spk_emb", "ref_codes", "ref_text"}` or
+`{"mode": "xvec", "spk_emb"}`:
+
+- `spk_emb`: canonical standard base64 (RFC 4648 section 4: alphabet
+  `A-Z a-z 0-9 + /`, `=` padding, no whitespace, unused bits zero) of the
+  speaker embedding, little-endian bf16 values;
+- `ref_codes` (`icl`): canonical standard base64 of the reference codes,
+  little-endian u16, frame-major: code `c` of frame `t` at index `16 t + c`;
+- `ref_text` (`icl`): what the reference recording says.
+
+The input is refused for the first rule it breaks, in this order:
+
+1. `invalid_utf8`, `not_json`, `not_object` as in section 3.1.
+2. `duplicate_key`: a member name appears twice in any object, at any depth.
+3. `unknown_key`, then `missing_key`, for the members of the form.
+4. `wrong_type`: a member other than `voice_prompt` is not a string, or
+   `voice_prompt` is not an object.
+5. `voice_prompt_malformed`: a member of `voice_prompt` is not a string.
+6. `invalid_utf8`: an escape in any string, a `voice_prompt` member name
+   included, decodes to an unpaired surrogate.
+7. `text_empty`, then `voice_empty`, then `instruct_empty` (for the members
+   present), then `seed_format`, then `seed_range`. An empty `language` is
+   not an input rule; it is refused as not registered (section 4).
+8. `control_character`: `text`, `instruct` or `voice_prompt.ref_text`
+   contains U+0000..U+001F other than tab, line feed and carriage return, or
+   U+007F.
+9. `reserved_sequence`: one of those three contains `<|` or `|>` (the model's
+   prompt template marks its control tokens with them).
+10. `voice_prompt_malformed`: `mode` is neither `icl` nor `xvec`, or the
+    members are not exactly those of the mode.
+11. `ref_text_empty`: `icl` with an empty `ref_text`.
+12. `spk_emb_encoding`: `spk_emb` is not canonical base64 of a non-empty,
+    even number of bytes.
+13. `spk_emb_not_finite`: a value of `spk_emb` is NaN or infinite.
+14. `ref_codes_encoding` (`icl`): `ref_codes` is not canonical base64 of a
+    non-empty multiple of 32 bytes.
+
+A clone input carries a voice profile from which anyone holding the input can
+reproduce the voice: the reference codes decode to speech close to the
+recording with the public codec, and the embedding drives the public Base
+model. The order input reaches the dispatch Builder, the Worker and, for an
+audited task, the panel. Each of them must delete a clone input when its
+retention for the task ends (base contract sections 6 and 7) and must not use
+it otherwise. The chain cannot enforce this; admission terms do.
+
 ## 4. Order and full checker request
 
 The order is that of base section 4.1 with `task_type = SPEECH_GENERATION`;
@@ -127,7 +212,8 @@ the same rule:
 | `model` | the name of the registry entry whose model id is the profile's `registration_hash` |
 | `max_units` | the `max_units` of the spec of that entry whose `work_units` equals the order's W |
 | `request_id` | the 64 lowercase hex characters of `task_id`, without `0x` |
-| `phonemes`, `voice` | the input |
+| `phonemes`, `voice` | the input (`phonemes` form) |
+| `text`, `language`, and `voice`, `instruct`, `voice_prompt` when the input has them | the input, as decoded (`qwen-*` forms); `voice_prompt` with its strings as signed |
 | `seed` | the input's decimal string, as a JSON integer |
 
 A task has no request for the first of these that holds, in this order:
@@ -136,13 +222,25 @@ A task has no request for the first of these that holds, in this order:
 2. `spec_does_not_match_task_type`: the task type is `SPEECH_GENERATION` and
    the entry's `kind` is not `speech`, or the task type is `IMAGE_GENERATION`
    or `VIDEO_GENERATION` and the entry's `kind` is `speech`.
-3. `voice_not_registered`: `voice` is not one of `speech.voices`.
-4. `phoneme_not_in_alphabet`: `phonemes` contains a code point that does not
-   occur in `speech.alphabet`.
-5. `length_not_in_spec`: the input's length in units is greater than the
+3. For `phonemes`: `voice_not_registered`, `voice` is not one of
+   `speech.voices`; then `phoneme_not_in_alphabet`, `phonemes` contains a
+   code point that does not occur in `speech.alphabet`.
+   For a `qwen-*` form: `language_not_registered`, `language` is not one of
+   `speech.languages`; `voice_not_registered` (`qwen-custom`), `voice` is not
+   one of `speech.voices`; `instruct_too_long`, `instruct` is longer than
+   `instruct_max_units`; then for `qwen-clone`, in order: `spk_emb_dim`, the
+   embedding does not have `spk_emb_dim` values; `spk_emb_out_of_range`, a
+   value has a magnitude above `spk_emb_abs_max`; and for `icl`
+   `ref_text_too_long` (longer than `ref_text_max_units`),
+   `ref_frames_out_of_range` (frames outside `ref_frames`),
+   `ref_codes_out_of_range` (a code not below `codebook_size`).
+4. `length_not_in_spec`: the input's length in units is greater than the
    spec's `max_units`, or another open spec of the entry has a smaller
    `max_units` that is still at least the length. An order therefore always
    names the smallest open spec that fits its input.
+
+The input rules of section 3 come first: a reader parses the input by the
+entry's form before it looks at W.
 
 The dispatch Builder dispatches an order only when it has a request, the
 input is valid (section 3) and the timeout found for W covers generation,
@@ -240,6 +338,11 @@ PASS, and a REJECT reveal marks both NO_VERDICT. UNAVAILABLE and an abstention
 carry none, as in the base contract.
 
 ## 8. Vectors
+
+`testdata/v1/task/anchor_speech_qwen_v1.json`: the `qwen-*` forms of sections
+2 to 4: a registry with one entry per form, input cases (valid, and one per
+rule of section 3.2), request cases (one per refusal of section 4) and weighted
+length cases.
 
 `testdata/v1/task/anchor_speech_v1.json`: a registry with one speech entry
 and one image entry and their model ids; input cases (valid, and one per

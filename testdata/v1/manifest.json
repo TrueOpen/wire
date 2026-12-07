@@ -400,6 +400,13 @@
       "sha256": "65b2646d1d8c0eb04a907dd589d5f17526a4126319692ce058e81b2e42ac35af"
     },
     {
+      "path": "task/anchor_speech_qwen_v1.json",
+      "origin": "wire",
+      "contract_section": "Speech generation, Qwen3-TTS text input forms: registry entries per form, order input rules, checker request and its refusals, weighted length",
+      "bytes": 87249,
+      "sha256": "e956a8f4b465e7033179d8ec4a28abb0d1adf62d8d9aadb9808df0cedd29937f"
+    },
+    {
       "path": "task/anchor_panel_round_v1.json",
       "origin": "wire",
       "contract_section": "The proof verdict, result commitment, commit and reveal signing digests of a panel round, and the version-3 reject and abstention proof verdicts",
