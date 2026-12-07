@@ -90,12 +90,22 @@ are zero). The decoded bytes are the PNG file.
   13 bytes; `IEND` last, exactly once, empty; no byte after `IEND`;
 - `IHDR`: the registered width and height, bit depth 8, colour type 2 (RGB),
   compression 0, filter 0, interlace 0;
-- no critical chunk other than `IHDR`, `PLTE`, `IDAT`, `IEND`; no animation
-  chunk (`acTL`, `fcTL`, `fdAT`); ancillary chunks (`gAMA`, `iCCP`, `tEXt`, ...)
-  are allowed and ignored, never applied;
+- no chunk other than `IHDR`, `IDAT` and `IEND`: every other chunk is refused,
+  critical or ancillary, well-formed or not (`PLTE`, `gAMA`, `sRGB`, `iCCP`,
+  `pHYs`, `tEXt`, `zTXt`, `tRNS`, animation chunks, private chunks, ...);
 - one or more `IDAT` chunks in one run; their concatenation is one complete
   zlib stream that inflates to exactly `height x (1 + 3 x width)` bytes, with
   every row's filter type in 0..4.
+
+The canonical reference PNG holds `IHDR`, one run of `IDAT` and `IEND` and
+nothing else. The step checker decodes a reference with a general PNG decoder
+that also reads ancillary chunks, and refuses some malformed ones (an empty
+`gAMA`, a short `pHYs`, a `tRNS` of the wrong length, a `zTXt` with an unknown
+compression method, text or ICC data inflating past 1 MiB). An order whose
+reference the Task Builder and the Worker accept but the checker refuses would
+time out an honest Worker, so the contract admits no other chunk at all. A
+client re-encodes an image into this form before it signs the order (any PNG
+encoder writing only the three chunks will do; the API does it for uploads).
 
 The pixels are the unfiltered 8-bit samples. JPEG, WebP, alpha, 16-bit,
 palette and grey images, and any other size, are refused: a client converts
