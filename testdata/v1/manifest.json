@@ -400,6 +400,13 @@
       "sha256": "114152c191da6ae81ffe111ab845ef3ae76da480b58c23e17b39b1749f6eed06"
     },
     {
+      "path": "task/anchor_diffusion_lora_v1.json",
+      "origin": "wire",
+      "contract_section": "LoRA files in image orders (input form imgvid-lora-v1): input cases, LoRA file cases, requests and refusals; docs/ANCHOR_DIFFUSION_LORA_V1.md",
+      "bytes": 61794,
+      "sha256": "cb3d9dc52fbce7851bc956c2bf5c618b9a0ac6c5f116cdb78ee97761498fa9f0"
+    },
+    {
       "path": "task/anchor_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion step sampling: registry model ids, order input, checker request, sample positions and steps, file audit path and fixed generation params",
