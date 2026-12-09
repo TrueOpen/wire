@@ -48,7 +48,8 @@ binding domains for `shield.v1` and `nexus.v1.ShieldRelayService`.
   installed together with the circuit-freeze release before any verifying key is
   activated on chain. Governance may only transition an existing circuit's status
   (`ACTIVE -> DISABLED` for any kind; `ACTIVE -> WITHDRAW_ONLY -> DISABLED` for
-  `SHIELD_CIRCUIT_KIND_V1_WITHDRAW` circuits only); it cannot upload or mutate a
+  `SHIELD_CIRCUIT_KIND_V1_WITHDRAW` and `SHIELD_CIRCUIT_KIND_V1_UNIVERSAL_JOIN_SPLIT`
+  circuits only); it cannot upload or mutate a
   verifying key.
 - **Address-to-Field Mapping (`address_to_fr`)**: A canonical 20-byte Cosmos/EVM
   account address is zero-padded on the left to 32 big-endian bytes (representing
@@ -158,7 +159,8 @@ Admission requirements common to ALL FOUR spend messages
 `MsgWithdrawShield`):
 
 1. `!shield_paused`.
-2. Exact `circuit_version` lookup: matching `ShieldCircuitKindV1`,
+2. Exact `circuit_version` lookup: matching `ShieldCircuitKindV1` (or
+   `SHIELD_CIRCUIT_KIND_V1_UNIVERSAL_JOIN_SPLIT`),
    `current_height >= activated_height`, `len(IC) == public_input_count + 1`, and
    status `ACTIVE` (or `WITHDRAW_ONLY` exclusively for `MsgWithdrawShield`).
 3. `len(nullifiers) == circuit.input_count`; every nullifier is canonical `< r`,
@@ -256,6 +258,13 @@ Ordered BN254 `Fr` public inputs for each `ShieldCircuitKindV1`
 4. **`SHIELD_CIRCUIT_KIND_V1_WITHDRAW`** (`k + 6` public inputs):
    `[merkle_root, nullifier_0, ..., nullifier_{k-1}, recipient_addr_fr, withdraw_amount, relay_fee, change_commitment, binding_hash_fr]`
    (circuit enforces `deposit_addr_fr === recipient_addr_fr`).
+5. **`SHIELD_CIRCUIT_KIND_V1_UNIVERSAL_JOIN_SPLIT`** (`k = 2, m = 2`, fixed `10` public inputs):
+   `[merkle_root, nullifier_0, nullifier_1, out_commitment_0, out_commitment_1, public_outflow, relay_fee, ext_lock_fr, action_kind, binding_hash_fr]`
+   where `action_kind in {1 (CREATE_SESSION), 2 (DEPOSIT_SESSION), 3 (MERGE_SPLIT), 4 (WITHDRAW)}`,
+   `out_commitment_0` is `change_commitment` (or `output_commitments[0]` for `MERGE_SPLIT`),
+   `out_commitment_1` is `0` (or `output_commitments[1]` for `MERGE_SPLIT`),
+   `public_outflow` is `initial_deposit + admin_reserve` (`CREATE_SESSION`), `deposit_amount` (`DEPOSIT_SESSION`), `0` (`MERGE_SPLIT`), or `withdraw_amount` (`WITHDRAW`),
+   and `ext_lock_fr` is `refund_owner_binding` (`CREATE_SESSION`, `DEPOSIT_SESSION`), `0` (`MERGE_SPLIT`), or `recipient_addr_fr` (`WITHDRAW`).
 
 ## 5. Binding Hash Domains (`H_FIELDS_V1` -> `bytes32_to_fr_253`)
 
