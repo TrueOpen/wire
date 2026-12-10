@@ -496,3 +496,58 @@ func TestHomogeneousEnvClassAndVerifierWorkUnitGate(t *testing.T) {
 		t.Fatalf("60.01%% work-unit utilization must suppress handraise")
 	}
 }
+
+func TestHighStake128BitStratifiedRateHonestMappingAndTVP1CAS(t *testing.T) {
+	// [P1-WIRE-01] Regression: lockedBondMicro * slashBps >= 2^64 (e.g. 1e17 * 2500 > 2^64).
+	// When deltaRevMicro == lockedBondMicro, rate MUST be 10,000 bps (100%), NEVER 10 bps!
+	hugeBond := uint64(100_000_000_000_000_000) // 1e17
+	if rate := ComputeStratifiedAuditRateBps(hugeBond, hugeBond, 3, 1, DefaultDeterrentSlashBps, DefaultAuditFloorBps); rate != 10_000 {
+		t.Fatalf("high-stake full revenue must clamp to 10000 bps, got %d", rate)
+	}
+	// 1% of hugeBond => 3 * 0.01 / 0.25 = 12% = 1200 bps
+	if rate := ComputeStratifiedAuditRateBps(hugeBond/100, hugeBond, 3, 1, DefaultDeterrentSlashBps, DefaultAuditFloorBps); rate != 1200 {
+		t.Fatalf("expected 1200 bps on 1e17 bond, got %d", rate)
+	}
+
+	// [P1-NEXUS-04] Honest model alias mapping guard
+	if err := ValidateHonestModelMapping("Qwen3.8-27B-FP8", "RedHatAI/Qwen3.8-27B-FP8-dynamic"); err != nil {
+		t.Fatalf("honest FP8 mapping rejected: %v", err)
+	}
+	if err := ValidateHonestModelMapping("Qwen3.8-27B-FP8", "qwen3.5-9b-nvfp4-mtp"); err == nil {
+		t.Fatalf("dishonest 27B-FP8 -> 9B-NVFP4 downgrade must be rejected")
+	}
+	if err := ValidateHonestModelMapping("Qwen3.5-9B-FP8", "Qwen3.5-9B-NVFP4"); err == nil {
+		t.Fatalf("dishonest FP8 -> NVFP4 downgrade must be rejected")
+	}
+	if err := ValidateHonestModelMapping("Qwen3.8-27B-FP8", "Qwen3.5-9B-FP8"); err == nil {
+		t.Fatalf("dishonest 27B -> 9B parameter downgrade must be rejected")
+	}
+
+	// [P0-API-03 / P0-CORTEX-02] Unified TVP1 MediaCAS envelope & TRUEOPEN_CAS_AUTH_V1
+	casKey := sha256.Sum256([]byte("cluster-cas-dek"))
+	voicePlain := []byte(`{"ref_codes":[1,2,3],"spk_emb":[0.125,-0.5]}`)
+	for _, alg := range []byte{TVP1AlgChaCha20Poly1305, TVP1AlgAES256GCM} {
+		env, plainSHA, err := SealTVP1Envelope(alg, casKey, "voice", voicePlain)
+		if err != nil {
+			t.Fatalf("SealTVP1Envelope alg=%d: %v", alg, err)
+		}
+		got, err := OpenTVP1Envelope(casKey, "voice", plainSHA, env)
+		if err != nil || !bytes.Equal(got, voicePlain) {
+			t.Fatalf("OpenTVP1Envelope alg=%d failed: %v", alg, err)
+		}
+		if _, err := OpenTVP1Envelope(casKey, "lora", plainSHA, env); err == nil {
+			t.Fatalf("cross-kind AAD substitution must fail")
+		}
+	}
+
+	priv := testPrivKey(91)
+	objSHA := sha256.Sum256(voicePlain)
+	taskID := sha256.Sum256([]byte("task-cas"))
+	sig := SignCASParticipantAuth(priv, "voice", objSHA, taskID, CASRoleWinnerWorker, 1_796_880_000)
+	if err := VerifyCASParticipantAuth(priv.PubKey().SerializeCompressed(), "voice", objSHA, taskID, CASRoleWinnerWorker, 1_796_880_000, sig); err != nil {
+		t.Fatalf("valid CAS participant auth rejected: %v", err)
+	}
+	if err := VerifyCASParticipantAuth(priv.PubKey().SerializeCompressed(), "voice", objSHA, taskID, "random_miner", 1_796_880_000, sig); err == nil {
+		t.Fatalf("invalid CAS role must be rejected")
+	}
+}

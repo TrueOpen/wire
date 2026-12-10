@@ -2,14 +2,22 @@ package dispatch
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"math"
+	"math/big"
 	"math/bits"
+	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"golang.org/x/crypto/chacha20poly1305"
@@ -630,74 +638,39 @@ func VerifyMST2DWorkSelectionProof(domain string, root MSTNode2D, leaf MSTLeaf2D
 //
 //	q_{m,E} = min(1, max(q_floor, (gamma * deltaRevMicro) / (lockedBondMicro * s_deterrent)))
 //
-// using exact 128-bit integer arithmetic with ceiling rounding so audit deterrence never under-rounds.
+// using exact arbitrary-precision big.Int integer arithmetic with ceiling rounding so
+// even 18-decimal token stakes (where lockedBondMicro * slashBps >= 2^64) never overflow or under-round.
 func ComputeStratifiedAuditRateBps(deltaRevMicro, lockedBondMicro uint64, gammaNum, gammaDen uint64, slashBps, floorBps uint64) uint64 {
 	if floorBps > 10_000 {
 		floorBps = 10_000
 	}
-	if deltaRevMicro == 0 {
+	if deltaRevMicro == 0 || gammaNum == 0 {
 		return floorBps
 	}
 	if lockedBondMicro == 0 || slashBps == 0 || gammaDen == 0 {
 		return 10_000
 	}
-	// Rate in bps = ceil(deltaRevMicro * gammaNum * 10_000 * 10_000 / (lockedBondMicro * slashBps * gammaDen))
-	numScale := gammaNum * 100_000_000
-	if gammaNum != 0 && numScale/gammaNum != 100_000_000 {
-		return 10_000
-	}
-	numHi, numLo := bits.Mul64(deltaRevMicro, numScale)
+	// Rate in bps = ceil((deltaRevMicro * gammaNum * 100_000_000) / (lockedBondMicro * slashBps * gammaDen))
+	num := new(big.Int).SetUint64(deltaRevMicro)
+	num.Mul(num, new(big.Int).SetUint64(gammaNum))
+	num.Mul(num, big.NewInt(100_000_000))
 
-	denAHi, denALo := bits.Mul64(lockedBondMicro, slashBps)
-	if denAHi != 0 {
-		// Denominator is huge; compare via conservative float/128 bound or return floorBps if num < den.
-		// Exact comparison when gammaDen == 1:
-		if gammaDen == 1 {
-			if numHi > denAHi || (numHi == denAHi && numLo > 0) {
-				// Fallback safe division if needed, else if numHi >= denAHi*10000 cap at 10000.
-			}
-		}
+	den := new(big.Int).SetUint64(lockedBondMicro)
+	den.Mul(den, new(big.Int).SetUint64(slashBps))
+	den.Mul(den, new(big.Int).SetUint64(gammaDen))
+
+	q, rem := new(big.Int).QuoRem(num, den, new(big.Int))
+	if rem.Sign() > 0 {
+		q.Add(q, big.NewInt(1))
 	}
-	denHi, denLo := bits.Mul64(denALo, gammaDen)
-	if denAHi != 0 || denHi != 0 {
-		// Scale both 128-bit numbers down by common shift so divisor fits in 64 bits.
-		// Construct full 128-bit denominator via big-free shift if denAHi == 0.
-		if denAHi == 0 {
-			shift := uint(bits.Len64(denHi))
-			d := (denHi << (64 - shift)) | (denLo >> shift)
-			nHi := numHi >> shift
-			nLo := (numHi << (64 - shift)) | (numLo >> shift)
-			if nHi >= d {
-				return 10_000
-			}
-			q, rem := bits.Div64(nHi, nLo, d)
-			if rem != 0 || (numLo&((1<<shift)-1)) != 0 {
-				q++
-			}
-			if q > 10_000 {
-				return 10_000
-			}
-			if q < floorBps {
-				return floorBps
-			}
-			return q
-		}
-		return floorBps
-	}
-	if denLo == 0 || numHi >= denLo {
+	if !q.IsUint64() || q.Uint64() > 10_000 {
 		return 10_000
 	}
-	q, rem := bits.Div64(numHi, numLo, denLo)
-	if rem != 0 {
-		q++
-	}
-	if q > 10_000 {
-		return 10_000
-	}
-	if q < floorBps {
+	res := q.Uint64()
+	if res < floorBps {
 		return floorBps
 	}
-	return q
+	return res
 }
 
 // DrawStratifiedWorkOffsets deterministically draws sampleCount unbiased work-token
@@ -979,6 +952,39 @@ func (h ShardMicrobatchHeader) ValidateContinuity(lastAnchoredMBSeq uint64, last
 		return fmt.Errorf("chain_acc integrity check failed at mb_seq %d", h.MBSeq)
 	}
 	return nil
+}
+
+// ToGlobalMSTLeaf maps a ShardMicrobatchHeader into its canonical global microbatch
+// 2D MST leaf, binding h.ChainAcc (which cryptographically chains all prior microbatches
+// and h.MSTRoot) with (FeeMicro, AuditWorkTokens). Both L4 Nexus Aggregators and
+// L5 Chain Keepers MUST use this single constructor.
+func (h ShardMicrobatchHeader) ToGlobalMSTLeaf() MSTLeaf2D {
+	return MSTLeaf2D{
+		PayloadHash:     h.ChainAcc,
+		FeeMicro:        h.MSTRoot.FeeMicro,
+		AuditWorkTokens: h.MSTRoot.AuditWorkTokens,
+	}
+}
+
+// BuildGlobalMicrobatchMST2D sorts shard headers deterministically by (NexusAddr20, MBSeq)
+// and computes the canonical DomainGlobalMicrobatchV1 2D Merkle-Sum Tree root.
+func BuildGlobalMicrobatchMST2D(headers []ShardMicrobatchHeader) (MSTNode2D, []ShardMicrobatchHeader, error) {
+	sorted := append([]ShardMicrobatchHeader(nil), headers...)
+	sort.Slice(sorted, func(i, j int) bool {
+		if cmp := bytes.Compare(sorted[i].NexusAddr20[:], sorted[j].NexusAddr20[:]); cmp != 0 {
+			return cmp < 0
+		}
+		return sorted[i].MBSeq < sorted[j].MBSeq
+	})
+	leaves := make([]MSTLeaf2D, len(sorted))
+	for i, sh := range sorted {
+		leaves[i] = sh.ToGlobalMSTLeaf()
+	}
+	root, err := BuildMST2D(DomainGlobalMicrobatchV1, leaves)
+	if err != nil {
+		return MSTNode2D{}, nil, err
+	}
+	return root, sorted, nil
 }
 
 // ValidateShardEscapeHatchBundle validates a direct-Nexus MsgAnchorShardMicrobatchRange
@@ -1640,4 +1646,180 @@ func ShouldVerifierHandraise(inFlightVerifyWorkUnits, candidateTaskVerifyWorkUni
 		return lhsHi < rhsHi
 	}
 	return lhsLo <= rhsLo
+}
+
+// ============================================================================
+// 7. Honest Model Mapping Guard & Unified MediaCAS (TVP1 + TRUEOPEN_CAS_AUTH_V1)
+// ============================================================================
+
+var modelParamBPattern = regexp.MustCompile(`(?i)(?:^|[^0-9])([0-9]+(?:\.[0-9]+)?)b(?:[^a-z0-9]|$)`)
+
+func extractParamBillions(name string) float64 {
+	m := modelParamBPattern.FindStringSubmatch(name)
+	if len(m) < 2 {
+		return 0
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+func isLowBitLossyQuant(lower string) bool {
+	for _, tok := range []string{"nvfp4", "fp4", "int4", "awq", "gptq", "nf4", "q4_"} {
+		if strings.Contains(lower, tok) {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateHonestModelMapping enforces Iron Law 1 across API, Nexus, and Cortex:
+// NEVER map a lossless *-FP8 / BF16 / FP16 model ID to lossy 4-bit (NVFP4/INT4),
+// and NEVER map a larger parameter model (e.g. 27B) to a smaller parameter backend (e.g. 9B).
+func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
+	pub := strings.TrimSpace(publicModelID)
+	back := strings.TrimSpace(backendModelID)
+	if pub == "" || back == "" {
+		return fmt.Errorf("empty model alias mapping (%q -> %q)", pub, back)
+	}
+	pubLower := strings.ToLower(pub)
+	backLower := strings.ToLower(back)
+	if (strings.Contains(pubLower, "fp8") || strings.Contains(pubLower, "bf16") || strings.Contains(pubLower, "fp16")) && !isLowBitLossyQuant(pubLower) {
+		if isLowBitLossyQuant(backLower) {
+			return fmt.Errorf("dishonest precision downgrade forbidden: %q -> %q", pub, back)
+		}
+	}
+	pubB := extractParamBillions(pubLower)
+	backB := extractParamBillions(backLower)
+	if pubB > 0 && backB > 0 && backB+1e-6 < pubB {
+		return fmt.Errorf("dishonest parameter downgrade forbidden: %q (%.1fB) -> %q (%.1fB)", pub, pubB, back, backB)
+	}
+	return nil
+}
+
+// Canonical MediaCAS private object protocol constants (shared across API :3110, Nexus, Cortex, and imgvid-check).
+const (
+	DomainCASParticipantAuthV1 = "TRUEOPEN_CAS_AUTH_V1"
+	TVP1EnvelopeMagic          = "TVP1"
+	TVP1AlgChaCha20Poly1305    = byte(1)
+	TVP1AlgAES256GCM           = byte(2)
+
+	CASRoleWinnerWorker  = "winner_worker"
+	CASRolePanelVerifier = "panel_verifier"
+
+	HeaderCASPubKey    = "X-TrueOpen-Cas-Pubkey"
+	HeaderCASTaskID    = "X-TrueOpen-Cas-Task-Id"
+	HeaderCASRole      = "X-TrueOpen-Cas-Role"
+	HeaderCASTimestamp = "X-TrueOpen-Cas-Timestamp"
+	HeaderCASSignature = "X-TrueOpen-Cas-Signature"
+)
+
+// CASParticipantAuthDigest computes the canonical signing digest for private MediaCAS
+// (cas/voice, cas/lora, cas/audio-in) reads by the WinnerWorker or H+2 3-Verifier Panel:
+//
+//	HashFields("TRUEOPEN_CAS_AUTH_V1", []byte(kind), objectPlainSHA256[:], taskID[:], []byte(role), Uint64(unixSec))
+func CASParticipantAuthDigest(kind string, objectPlainSHA256 [32]byte, taskID [32]byte, role string, unixSec uint64) [32]byte {
+	return HashFields(
+		DomainCASParticipantAuthV1,
+		[]byte(strings.ToLower(strings.TrimSpace(kind))),
+		objectPlainSHA256[:],
+		taskID[:],
+		[]byte(strings.TrimSpace(role)),
+		Uint64(unixSec),
+	)
+}
+
+// SignCASParticipantAuth produces the 64-byte compact low-S secp256k1 signature over CASParticipantAuthDigest.
+func SignCASParticipantAuth(priv *secp256k1.PrivateKey, kind string, objectPlainSHA256 [32]byte, taskID [32]byte, role string, unixSec uint64) []byte {
+	return SignDigest(priv, CASParticipantAuthDigest(kind, objectPlainSHA256, taskID, role, unixSec))
+}
+
+// VerifyCASParticipantAuth verifies the 64-byte compact low-S signature over CASParticipantAuthDigest.
+func VerifyCASParticipantAuth(pubCompressed []byte, kind string, objectPlainSHA256 [32]byte, taskID [32]byte, role string, unixSec uint64, sig []byte) error {
+	if role != CASRoleWinnerWorker && role != CASRolePanelVerifier {
+		return fmt.Errorf("invalid cas role %q", role)
+	}
+	d := CASParticipantAuthDigest(kind, objectPlainSHA256, taskID, role, unixSec)
+	return VerifyDigestSignature(pubCompressed, d[:], sig)
+}
+
+// CanonicalTVP1AAD returns the canonical AEAD Associated Data for TVP1 private MediaCAS envelopes:
+// "TRUEOPEN_CAS_V1:<kind>:<64-lower-hex-plaintext-sha256>".
+func CanonicalTVP1AAD(kind string, plainSHA256 [32]byte) []byte {
+	return []byte("TRUEOPEN_CAS_V1:" + strings.ToLower(strings.TrimSpace(kind)) + ":" + hex.EncodeToString(plainSHA256[:]))
+}
+
+// SealTVP1Envelope encrypts plaintext (whose SHA-256 commits the CAS address) into the
+// canonical cross-language TVP1 envelope:
+//
+//	"TVP1" (4B) || alg (1B: 1=ChaCha20-Poly1305, 2=AES-256-GCM) || nonce (12B) || ciphertext_with_16B_tag
+func SealTVP1Envelope(alg byte, key [32]byte, kind string, plaintext []byte) ([]byte, [32]byte, error) {
+	plainSHA := sha256.Sum256(plaintext)
+	var aead cipher.AEAD
+	var err error
+	switch alg {
+	case TVP1AlgChaCha20Poly1305:
+		aead, err = chacha20poly1305.New(key[:])
+	case TVP1AlgAES256GCM:
+		var blk cipher.Block
+		blk, err = aes.NewCipher(key[:])
+		if err == nil {
+			aead, err = cipher.NewGCM(blk)
+		}
+	default:
+		return nil, plainSHA, fmt.Errorf("unsupported TVP1 algorithm %d", alg)
+	}
+	if err != nil {
+		return nil, plainSHA, err
+	}
+	var nonce [12]byte
+	if _, err := io.ReadFull(rand.Reader, nonce[:]); err != nil {
+		return nil, plainSHA, err
+	}
+	aad := CanonicalTVP1AAD(kind, plainSHA)
+	ct := aead.Seal(nil, nonce[:], plaintext, aad)
+	out := make([]byte, 0, 4+1+12+len(ct))
+	out = append(out, []byte(TVP1EnvelopeMagic)...)
+	out = append(out, alg)
+	out = append(out, nonce[:]...)
+	out = append(out, ct...)
+	return out, plainSHA, nil
+}
+
+// OpenTVP1Envelope decrypts a canonical TVP1 MediaCAS envelope and verifies
+// SHA-256(plaintext) == expectedPlainSHA256.
+func OpenTVP1Envelope(key [32]byte, kind string, expectedPlainSHA256 [32]byte, envelope []byte) ([]byte, error) {
+	if len(envelope) < 4+1+12+16 || string(envelope[:4]) != TVP1EnvelopeMagic {
+		return nil, fmt.Errorf("invalid TVP1 envelope header")
+	}
+	alg := envelope[4]
+	nonce := envelope[5:17]
+	ct := envelope[17:]
+	var aead cipher.AEAD
+	var err error
+	switch alg {
+	case TVP1AlgChaCha20Poly1305:
+		aead, err = chacha20poly1305.New(key[:])
+	case TVP1AlgAES256GCM:
+		var blk cipher.Block
+		blk, err = aes.NewCipher(key[:])
+		if err == nil {
+			aead, err = cipher.NewGCM(blk)
+		}
+	default:
+		return nil, fmt.Errorf("unsupported TVP1 algorithm %d", alg)
+	}
+	if err != nil {
+		return nil, err
+	}
+	pt, err := aead.Open(nil, nonce, ct, CanonicalTVP1AAD(kind, expectedPlainSHA256))
+	if err != nil {
+		return nil, fmt.Errorf("TVP1 AEAD open failed: %w", err)
+	}
+	if sha256.Sum256(pt) != expectedPlainSHA256 {
+		return nil, fmt.Errorf("TVP1 decrypted plaintext sha256 mismatch")
+	}
+	return pt, nil
 }
