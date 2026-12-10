@@ -1,0 +1,174 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// SubLeaseStatusV1 models the lifecycle of a session-to-Nexus sub-lease certificate.
+enum SubLeaseStatusV1 {
+  // SUB_LEASE_STATUS_V1_UNSPECIFIED is invalid.
+  SUB_LEASE_STATUS_V1_UNSPECIFIED = 0;
+  // SUB_LEASE_STATUS_V1_ACTIVE permits live voucher accumulation and pre-dispatch tickets.
+  SUB_LEASE_STATUS_V1_ACTIVE = 1;
+  // SUB_LEASE_STATUS_V1_DRAINING freezes new dispatches for 30 blocks during session takeover.
+  SUB_LEASE_STATUS_V1_DRAINING = 2;
+  // SUB_LEASE_STATUS_V1_RELEASED unlocks all unused cap back to the session escrow.
+  SUB_LEASE_STATUS_V1_RELEASED = 3;
+}
+
+// SubLeaseCertV1 delegates bounded spending authority from a session key to a Regional Edge Nexus.
+message SubLeaseCertV1 {
+  string chain_id = 1;
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string nexus_operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 epoch_start = 4;
+  uint64 epoch_end = 5;
+  uint64 sub_lease_seq = 6;
+  uint64 max_cap_micro = 7;
+  bytes session_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// PreDispatchTicketV1 authorizes a Worker under a SubLeaseCertV1 prior to streaming execution.
+message PreDispatchTicketV1 {
+  string chain_id = 1;
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes sub_lease_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string nexus_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 ticket_seq = 6;
+  uint64 max_fee_micro = 7;
+  uint64 max_audit_work_tokens = 8;
+  uint64 issued_height = 9;
+  uint64 expiry_height = 10;
+  bytes input_prompt_hash = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes nexus_signature = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// MSTNode2DV1 commits a 2D (fee_micro, audit_work_tokens) Merkle-Sum Tree root or internal node.
+message MSTNode2DV1 {
+  option (gogoproto.equal) = true;
+
+  bytes hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 fee_micro = 2;
+  uint64 audit_work_tokens = 3;
+}
+
+// MSTProofStep2DV1 carries one sibling node along a 2D Merkle-Sum Tree inclusion path.
+message MSTProofStep2DV1 {
+  MSTNode2DV1 sibling = 1 [(gogoproto.nullable) = false];
+  bool is_right = 2;
+}
+
+// DualSignedCumulativeVoucherV1 settles cumulative Epoch fees bound 1:1 to a 2D MST root.
+message DualSignedCumulativeVoucherV1 {
+  string chain_id = 1;
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes sub_lease_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string nexus_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string worker_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 epoch = 6;
+  uint64 voucher_seq = 7;
+  uint64 cumulative_fee_micro = 8;
+  uint64 cumulative_audit_work_tokens = 9;
+  MSTNode2DV1 epoch_mst_root = 10 [(gogoproto.nullable) = false];
+  uint64 leaf_count = 11;
+  bytes nexus_signature = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  bytes worker_signature = 13 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// SubStreamSegmentHeaderV1 commits one 256-token self-contained boundary-capsule segment.
+message SubStreamSegmentHeaderV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 segment_index = 2;
+  bool is_prefill = 3;
+  uint32 start_token_pos = 4;
+  uint32 end_token_pos = 5;
+  uint64 fee_micro = 6;
+  uint64 audit_work_tokens = 7;
+  bytes boundary_capsule_root = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes segment_merkle_root = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes prev_seg_hash = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes start_gdn_ckpt_hash = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes end_gdn_ckpt_hash = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes start_conv_tail_hash = 13 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes end_conv_tail_hash = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes cum_kv_mmr_root = 15 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bool has_eos = 16;
+}
+
+// ShardMicrobatchHeaderV1 commits a 2s Regional Edge Nexus microbatch and monotonic chain_acc_k.
+message ShardMicrobatchHeaderV1 {
+  string nexus_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 mb_seq = 2;
+  uint64 window_unix_ms = 3;
+  MSTNode2DV1 mst_root = 4 [(gogoproto.nullable) = false];
+  uint32 leaf_count = 5;
+  bytes prev_chain_acc = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes chain_acc = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes nexus_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// GlobalMicrobatchAnchorV1 anchors one 2s global microbatch root submitted by the rotating M=5 committee.
+message GlobalMicrobatchAnchorV1 {
+  string aggregator_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 global_seq = 2;
+  MSTNode2DV1 global_mst_root = 3 [(gogoproto.nullable) = false];
+  repeated ShardMicrobatchHeaderV1 shard_headers = 4 [(gogoproto.nullable) = false];
+}
+
+// ShardMicrobatchRangeBundleV1 delivers 1..4 consecutive shard microbatches via the 3s direct escape hatch.
+message ShardMicrobatchRangeBundleV1 {
+  string nexus_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  repeated ShardMicrobatchHeaderV1 headers = 2 [(gogoproto.nullable) = false];
+}
+
+// RecipientWrappedKeyV1 carries one deterministic HPKE key wrap for {P1, P2, V1, V2, V3}.
+message RecipientWrappedKeyV1 {
+  bytes ephemeral_pub_key = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  bytes wrapped_cek = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// KeyCommittingOpeningHeaderV1 records the on-chain KC_tag and 5-party wraps for an audited segment.
+message KeyCommittingOpeningHeaderV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes segment_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes kc_tag = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes ciphertext_sha256 = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated RecipientWrappedKeyV1 recipients = 5 [(gogoproto.nullable) = false];
+}
+
+// PanelCustodyVoteV1 is one staked H+2 Panel member's custody signature over an opening blob.
+message PanelCustodyVoteV1 {
+  uint32 verifier_index = 1;
+  bytes signature = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// OpeningDAReceiptV1 discharges Worker timeout liability once >= 2/3 of the staked Panel sign custody.
+message OpeningDAReceiptV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes segment_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes ciphertext_sha256 = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes kc_tag = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated PanelCustodyVoteV1 votes = 5 [(gogoproto.nullable) = false];
+}
+
+// DLEQFaultProofReportV1 submits a 96-byte Chaum-Pedersen DLEQ decryption fault proof against a Worker.
+message DLEQFaultProofReportV1 {
+  string reporter_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes segment_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 party_index = 4;
+  bytes dleq_proof = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// MalformedOpeningReportV1 wakes the H+2 Panel to run <0.5s CPU --check-opening-only adjudication.
+message MalformedOpeningReportV1 {
+  string prover_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes segment_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 fault_offset = 4;
+  uint32 fault_exit_code = 5;
+}
