@@ -35,6 +35,16 @@ const (
 	TVP2ChunkFrameHeaderBytes             = 4 + 1 // u32_be(plainChunkLen) + u8(isFinal)
 )
 
+// Exported TVP2 stream opening sentinel errors so callers (such as cortex casclient) can
+// deterministically distinguish retryable transport/truncation faults from AEAD/key authentication
+// failures, plaintext SHA-256 mismatches, and local output-writer errors without string matching.
+var (
+	ErrTVP2TransportRead        = errors.New("tvp2: stream transport read or truncation error")
+	ErrTVP2AuthenticationFailed = errors.New("tvp2: envelope header or AEAD authentication failed")
+	ErrTVP2PlainSHA256Mismatch  = errors.New("tvp2: decrypted plaintext sha256 mismatch")
+	ErrTVP2OutputWrite          = errors.New("tvp2: output writer error")
+)
+
 // Canonical IVC4 / ASR1 RFC 6962 Merkle tree prefixes and leaf types.
 const (
 	IVC1TreeTag = "IVC1"
@@ -398,10 +408,10 @@ func OpenTVP2Stream(
 	}
 	var hdr [TVP2HeaderBytes]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
-		return 0, fmt.Errorf("tvp2: read envelope header: %w", err)
+		return 0, fmt.Errorf("%w: read envelope header: %w", ErrTVP2TransportRead, err)
 	}
 	if string(hdr[0:4]) != TVP2EnvelopeMagic {
-		return 0, errors.New("tvp2: invalid envelope magic")
+		return 0, fmt.Errorf("%w: invalid envelope magic", ErrTVP2AuthenticationFailed)
 	}
 	alg := hdr[4]
 	ephemPub := hdr[5:38]
@@ -410,20 +420,20 @@ func OpenTVP2Stream(
 
 	sharedX32, err := ComputeTVP2ECDHSharedX32(recipientPriv, ephemPub)
 	if err != nil {
-		return alg, err
+		return alg, fmt.Errorf("%w: %w", ErrTVP2AuthenticationFailed, err)
 	}
 	defer clear(sharedX32[:])
 
 	recipientPub := recipientPriv.PubKey().SerializeCompressed()
 	key, _, err := DeriveTVP2SharedKey(sharedX32, kind, expectedPlainSHA256, ephemPub, recipientPub)
 	if err != nil {
-		return alg, err
+		return alg, fmt.Errorf("%w: %w", ErrTVP2AuthenticationFailed, err)
 	}
 	defer clear(key[:])
 
 	aead, err := newAES256GCM(key)
 	if err != nil {
-		return alg, err
+		return alg, fmt.Errorf("%w: %w", ErrTVP2AuthenticationFailed, err)
 	}
 	baseAAD := CanonicalTVP2AAD(kind, expectedPlainSHA256, ephemPub, recipientPub)
 
@@ -431,20 +441,20 @@ func OpenTVP2Stream(
 	case TVP2AlgECDHSecp256k1AES256GCM:
 		ct, err := io.ReadAll(r)
 		if err != nil {
-			return alg, fmt.Errorf("tvp2: read alg=1 body: %w", err)
+			return alg, fmt.Errorf("%w: read alg=1 body: %w", ErrTVP2TransportRead, err)
 		}
 		if len(ct) < TVP2GCMTagBytes {
-			return alg, errors.New("tvp2: truncated alg=1 ciphertext")
+			return alg, fmt.Errorf("%w: truncated alg=1 ciphertext (%dB)", ErrTVP2TransportRead, len(ct))
 		}
 		pt, err := aead.Open(nil, baseNonce[:], ct, baseAAD)
 		if err != nil {
-			return alg, fmt.Errorf("tvp2: alg=1 AEAD open failed: %w", err)
+			return alg, fmt.Errorf("%w: alg=1 AEAD open failed: %w", ErrTVP2AuthenticationFailed, err)
 		}
 		if sha256.Sum256(pt) != expectedPlainSHA256 {
-			return alg, errors.New("tvp2: decrypted plaintext sha256 mismatch")
+			return alg, ErrTVP2PlainSHA256Mismatch
 		}
 		if _, err := w.Write(pt); err != nil {
-			return alg, err
+			return alg, fmt.Errorf("%w: %w", ErrTVP2OutputWrite, err)
 		}
 		return alg, nil
 
@@ -456,19 +466,19 @@ func OpenTVP2Stream(
 
 		for {
 			if _, err := io.ReadFull(r, frameHdr[:]); err != nil {
-				return alg, fmt.Errorf("tvp2: truncated alg=2 stream before final chunk at idx=%d: %w", chunkIdx, err)
+				return alg, fmt.Errorf("%w: truncated alg=2 stream before final chunk at idx=%d: %w", ErrTVP2TransportRead, chunkIdx, err)
 			}
 			plainLen := binary.BigEndian.Uint32(frameHdr[0:4])
 			finalFlag := frameHdr[4]
 			if finalFlag != 0x00 && finalFlag != 0x01 {
-				return alg, fmt.Errorf("tvp2: invalid chunk final flag 0x%02x", finalFlag)
+				return alg, fmt.Errorf("%w: invalid chunk final flag 0x%02x", ErrTVP2AuthenticationFailed, finalFlag)
 			}
 			isFinal := finalFlag == 0x01
 			if plainLen > TVP2MaxChunkBytes {
-				return alg, fmt.Errorf("tvp2: chunk %d length %d exceeds max %d", chunkIdx, plainLen, TVP2MaxChunkBytes)
+				return alg, fmt.Errorf("%w: chunk %d length %d exceeds max %d", ErrTVP2AuthenticationFailed, chunkIdx, plainLen, TVP2MaxChunkBytes)
 			}
 			if !isFinal && plainLen == 0 {
-				return alg, fmt.Errorf("tvp2: non-final chunk %d cannot be empty", chunkIdx)
+				return alg, fmt.Errorf("%w: non-final chunk %d cannot be empty", ErrTVP2AuthenticationFailed, chunkIdx)
 			}
 
 			need := int(plainLen) + TVP2GCMTagBytes
@@ -478,43 +488,47 @@ func OpenTVP2Stream(
 				ctBuf = ctBuf[:need]
 			}
 			if _, err := io.ReadFull(r, ctBuf); err != nil {
-				return alg, fmt.Errorf("tvp2: read chunk %d ciphertext: %w", chunkIdx, err)
+				return alg, fmt.Errorf("%w: read chunk %d ciphertext: %w", ErrTVP2TransportRead, chunkIdx, err)
 			}
 
 			chunkNonce := DeriveTVP2ChunkNonce(baseNonce, chunkIdx, isFinal)
 			chunkAAD := DeriveTVP2ChunkAAD(baseAAD, chunkIdx, isFinal)
 			ptChunk, err := aead.Open(ptBuf[:0], chunkNonce[:], ctBuf, chunkAAD)
 			if err != nil {
-				return alg, fmt.Errorf("tvp2: alg=2 chunk %d AEAD open failed: %w", chunkIdx, err)
+				return alg, fmt.Errorf("%w: alg=2 chunk %d AEAD open failed: %w", ErrTVP2AuthenticationFailed, chunkIdx, err)
 			}
 			ptBuf = ptChunk
 			_, _ = hasher.Write(ptChunk)
 			if len(ptChunk) > 0 {
 				if _, err := w.Write(ptChunk); err != nil {
-					return alg, err
+					return alg, fmt.Errorf("%w: %w", ErrTVP2OutputWrite, err)
 				}
 			}
 
 			if isFinal {
 				var extra [1]byte
-				if n, err := r.Read(extra[:]); n > 0 || (err != nil && !errors.Is(err, io.EOF)) {
-					return alg, errors.New("tvp2: unexpected trailing bytes after final chunk")
+				n, err := r.Read(extra[:])
+				if n > 0 {
+					return alg, fmt.Errorf("%w: unexpected trailing bytes after final chunk", ErrTVP2AuthenticationFailed)
+				}
+				if err != nil && !errors.Is(err, io.EOF) {
+					return alg, fmt.Errorf("%w: read trailing EOF probe: %w", ErrTVP2TransportRead, err)
 				}
 				var gotSHA [32]byte
 				copy(gotSHA[:], hasher.Sum(nil))
 				if gotSHA != expectedPlainSHA256 {
-					return alg, errors.New("tvp2: decrypted stream sha256 mismatch")
+					return alg, ErrTVP2PlainSHA256Mismatch
 				}
 				return alg, nil
 			}
 			if chunkIdx == math.MaxUint64 {
-				return alg, errors.New("tvp2: chunk index overflow")
+				return alg, fmt.Errorf("%w: chunk index overflow", ErrTVP2AuthenticationFailed)
 			}
 			chunkIdx++
 		}
 
 	default:
-		return alg, fmt.Errorf("tvp2: unsupported algorithm 0x%02x", alg)
+		return alg, fmt.Errorf("%w: unsupported algorithm 0x%02x", ErrTVP2AuthenticationFailed, alg)
 	}
 }
 

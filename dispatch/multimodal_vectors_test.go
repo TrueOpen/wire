@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -755,3 +757,91 @@ func TestCrossLanguageGoldenVectorsV1(t *testing.T) {
 		t.Fatalf("ASR1 RFC 6962 audit path verification failed")
 	}
 }
+
+type failingMidStreamReader struct {
+	data []byte
+	pos  int
+	err  error
+}
+
+func (f *failingMidStreamReader) Read(p []byte) (int, error) {
+	if f.pos >= len(f.data) {
+		return 0, f.err
+	}
+	n := copy(p, f.data[f.pos:])
+	f.pos += n
+	if f.pos >= len(f.data) {
+		return n, f.err
+	}
+	return n, nil
+}
+
+func TestOpenTVP2StreamErrorClassification_R3CX01(t *testing.T) {
+	recipPriv := derivePublicTestSeedKey("r3-cx-01-recipient")
+	recipPub := recipPriv.PubKey().SerializeCompressed()
+	wrongPriv := derivePublicTestSeedKey("r3-cx-01-wrong-recipient")
+
+	plain := bytes.Repeat([]byte("chunked-tvp2-stream-payload-"), 256)
+	plainSHA := sha256.Sum256(plain)
+
+	var env bytes.Buffer
+	if err := SealTVP2Stream(&env, bytes.NewReader(plain), recipPub, "lora", plainSHA, 1024); err != nil {
+		t.Fatalf("SealTVP2Stream: %v", err)
+	}
+	full := env.Bytes()
+
+	// 1. Mid-header truncation -> ErrTVP2TransportRead (not ErrTVP2AuthenticationFailed)
+	var out bytes.Buffer
+	_, err := OpenTVP2Stream(&out, bytes.NewReader(full[:20]), recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2TransportRead) || errors.Is(err, ErrTVP2AuthenticationFailed) {
+		t.Fatalf("mid-header truncation err = %v, want ErrTVP2TransportRead only", err)
+	}
+
+	// 2. Mid-chunk-header / missing final chunk EOF -> ErrTVP2TransportRead
+	out.Reset()
+	_, err = OpenTVP2Stream(&out, bytes.NewReader(full[:TVP2HeaderBytes+1024+TVP2ChunkFrameHeaderBytes+TVP2GCMTagBytes]), recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2TransportRead) || errors.Is(err, ErrTVP2AuthenticationFailed) {
+		t.Fatalf("missing final chunk err = %v, want ErrTVP2TransportRead only", err)
+	}
+
+	// 3. Mid-chunk TCP reset / custom I/O error -> ErrTVP2TransportRead + underlying error preserved
+	ioReset := errors.New("connection reset by peer")
+	out.Reset()
+	_, err = OpenTVP2Stream(&out, &failingMidStreamReader{data: full[:TVP2HeaderBytes+300], err: ioReset}, recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2TransportRead) || !errors.Is(err, ioReset) || errors.Is(err, ErrTVP2AuthenticationFailed) {
+		t.Fatalf("mid-chunk reset err = %v, want ErrTVP2TransportRead + ioReset", err)
+	}
+
+	// 4. Wrong recipient key / tampered AEAD tag -> ErrTVP2AuthenticationFailed (not ErrTVP2TransportRead)
+	out.Reset()
+	_, err = OpenTVP2Stream(&out, bytes.NewReader(full), wrongPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2AuthenticationFailed) || errors.Is(err, ErrTVP2TransportRead) {
+		t.Fatalf("wrong recipient err = %v, want ErrTVP2AuthenticationFailed only", err)
+	}
+
+	tampered := append([]byte(nil), full...)
+	tampered[TVP2HeaderBytes+TVP2ChunkFrameHeaderBytes+10] ^= 0xff
+	out.Reset()
+	_, err = OpenTVP2Stream(&out, bytes.NewReader(tampered), recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2AuthenticationFailed) || errors.Is(err, ErrTVP2TransportRead) {
+		t.Fatalf("tampered ciphertext err = %v, want ErrTVP2AuthenticationFailed only", err)
+	}
+
+	// 5. Trailing garbage after final chunk -> ErrTVP2AuthenticationFailed
+	withTrailing := append(append([]byte(nil), full...), 0x42)
+	out.Reset()
+	_, err = OpenTVP2Stream(&out, bytes.NewReader(withTrailing), recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2AuthenticationFailed) {
+		t.Fatalf("trailing bytes err = %v, want ErrTVP2AuthenticationFailed", err)
+	}
+
+	// 6. Output writer failure -> ErrTVP2OutputWrite
+	_, err = OpenTVP2Stream(errWriterStub{}, bytes.NewReader(full), recipPriv, "lora", plainSHA)
+	if !errors.Is(err, ErrTVP2OutputWrite) || !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("output writer err = %v, want ErrTVP2OutputWrite", err)
+	}
+}
+
+type errWriterStub struct{}
+
+func (errWriterStub) Write([]byte) (int, error) { return 0, io.ErrShortWrite }
