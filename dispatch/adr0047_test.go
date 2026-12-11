@@ -509,12 +509,18 @@ func TestHighStake128BitStratifiedRateHonestMappingAndTVP1CAS(t *testing.T) {
 		t.Fatalf("expected 1200 bps on 1e17 bond, got %d", rate)
 	}
 
-	// [P1-NEXUS-04] Honest model alias mapping guard
-	if err := ValidateHonestModelMapping("Qwen3.8-27B-FP8", "RedHatAI/Qwen3.8-27B-FP8-dynamic"); err != nil {
+	// [P1-NEXUS-04 / W-4] Local operator model alias config sanity check
+	if err := ValidateOperatorModelAliasSanityCheck("Qwen3.8-27B-FP8", "RedHatAI/Qwen3.8-27B-FP8-dynamic"); err != nil {
 		t.Fatalf("honest FP8 mapping rejected: %v", err)
 	}
-	if err := ValidateHonestModelMapping("Qwen3.8-27B-FP8", "qwen3.5-9b-nvfp4-mtp"); err == nil {
+	if err := ValidateOperatorModelAliasSanityCheck("Qwen3.8-27B-FP8", "qwen3.5-9b-nvfp4-mtp"); err == nil {
 		t.Fatalf("dishonest 27B-FP8 -> 9B-NVFP4 downgrade must be rejected")
+	}
+	if err := ValidateOperatorModelAliasSanityCheck("Qwen3.5-9B-FP8", "Qwen3.5-9B-w4a16"); err == nil {
+		t.Fatalf("dishonest FP8 -> W4A16 downgrade must be rejected")
+	}
+	if err := ValidateOperatorModelAliasSanityCheck("Qwen3.5-9B-FP8", "Qwen3.5-9B-4bit"); err == nil {
+		t.Fatalf("dishonest FP8 -> 4bit downgrade must be rejected")
 	}
 	if err := ValidateHonestModelMapping("Qwen3.5-9B-FP8", "Qwen3.5-9B-NVFP4"); err == nil {
 		t.Fatalf("dishonest FP8 -> NVFP4 downgrade must be rejected")

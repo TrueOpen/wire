@@ -2053,19 +2053,24 @@ func extractParamBillions(name string) float64 {
 	return v
 }
 
+var lowBitQuantWordPattern = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(4bit|4-bit|w4a16|w4a8|q4)(?:[^a-z0-9]|$)`)
+
 func isLowBitLossyQuant(lower string) bool {
 	for _, tok := range []string{"nvfp4", "fp4", "int4", "awq", "gptq", "nf4", "q4_"} {
 		if strings.Contains(lower, tok) {
 			return true
 		}
 	}
-	return false
+	return lowBitQuantWordPattern.MatchString(lower)
 }
 
-// ValidateHonestModelMapping enforces Iron Law 1 across API, Nexus, and Cortex:
-// NEVER map a lossless *-FP8 / BF16 / FP16 model ID to lossy 4-bit (NVFP4/INT4),
-// and NEVER map a larger parameter model (e.g. 27B) to a smaller parameter backend (e.g. 9B).
-func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
+// ValidateOperatorModelAliasSanityCheck is a local operator configuration self-check (lint)
+// catching accidental model-name alias mismatches in operator YAML/JSON files (e.g. mapping a
+// public *-FP8 / BF16 / FP16 label to a 4-bit label, or a 27B label to a 9B label).
+// NOTE (W-4 / N-S5): Because a dishonest remote Worker can serve arbitrary weights behind
+// `--served-model-name`, string inspection does NOT enforce model honesty; authoritative model
+// enforcement relies exclusively on sampled audit commitments.
+func ValidateOperatorModelAliasSanityCheck(publicModelID, backendModelID string) error {
 	pub := strings.TrimSpace(publicModelID)
 	back := strings.TrimSpace(backendModelID)
 	if pub == "" || back == "" {
@@ -2084,6 +2089,12 @@ func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
 		return fmt.Errorf("dishonest parameter downgrade forbidden: %q (%.1fB) -> %q (%.1fB)", pub, pubB, back, backB)
 	}
 	return nil
+}
+
+// ValidateHonestModelMapping is a deprecated alias for ValidateOperatorModelAliasSanityCheck
+// retained for source compatibility; it performs only a local operator config sanity check.
+func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
+	return ValidateOperatorModelAliasSanityCheck(publicModelID, backendModelID)
 }
 
 // Canonical MediaCAS private object protocol constants (shared across API :3110, Nexus, Cortex, and imgvid-check).
