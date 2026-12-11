@@ -319,10 +319,10 @@ func TestSubStreamSegmentChainAndM5MicrobatchEscapeHatch(t *testing.T) {
 	}
 
 	nexusPriv := testPrivKey(7)
-	nexusAddr := testBech32Addr(t, 7)
-	addrRaw, _ := AddressBytes(nexusAddr)
-	var addr20 [20]byte
-	copy(addr20[:], addrRaw)
+	addr20, err := PubkeyToAddr20(nexusPriv.PubKey().SerializeCompressed())
+	if err != nil {
+		t.Fatalf("PubkeyToAddr20: %v", err)
+	}
 
 	mst1, _ := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{seg0.ToMSTLeaf()})
 	mst2, _ := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{seg1.ToMSTLeaf()})
@@ -549,5 +549,369 @@ func TestHighStake128BitStratifiedRateHonestMappingAndTVP1CAS(t *testing.T) {
 	}
 	if err := VerifyCASParticipantAuth(priv.PubKey().SerializeCompressed(), "voice", objSHA, taskID, "random_miner", 1_796_880_000, sig); err == nil {
 		t.Fatalf("invalid CAS role must be rejected")
+	}
+}
+
+func genDynamicKey(t *testing.T) *secp256k1.PrivateKey {
+	t.Helper()
+	priv, err := secp256k1.GeneratePrivateKey()
+	if err != nil {
+		t.Fatalf("GeneratePrivateKey: %v", err)
+	}
+	return priv
+}
+
+func TestAuditRound01_W2_S15_MST2DZeroWorkPaidLeafAndCommittedCount(t *testing.T) {
+	validLeaf := MSTLeaf2D{PayloadHash: sha256.Sum256([]byte("valid")), FeeMicro: 100, AuditWorkTokens: 256}
+	zeroFeeZeroWork := MSTLeaf2D{PayloadHash: sha256.Sum256([]byte("empty-slot")), FeeMicro: 0, AuditWorkTokens: 0}
+	paidZeroWork := MSTLeaf2D{PayloadHash: sha256.Sum256([]byte("sneaky-fee")), FeeMicro: 500_000, AuditWorkTokens: 0}
+
+	// Zero-fee zero-work leaf remains permitted.
+	if _, err := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{validLeaf, zeroFeeZeroWork}); err != nil {
+		t.Fatalf("zero-fee zero-work leaf should be allowed, got %v", err)
+	}
+
+	// [W-2] Positive fee with zero audit work MUST be rejected across construction, proving, selection, and verification.
+	if _, err := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{validLeaf, paidZeroWork}); !errors.Is(err, ErrMSTZeroWorkPaidLeaf) {
+		t.Fatalf("BuildMST2D must reject zero-work paid leaf, got %v", err)
+	}
+	if _, err := ProveMST2D(DomainMST2DV1, []MSTLeaf2D{validLeaf, paidZeroWork}, 0); !errors.Is(err, ErrMSTZeroWorkPaidLeaf) {
+		t.Fatalf("ProveMST2D must reject zero-work paid leaf, got %v", err)
+	}
+	if _, _, _, _, err := SelectMST2DByWorkOffset(DomainMST2DV1, []MSTLeaf2D{validLeaf, paidZeroWork}, 0); !errors.Is(err, ErrMSTZeroWorkPaidLeaf) {
+		t.Fatalf("SelectMST2DByWorkOffset must reject zero-work paid leaf even after target leaf, got %v", err)
+	}
+
+	// Craft a raw forged tree bypassing BuildMST2D to test VerifyMST2DInclusionProof rejection of paid zero-work leaf or sibling.
+	n0 := mst2DLeafNode(DomainMST2DV1, validLeaf)
+	nPaidZero := mst2DLeafNode(DomainMST2DV1, paidZeroWork)
+	framed := treeDomain(DomainMST2DV1)
+	var rawBuf []byte
+	rawBuf = append(rawBuf, []byte("TRUEOPEN_MST2D_NODE_V1")...)
+	rawBuf = append(rawBuf, framed...)
+	rawBuf = append(rawBuf, n0.Hash[:]...)
+	rawBuf = append(rawBuf, Uint64(n0.FeeMicro)...)
+	rawBuf = append(rawBuf, Uint64(n0.AuditWorkTokens)...)
+	rawBuf = append(rawBuf, nPaidZero.Hash[:]...)
+	rawBuf = append(rawBuf, Uint64(nPaidZero.FeeMicro)...)
+	rawBuf = append(rawBuf, Uint64(nPaidZero.AuditWorkTokens)...)
+	forgedRoot := MSTNode2D{
+		Hash:            sha256.Sum256(rawBuf),
+		FeeMicro:        n0.FeeMicro + nPaidZero.FeeMicro,
+		AuditWorkTokens: n0.AuditWorkTokens,
+	}
+	if ok, _ := VerifyMST2DInclusionProof(DomainMST2DV1, forgedRoot, paidZeroWork, 1, 2, []MSTProofStep2D{{Sibling: n0, IsRight: false}}); ok {
+		t.Fatalf("VerifyMST2DInclusionProof must reject paid zero-work leaf")
+	}
+	if ok, _ := VerifyMST2DInclusionProof(DomainMST2DV1, forgedRoot, validLeaf, 0, 2, []MSTProofStep2D{{Sibling: nPaidZero, IsRight: true}}); ok {
+		t.Fatalf("VerifyMST2DInclusionProof must reject paid zero-work sibling subtree")
+	}
+
+	// [S-15] Odd-node promotion (index=2, count=3) vs forged (index=4, count=5) rejected by VerifyMST2DCommittedProof.
+	threeLeaves := []MSTLeaf2D{
+		{PayloadHash: sha256.Sum256([]byte("l0")), FeeMicro: 10, AuditWorkTokens: 100},
+		{PayloadHash: sha256.Sum256([]byte("l1")), FeeMicro: 20, AuditWorkTokens: 200},
+		{PayloadHash: sha256.Sum256([]byte("l2")), FeeMicro: 30, AuditWorkTokens: 300},
+	}
+	root3, err := BuildMST2D(DomainMST2DV1, threeLeaves)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof2, err := ProveMST2D(DomainMST2DV1, threeLeaves, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, wb := VerifyMST2DCommittedProof(DomainMST2DV1, root3, 3, threeLeaves[2], 2, 3, proof2); !ok || wb != 300 {
+		t.Fatalf("expected committed count=3 proof to verify, got ok=%v wb=%d", ok, wb)
+	}
+	if ok, _ := VerifyMST2DCommittedProof(DomainMST2DV1, root3, 3, threeLeaves[2], 4, 5, proof2); ok {
+		t.Fatalf("VerifyMST2DCommittedProof must reject forged (index=4, count=5) against committedCount=3")
+	}
+}
+
+func TestAuditRound01_W3_DeriveEpochAuditSeedAndDrawValidation(t *testing.T) {
+	rawBeacon := sha256.Sum256([]byte("drand-vrf-h102"))
+	mstRootHash := sha256.Sum256([]byte("epoch-mst-root"))
+
+	// H+1 beacon (101 < 100 + 2) must be rejected so Worker cannot predict beacon before committing voucher at H=100.
+	if _, err := DeriveEpochAuditSeed("trueopen-devnet-1", 7, 100, 101, rawBeacon, mstRootHash, true); err == nil {
+		t.Fatalf("expected H+1 beacon to be rejected (H+2 required)")
+	}
+	// Unverified beacon or zero beacon or empty chainID must be rejected.
+	if _, err := DeriveEpochAuditSeed("trueopen-devnet-1", 7, 100, 102, rawBeacon, mstRootHash, false); err == nil {
+		t.Fatalf("unverified beacon must be rejected")
+	}
+	if _, err := DeriveEpochAuditSeed("trueopen-devnet-1", 7, 100, 102, [32]byte{}, mstRootHash, true); err == nil {
+		t.Fatalf("zero beacon must be rejected")
+	}
+	if _, err := DeriveEpochAuditSeed("", 7, 100, 102, rawBeacon, mstRootHash, true); err == nil {
+		t.Fatalf("empty chainID must be rejected")
+	}
+
+	seedEpoch7, err := DeriveEpochAuditSeed("trueopen-devnet-1", 7, 100, 102, rawBeacon, mstRootHash, true)
+	if err != nil {
+		t.Fatalf("valid H+2 DeriveEpochAuditSeed failed: %v", err)
+	}
+	seedEpoch8, err := DeriveEpochAuditSeed("trueopen-devnet-1", 8, 100, 102, rawBeacon, mstRootHash, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seedEpoch7 == seedEpoch8 {
+		t.Fatalf("distinct epochs must derive distinct audit seeds")
+	}
+
+	workerAddr := testBech32Addr(t, 12)
+	if _, _, err := DrawStratifiedWorkOffsets("", seedEpoch7, workerAddr, 7, 500, 1024, 2); err == nil {
+		t.Fatalf("DrawStratifiedWorkOffsets must reject empty chainID")
+	}
+	if _, _, err := DrawStratifiedWorkOffsets("trueopen-devnet-1", [32]byte{}, workerAddr, 7, 500, 1024, 2); err == nil {
+		t.Fatalf("DrawStratifiedWorkOffsets must reject zero beacon")
+	}
+}
+
+func TestAuditRound01_W5_GlobalMicrobatchDedupAndEscapeHatchPubkeyBinding(t *testing.T) {
+	nexusPriv := genDynamicKey(t)
+	otherPriv := genDynamicKey(t)
+	nexusPub := nexusPriv.PubKey().SerializeCompressed()
+	otherPub := otherPriv.PubKey().SerializeCompressed()
+
+	nexusAddr20, err := PubkeyToAddr20(nexusPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mst, err := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{
+		{PayloadHash: sha256.Sum256([]byte("seg-0")), FeeMicro: 250, AuditWorkTokens: 256},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var genesisAcc [32]byte
+	acc1 := AdvanceChainAcc(genesisAcc, 1, mst)
+	h1 := ShardMicrobatchHeader{
+		NexusAddr20:  nexusAddr20,
+		MBSeq:        1,
+		WindowUnixMs: 1_700_000_002_000,
+		MSTRoot:      mst,
+		LeafCount:    1,
+		PrevChainAcc: genesisAcc,
+		ChainAcc:     acc1,
+	}
+	copy(h1.NexusSig[:], SignDigest(nexusPriv, h1.SigningDigest("trueopen-devnet-1")))
+
+	// [W-5a] Duplicate (NexusAddr20, MBSeq) must be rejected instead of double-counting FeeMicro!
+	if _, _, err := BuildGlobalMicrobatchMST2D([]ShardMicrobatchHeader{h1, h1}); !errors.Is(err, ErrDuplicateShardMicrobatch) {
+		t.Fatalf("expected ErrDuplicateShardMicrobatch on duplicate (NexusAddr20, MBSeq), got %v", err)
+	}
+
+	// Distinct MBSeq for the same NexusAddr20 is allowed.
+	acc2 := AdvanceChainAcc(acc1, 2, mst)
+	h2 := h1
+	h2.MBSeq = 2
+	h2.PrevChainAcc = acc1
+	h2.ChainAcc = acc2
+	copy(h2.NexusSig[:], SignDigest(nexusPriv, h2.SigningDigest("trueopen-devnet-1")))
+	globalRoot, sorted, err := BuildGlobalMicrobatchMST2D([]ShardMicrobatchHeader{h2, h1})
+	if err != nil || len(sorted) != 2 || globalRoot.FeeMicro != 500 {
+		t.Fatalf("valid consecutive global microbatch failed: root=%+v err=%v", globalRoot, err)
+	}
+
+	// [W-5b] Forged header signed by otherPriv claiming nexusAddr20 MUST fail PubkeyToAddr20 check!
+	forged := h1
+	copy(forged.NexusSig[:], SignDigest(otherPriv, forged.SigningDigest("trueopen-devnet-1")))
+	if _, _, err := ValidateShardEscapeHatchBundle("trueopen-devnet-1", otherPub, 0, genesisAcc, []ShardMicrobatchHeader{forged}); !errors.Is(err, ErrShardSignerMismatch) {
+		t.Fatalf("expected ErrShardSignerMismatch when caller pubkey does not own hdr.NexusAddr20, got %v", err)
+	}
+
+	// Equivocating prefix at already-anchored curSeq=1 must also be rejected!
+	otherMST, _ := BuildMST2D(DomainMST2DV1, []MSTLeaf2D{
+		{PayloadHash: sha256.Sum256([]byte("equivocate")), FeeMicro: 999, AuditWorkTokens: 256},
+	})
+	equivH1 := h1
+	equivH1.MSTRoot = otherMST
+	equivH1.ChainAcc = AdvanceChainAcc(genesisAcc, 1, otherMST)
+	copy(equivH1.NexusSig[:], SignDigest(nexusPriv, equivH1.SigningDigest("trueopen-devnet-1")))
+	equivH2 := h2
+	equivH2.PrevChainAcc = equivH1.ChainAcc
+	equivH2.ChainAcc = AdvanceChainAcc(equivH1.ChainAcc, 2, mst)
+	copy(equivH2.NexusSig[:], SignDigest(nexusPriv, equivH2.SigningDigest("trueopen-devnet-1")))
+	if _, _, err := ValidateShardEscapeHatchBundle("trueopen-devnet-1", nexusPub, 1, acc1, []ShardMicrobatchHeader{equivH1, equivH2}); err == nil {
+		t.Fatalf("equivocating chain_acc on already-anchored mb_seq=1 must be rejected")
+	}
+}
+
+func TestAuditRound01_W6_S7_S10_S15_W7_FivePartyKCAEADAndDLEQ(t *testing.T) {
+	// 1. [W-6 / S-7] EncryptSegmentOpeningKCAEAD binds segmentDigest into key and nonce derivation.
+	cek := sha256.Sum256([]byte("reused-cek-test"))
+	segA := sha256.Sum256([]byte("segment-A"))
+	segB := sha256.Sum256([]byte("segment-B"))
+	msg := []byte("identical-opening-bytes-across-two-segments")
+
+	ctA, err := EncryptSegmentOpeningKCAEAD(cek, segA, msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctB, err := EncryptSegmentOpeningKCAEAD(cek, segB, msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// If key+nonce were identical (old bug), ciphertext prefixes (excluding 16B tag) of identical plaintexts would be byte-identical!
+	if bytes.Equal(ctA[:len(msg)], ctB[:len(msg)]) {
+		t.Fatalf("KC-AEAD reused keystream across distinct segmentDigests!")
+	}
+	if _, err := DecryptSegmentOpeningKCAEAD(cek, segB, ctA); err == nil {
+		t.Fatalf("cross-segment KC-AEAD decryption must fail")
+	}
+
+	// 2. [W-6] DrawJointFiveParty ensures drawn Provers {P1, P2} never appear in Verifiers {V1, V2, V3}.
+	sharedPool := []WeightedMember{
+		{Slot: 1, Weight: 100},
+		{Slot: 2, Weight: 100},
+		{Slot: 3, Weight: 100},
+		{Slot: 4, Weight: 100},
+		{Slot: 5, Weight: 100},
+	}
+	for trial := byte(0); trial < 32; trial++ {
+		beacon := sha256.Sum256([]byte{'b', trial})
+		seg := sha256.Sum256([]byte{'s', trial})
+		sel, err := DrawJointFiveParty("trueopen-devnet-1", beacon, seg, nil, sharedPool, sharedPool)
+		if err != nil {
+			t.Fatalf("trial %d DrawJointFiveParty failed: %v", trial, err)
+		}
+		slots := sel.Slots()
+		seen := make(map[uint32]bool, FivePartyCount)
+		for _, s := range slots {
+			if seen[s] {
+				t.Fatalf("trial %d duplicate slot %d in 5-party draw %+v", trial, s, slots)
+			}
+			seen[s] = true
+		}
+	}
+	// Only 4 total overlapping candidates -> after picking 2 provers, only 2 verifiers remain (<3) -> MUST fail!
+	if _, err := DrawJointFiveParty("trueopen-devnet-1", sha256.Sum256([]byte("b")), segA, nil, sharedPool[:4], sharedPool[:4]); err == nil {
+		t.Fatalf("overlapping 4-member pool must fail 5-party distinct draw")
+	}
+
+	// Also verify DrawJointFivePartyDistinctOperators when proverPool and verifierPool use independent slot IDs for the same operator.
+	opAddrs := make([]string, 6)
+	for i := range opAddrs {
+		opAddrs[i] = testBech32Addr(t, byte(80+i))
+	}
+	opProvers := []OperatorWeightedMember{
+		{Slot: 100, Weight: 100, Operator: opAddrs[1]},
+		{Slot: 200, Weight: 100, Operator: opAddrs[2]},
+	}
+	opVerifiers := []OperatorWeightedMember{
+		{Slot: 1, Weight: 100, Operator: opAddrs[1]}, // same operator as prover slot 100!
+		{Slot: 2, Weight: 100, Operator: opAddrs[2]}, // same operator as prover slot 200!
+		{Slot: 3, Weight: 100, Operator: opAddrs[3]},
+		{Slot: 4, Weight: 100, Operator: opAddrs[4]},
+		{Slot: 5, Weight: 100, Operator: opAddrs[5]},
+	}
+	opSel, err := DrawJointFivePartyDistinctOperators("trueopen-devnet-1", sha256.Sum256([]byte("op-b")), segA, opAddrs[0], opProvers, opVerifiers)
+	if err != nil {
+		t.Fatalf("DrawJointFivePartyDistinctOperators failed: %v", err)
+	}
+	for _, vSlot := range opSel.Verifiers {
+		if vSlot == 1 || vSlot == 2 {
+			t.Fatalf("verifier slot %d shares operator identity with drawn prover!", vSlot)
+		}
+	}
+
+	// 3. [S-15, S-10, W-7] VerifyEncryptedShareBundle, DLEQ contextual challenge binding, and W-7 ciphertext hash check.
+	var privs [FivePartyCount]*secp256k1.PrivateKey
+	var pubs [FivePartyCount][]byte
+	for i := 0; i < FivePartyCount; i++ {
+		privs[i] = genDynamicKey(t)
+		pubs[i] = privs[i].PubKey().SerializeCompressed()
+	}
+	env, err := SealKeyCommittingOpening(cek, segA, pubs, msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyEncryptedShareBundle(env.Recipients[:], 0, FivePartyCount); err != nil {
+		t.Fatalf("honest share bundle rejected: %v", err)
+	}
+	if err := VerifyEncryptedShareBundle(env.Recipients[:], 5, FivePartyCount); err == nil {
+		t.Fatalf("out-of-range share index must be rejected")
+	}
+	if err := VerifyEncryptedShareBundle(env.Recipients[:4], 0, 4); err == nil {
+		t.Fatalf("wrong share count must be rejected")
+	}
+	dupShares := env.Recipients
+	dupShares[3].EphemeralPubKey = dupShares[0].EphemeralPubKey
+	if err := VerifyEncryptedShareBundle(dupShares[:], 0, FivePartyCount); err == nil {
+		t.Fatalf("duplicate EphemeralPubKey in share bundle must be rejected")
+	}
+
+	// [W-7] Mutating env.Ciphertext on an HONEST envelope without changing CiphertextSHA256
+	// MUST fail VerifyDLEQDecryptionFault with ErrDLEQInvalid (0% false-positive framing)!
+	locallyBadWrap := env
+	locallyBadWrap.Recipients[0].WrappedCEK[0] ^= 0x01
+	proofForP0, err := ProveDLEQDecryptionFault(locallyBadWrap, 0, privs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	tamperedCipherEnv := env
+	tamperedCipherEnv.Ciphertext = append([]byte(nil), env.Ciphertext...)
+	tamperedCipherEnv.Ciphertext[0] ^= 0xff
+	if err := VerifyDLEQDecryptionFault(tamperedCipherEnv, 0, pubs[0], proofForP0); !errors.Is(err, ErrDLEQInvalid) {
+		t.Fatalf("[W-7] tampered ciphertext against committed CiphertextSHA256 must fail with ErrDLEQInvalid, got %v", err)
+	}
+
+	// [S-10] Replaying proofForP0 under a different SegmentDigest (with identical PK_0 and R_0!)
+	// MUST fail Fiat-Shamir challenge verification with ErrDLEQInvalid!
+	replayedSegEnv := locallyBadWrap
+	replayedSegEnv.SegmentDigest = segB
+	if err := VerifyDLEQDecryptionFault(replayedSegEnv, 0, pubs[0], proofForP0); !errors.Is(err, ErrDLEQInvalid) {
+		t.Fatalf("[S-10] cross-segment DLEQ replay must fail with ErrDLEQInvalid, got %v", err)
+	}
+}
+
+func TestAuditRound01_W8_NXS5_VerifyDeadlineAndCASAuthSkew(t *testing.T) {
+	// [W-8] Non-positive window duration rejected / zero, overflow capped at MaxScaledVerifyDeadlineBlocks (never MaxUint32).
+	if got := ComputeScaledVerifyDeadlineBlocks(0, 4000, 1000); got != 0 {
+		t.Fatalf("expected 0 for baseBlocks=0, got %d", got)
+	}
+	if _, err := ComputeScaledVerifyDeadlineBlocksChecked(0, 4000, 1000); !errors.Is(err, ErrInvalidVerifyDeadlineWindow) {
+		t.Fatalf("expected ErrInvalidVerifyDeadlineWindow on baseBlocks=0, got %v", err)
+	}
+	if _, err := ComputeScaledVerifyDeadlineBlocksChecked(20, 4000, 0); !errors.Is(err, ErrInvalidVerifyDeadlineWindow) {
+		t.Fatalf("expected ErrInvalidVerifyDeadlineWindow on baselineWorkUnits=0, got %v", err)
+	}
+	capped := ComputeScaledVerifyDeadlineBlocks(20, math.MaxUint64, 1)
+	if capped != MaxScaledVerifyDeadlineBlocks || capped == math.MaxUint32 {
+		t.Fatalf("overflowing workUnits must cap at %d (never MaxUint32), got %d", MaxScaledVerifyDeadlineBlocks, capped)
+	}
+	if _, err := ComputeScaledVerifyDeadlineBlocksChecked(20, math.MaxUint64, 1); !errors.Is(err, ErrInvalidVerifyDeadlineWindow) {
+		t.Fatalf("expected ErrInvalidVerifyDeadlineWindow on overflowing workUnits, got %v", err)
+	}
+	// Verify large baselineWorkUnits > MaxUint64/10 does not overflow 10*baselineWorkUnits!
+	hugeBaseline := uint64(math.MaxUint64 / 4)
+	gotHuge, err := ComputeScaledVerifyDeadlineBlocksChecked(20, hugeBaseline, hugeBaseline)
+	if err != nil || gotHuge != 70 { // ceil(3.5 * 20 * 1) = 70
+		t.Fatalf("expected 70 blocks for equal huge workUnits/baseline, got %d err=%v", gotHuge, err)
+	}
+
+	// [NX-S5] CASAuthV1 timestamp skew & int64 overflow protection.
+	priv := genDynamicKey(t)
+	pub := priv.PubKey().SerializeCompressed()
+	objSHA := sha256.Sum256([]byte("cas-obj"))
+	taskID := sha256.Sum256([]byte("cas-task"))
+	now := uint64(1_796_880_000)
+	sig := SignCASParticipantAuth(priv, "voice", objSHA, taskID, CASRoleWinnerWorker, now-120)
+
+	if err := VerifyCASParticipantAuthAt(pub, "voice", objSHA, taskID, CASRoleWinnerWorker, now-120, now, DefaultCASAuthMaxSkewSec, sig); err != nil {
+		t.Fatalf("valid CAS auth within 300s skew rejected: %v", err)
+	}
+	if err := VerifyCASParticipantAuthAt(pub, "voice", objSHA, taskID, CASRoleWinnerWorker, now-120, now+300, DefaultCASAuthMaxSkewSec, sig); err == nil {
+		t.Fatalf("stale CAS auth (420s > 300s) must be rejected")
+	}
+	sigZero := SignCASParticipantAuth(priv, "voice", objSHA, taskID, CASRoleWinnerWorker, 0)
+	if err := VerifyCASParticipantAuth(pub, "voice", objSHA, taskID, CASRoleWinnerWorker, 0, sigZero); err == nil {
+		t.Fatalf("timestamp 0 must be rejected")
+	}
+	sigOverflow := SignCASParticipantAuth(priv, "voice", objSHA, taskID, CASRoleWinnerWorker, math.MaxUint64)
+	if err := VerifyCASParticipantAuth(pub, "voice", objSHA, taskID, CASRoleWinnerWorker, math.MaxUint64, sigOverflow); err == nil {
+		t.Fatalf("uint64>MaxInt64 timestamp must be rejected")
 	}
 }
