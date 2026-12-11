@@ -39,13 +39,23 @@ const (
 	DomainStratifiedAuditDrawV1   = "TRUEOPEN_STRATIFIED_AUDIT_DRAW_V1"
 	DomainEpochAuditSeedV1        = "TRUEOPEN_EPOCH_AUDIT_SEED_V1"
 	DomainJointFivePartyDrawV1    = "TRUEOPEN_JOINT_FIVE_PARTY_DRAW_V1"
-	DomainKeyCommittingTagV1      = "TRUEOPEN_KC_V1"
-	DomainKeyCommittingAEADKeyV1  = "TRUEOPEN_KC_AEAD_KEY_V1"
-	DomainKeyCommittingAEADNonce  = "TRUEOPEN_KC_AEAD_NONCE_V1"
-	DomainKeyCommittingAD         = "TRUEOPEN_KC_AEAD_AD_V1"
-	DomainHPKEEphemeralV1         = "HPKE_EPH"
-	DomainHPKEWrapV1              = "TRUEOPEN_HPKE_WRAP_V1"
-	DomainDLEQProofV1             = "TRUEOPEN_DLEQ_V1"
+	DomainKeyCommittingTagV1 = "TRUEOPEN_KC_V1"
+	DomainKCAEADKeyV2        = "TRUEOPEN_KC_AEAD_KEY_V2"
+	DomainKCAEADNonceV2      = "TRUEOPEN_KC_AEAD_NONCE_V2"
+	DomainKeyCommittingAD    = "TRUEOPEN_KC_AEAD_AD_V1"
+	// Deprecated: DomainKCAEADKeyV1 did not bind segmentDigest prior to V2; use DomainKCAEADKeyV2.
+	DomainKCAEADKeyV1 = "TRUEOPEN_KC_AEAD_KEY_V1"
+	// Deprecated: DomainKCAEADNonceV1 did not bind segmentDigest prior to V2; use DomainKCAEADNonceV2.
+	DomainKCAEADNonceV1 = "TRUEOPEN_KC_AEAD_NONCE_V1"
+	// Deprecated: legacy alias for DomainKCAEADKeyV1; use DomainKCAEADKeyV2.
+	DomainKeyCommittingAEADKeyV1 = DomainKCAEADKeyV1
+	// Deprecated: legacy alias for DomainKCAEADNonceV1; use DomainKCAEADNonceV2.
+	DomainKeyCommittingAEADNonce = DomainKCAEADNonceV1
+	DomainHPKEEphemeralV1        = "HPKE_EPH"
+	DomainHPKEWrapV1             = "TRUEOPEN_HPKE_WRAP_V1"
+	DomainDLEQProofV2            = "TRUEOPEN_DLEQ_FAULT_V2"
+	// Deprecated: DomainDLEQProofV1 omitted generator G, segmentDigest, and partyIdx; use DomainDLEQProofV2.
+	DomainDLEQProofV1 = "TRUEOPEN_DLEQ_V1"
 	DomainOpeningDAReceiptV1      = "TRUEOPEN_OPENING_DA_RECEIPT_V1"
 	DomainProverCustodyAckV1      = "TRUEOPEN_PROVER_CUSTODY_ACK_V1"
 	DomainMalformedOpeningV1      = "TRUEOPEN_MALFORMED_OPENING_V1"
@@ -100,6 +110,8 @@ var (
 	ErrMSTSumOverflow = errors.New("dispatch: 2d mst sum overflow")
 	// ErrMSTZeroWorkPaidLeaf rejects 2D MST leaves/subtrees carrying positive fee with zero audit work.
 	ErrMSTZeroWorkPaidLeaf = errors.New("dispatch: mst2d leaf has positive fee with zero audit work")
+	// ErrMSTLeafExceedsUnitPriceCap rejects 2D MST leaves whose fee exceeds maxUnitPriceMicroPerWorkToken * AuditWorkTokens.
+	ErrMSTLeafExceedsUnitPriceCap = errors.New("mst2d: leaf fee exceeds max unit price * audit work tokens")
 	// ErrDuplicateShardMicrobatch rejects duplicate (NexusAddr20, MBSeq) shard headers in global microbatches.
 	ErrDuplicateShardMicrobatch = errors.New("dispatch: duplicate shard microbatch header")
 	// ErrShardSignerMismatch rejects shard microbatch headers whose NexusAddr20 does not match the signer pubkey.
@@ -452,6 +464,9 @@ type MSTLeaf2D struct {
 	AuditWorkTokens uint64
 }
 
+// MST2DLeaf is a canonical type alias for MSTLeaf2D.
+type MST2DLeaf = MSTLeaf2D
+
 // MSTNode2D commits a subtree digest alongside its exact checked 2D sums.
 type MSTNode2D struct {
 	Hash            [32]byte
@@ -470,6 +485,36 @@ func validateMST2DDimensions(feeMicro, auditWorkTokens uint64) error {
 		return ErrMSTZeroWorkPaidLeaf
 	}
 	return nil
+}
+
+// ValidateMST2DLeafRateCap enforces both zero-work paid-leaf rejection and the 128-bit
+// overflow-safe per-leaf unit-price cap:
+//
+//	leaf.FeeMicro <= maxUnitPriceMicroPerWorkToken * leaf.AuditWorkTokens
+//
+// preventing a dishonest Nexus/Worker pair from stuffing an entire voucher fee cap into a
+// low-probability work = 1 leaf while padding high-work leaves with zero fee.
+func ValidateMST2DLeafRateCap(leaves []MST2DLeaf, maxUnitPriceMicroPerWorkToken uint64) error {
+	for i, l := range leaves {
+		if err := validateMST2DDimensions(l.FeeMicro, l.AuditWorkTokens); err != nil {
+			return fmt.Errorf("leaf %d: %w", i, err)
+		}
+		hi, lo := bits.Mul64(maxUnitPriceMicroPerWorkToken, l.AuditWorkTokens)
+		if hi == 0 && l.FeeMicro > lo {
+			return fmt.Errorf("leaf %d (fee=%d work=%d max_unit_price=%d): %w",
+				i, l.FeeMicro, l.AuditWorkTokens, maxUnitPriceMicroPerWorkToken, ErrMSTLeafExceedsUnitPriceCap)
+		}
+	}
+	return nil
+}
+
+// BuildMST2DWithRateCap validates ValidateMST2DLeafRateCap across all leaves before building
+// the canonical 2D Merkle-Sum Tree.
+func BuildMST2DWithRateCap(domain string, leaves []MST2DLeaf, maxUnitPriceMicroPerWorkToken uint64) (MSTNode2D, error) {
+	if err := ValidateMST2DLeafRateCap(leaves, maxUnitPriceMicroPerWorkToken); err != nil {
+		return MSTNode2D{}, err
+	}
+	return BuildMST2D(domain, leaves)
 }
 
 func mst2DLeafNode(domain string, leaf MSTLeaf2D) MSTNode2D {
@@ -848,6 +893,85 @@ func DrawStratifiedWorkOffsets(chainID string, beacon [32]byte, workerOperator s
 		offsets = append(offsets, x%totalWorkTokens)
 	}
 	return true, offsets, nil
+}
+
+// DrawVerifiedEpochStratifiedWorkOffsets enforces H+2 post-commitment beacon unpredictability
+// internally without trusting a caller-supplied verified boolean:
+//  1. validates non-empty chainID, non-zero rawBeacon, voucherCommitHeight > 0, and
+//     beaconHeight >= voucherCommitHeight + MinAuditBeaconLeadBlocks (H+2);
+//  2. derives the audit seed via DeriveEpochAuditSeed(chainID, 0, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true);
+//  3. validates rateBps <= 10000 and draws sampleCount unbiased work-token offsets in [0, totalWorkTokens)
+//     when the epoch passes the unbiased [0, 10000) audit trigger roll (returning nil, nil when not triggered).
+func DrawVerifiedEpochStratifiedWorkOffsets(
+	chainID string,
+	voucherCommitHeight, beaconHeight uint64,
+	rawBeacon [32]byte,
+	epochMSTRootHash [32]byte,
+	totalWorkTokens uint64,
+	sampleCount int,
+	rateBps uint32,
+) ([]uint64, error) {
+	seed, err := DeriveEpochAuditSeed(chainID, 0, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true)
+	if err != nil {
+		return nil, err
+	}
+	if rateBps > 10_000 {
+		return nil, fmt.Errorf("stratified audit rate_bps %d exceeds 10000", rateBps)
+	}
+	if totalWorkTokens == 0 || rateBps == 0 || sampleCount <= 0 {
+		return nil, nil
+	}
+	rate := uint64(rateBps)
+	if rate < 10_000 {
+		var coinCounter uint64
+		tenK := uint64(10_000)
+		threshold := -tenK % tenK
+		var roll uint64
+		for {
+			d := HashFields(DomainStratifiedAuditDrawV1, []byte(chainID), []byte("TRIGGER"), seed[:], epochMSTRootHash[:], Uint64(voucherCommitHeight), Uint64(coinCounter))
+			coinCounter++
+			x := binary.BigEndian.Uint64(d[:8])
+			if x >= threshold {
+				roll = x % 10_000
+				break
+			}
+		}
+		if roll >= rate {
+			return nil, nil
+		}
+	}
+	offsets := make([]uint64, 0, sampleCount)
+	threshold := -totalWorkTokens % totalWorkTokens
+	var counter uint64
+	for len(offsets) < sampleCount {
+		d := HashFields(DomainStratifiedAuditDrawV1, []byte(chainID), []byte("OFFSET"), seed[:], epochMSTRootHash[:], Uint64(voucherCommitHeight), Uint64(counter))
+		counter++
+		x := binary.BigEndian.Uint64(d[:8])
+		if x < threshold {
+			continue
+		}
+		offsets = append(offsets, x%totalWorkTokens)
+	}
+	return offsets, nil
+}
+
+// DrawVerifiedWorkerEpochStratifiedWorkOffsets derives the H+2 verified epoch audit seed via
+// DeriveEpochAuditSeed and draws Worker-bound stratified work-token offsets via DrawStratifiedWorkOffsets.
+func DrawVerifiedWorkerEpochStratifiedWorkOffsets(
+	chainID string,
+	epoch, voucherCommitHeight, beaconHeight uint64,
+	rawBeacon [32]byte,
+	epochMSTRootHash [32]byte,
+	workerOperator string,
+	rateBps uint64,
+	totalWorkTokens uint64,
+	sampleCount int,
+) (bool, []uint64, error) {
+	seed, err := DeriveEpochAuditSeed(chainID, epoch, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true)
+	if err != nil {
+		return false, nil, err
+	}
+	return DrawStratifiedWorkOffsets(chainID, seed, workerOperator, epoch, rateBps, totalWorkTokens, sampleCount)
 }
 
 // ============================================================================
@@ -1433,19 +1557,20 @@ type KeyCommittingOpeningEnvelope struct {
 	Ciphertext       []byte
 }
 
-// EncryptSegmentOpeningKCAEAD encrypts a segment opening under (cek, segmentDigest),
-// cryptographically binding segmentDigest into the derived ChaCha20-Poly1305 key, 96-bit nonce,
-// and associated data so key+nonce reuse is impossible across distinct segments even if cek were reused.
+// EncryptSegmentOpeningKCAEAD encrypts a segment opening under (cek, segmentDigest) using V2
+// domain separation (DomainKCAEADKeyV2 / DomainKCAEADNonceV2), cryptographically binding
+// segmentDigest into the derived ChaCha20-Poly1305 key, 96-bit nonce, and associated data so
+// key+nonce reuse is impossible across distinct segments even if cek were reused.
 func EncryptSegmentOpeningKCAEAD(cek [32]byte, segmentDigest [32]byte, plaintext []byte) ([]byte, error) {
-	keyInfo := make([]byte, 0, len(DomainKeyCommittingAEADKeyV1)+32)
-	keyInfo = append(keyInfo, []byte(DomainKeyCommittingAEADKeyV1)...)
+	keyInfo := make([]byte, 0, len(DomainKCAEADKeyV2)+32)
+	keyInfo = append(keyInfo, []byte(DomainKCAEADKeyV2)...)
 	keyInfo = append(keyInfo, segmentDigest[:]...)
 	aeadKey, err := deriveHKDFBytes(cek[:], keyInfo, chacha20poly1305.KeySize)
 	if err != nil {
 		return nil, err
 	}
-	nonceInfo := make([]byte, 0, len(DomainKeyCommittingAEADNonce)+32)
-	nonceInfo = append(nonceInfo, []byte(DomainKeyCommittingAEADNonce)...)
+	nonceInfo := make([]byte, 0, len(DomainKCAEADNonceV2)+32)
+	nonceInfo = append(nonceInfo, []byte(DomainKCAEADNonceV2)...)
 	nonceInfo = append(nonceInfo, segmentDigest[:]...)
 	nonce, err := deriveHKDFBytes(cek[:], nonceInfo, chacha20poly1305.NonceSize)
 	if err != nil {
@@ -1461,18 +1586,18 @@ func EncryptSegmentOpeningKCAEAD(cek [32]byte, segmentDigest [32]byte, plaintext
 	return aead.Seal(nil, nonce, plaintext, ad), nil
 }
 
-// DecryptSegmentOpeningKCAEAD decrypts and authenticates a segment opening ciphertext
-// using the segmentDigest-bound ChaCha20-Poly1305 key, nonce, and associated data.
+// DecryptSegmentOpeningKCAEAD decrypts and authenticates a segment opening ciphertext using V2
+// domain separation (DomainKCAEADKeyV2 / DomainKCAEADNonceV2) and segmentDigest-bound associated data.
 func DecryptSegmentOpeningKCAEAD(cek [32]byte, segmentDigest [32]byte, ciphertext []byte) ([]byte, error) {
-	keyInfo := make([]byte, 0, len(DomainKeyCommittingAEADKeyV1)+32)
-	keyInfo = append(keyInfo, []byte(DomainKeyCommittingAEADKeyV1)...)
+	keyInfo := make([]byte, 0, len(DomainKCAEADKeyV2)+32)
+	keyInfo = append(keyInfo, []byte(DomainKCAEADKeyV2)...)
 	keyInfo = append(keyInfo, segmentDigest[:]...)
 	aeadKey, err := deriveHKDFBytes(cek[:], keyInfo, chacha20poly1305.KeySize)
 	if err != nil {
 		return nil, err
 	}
-	nonceInfo := make([]byte, 0, len(DomainKeyCommittingAEADNonce)+32)
-	nonceInfo = append(nonceInfo, []byte(DomainKeyCommittingAEADNonce)...)
+	nonceInfo := make([]byte, 0, len(DomainKCAEADNonceV2)+32)
+	nonceInfo = append(nonceInfo, []byte(DomainKCAEADNonceV2)...)
 	nonceInfo = append(nonceInfo, segmentDigest[:]...)
 	nonce, err := deriveHKDFBytes(cek[:], nonceInfo, chacha20poly1305.NonceSize)
 	if err != nil {
@@ -1640,7 +1765,7 @@ func computeDLEQChallenge255(
 	recipientPub, ephPub, sharedPt, a1, a2 *secp256k1.PublicKey,
 ) [32]byte {
 	d := HashFields(
-		DomainDLEQProofV1,
+		DomainDLEQProofV2,
 		secp256k1GeneratorCompressed,
 		segmentDigest[:],
 		[]byte{byte(partyIdx)},
@@ -1998,11 +2123,13 @@ func ComputeScaledVerifyDeadlineBlocksChecked(baseBlocks uint32, workUnits, base
 }
 
 // ComputeScaledVerifyDeadlineBlocks computes max(baseBlocks, ceil(3.5 * baseBlocks * workUnits / baselineWorkUnits))
-// capped safely at MaxScaledVerifyDeadlineBlocks (never returning math.MaxUint32 ~109-year deadlines!)
-// and returning 0 for non-positive baseBlocks == 0.
+// capped safely at MaxScaledVerifyDeadlineBlocks (never returning math.MaxUint32 ~109-year deadlines!),
+// while preserving df59314 consensus compatibility by normalizing baseBlocks == 0 to 1.
+// Callers validating untrusted parameter proposals MUST use ComputeScaledVerifyDeadlineBlocksChecked,
+// which strictly rejects baseBlocks == 0 with ErrInvalidVerifyDeadlineWindow.
 func ComputeScaledVerifyDeadlineBlocks(baseBlocks uint32, workUnits, baselineWorkUnits uint64) uint32 {
 	if baseBlocks == 0 {
-		return 0
+		baseBlocks = 1
 	}
 	if baseBlocks >= MaxScaledVerifyDeadlineBlocks {
 		return MaxScaledVerifyDeadlineBlocks
@@ -2100,6 +2227,7 @@ func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
 // Canonical MediaCAS private object protocol constants (shared across API :3110, Nexus, Cortex, and imgvid-check).
 const (
 	DomainCASParticipantAuthV1 = "TRUEOPEN_CAS_AUTH_V1"
+	DomainCASParticipantAuthV2 = "TRUEOPEN_CAS_AUTH_V2"
 	TVP1EnvelopeMagic          = "TVP1"
 	TVP1AlgChaCha20Poly1305    = byte(1)
 	TVP1AlgAES256GCM           = byte(2)
@@ -2107,13 +2235,17 @@ const (
 	CASRoleWinnerWorker  = "winner_worker"
 	CASRolePanelVerifier = "panel_verifier"
 
-	HeaderCASPubKey    = "X-TrueOpen-Cas-Pubkey"
-	HeaderCASTaskID    = "X-TrueOpen-Cas-Task-Id"
-	HeaderCASRole      = "X-TrueOpen-Cas-Role"
-	HeaderCASTimestamp = "X-TrueOpen-Cas-Timestamp"
-	HeaderCASSignature = "X-TrueOpen-Cas-Signature"
+	HeaderCASAuthVersion = "X-TrueOpen-Cas-Auth-Version"
+	HeaderCASPubKey      = "X-TrueOpen-Cas-Pubkey"
+	HeaderCASTaskID      = "X-TrueOpen-Cas-Task-Id"
+	HeaderCASRole        = "X-TrueOpen-Cas-Role"
+	HeaderCASTimestamp   = "X-TrueOpen-Cas-Timestamp"
+	HeaderCASSignature   = "X-TrueOpen-Cas-Signature"
 
-	// DefaultCASAuthMaxSkewSec (5m) and MaxCASAuthMaxSkewSec (15m) bound CASAuthV1 timestamp skew.
+	CASAuthVersionV1 = "1"
+	CASAuthVersionV2 = "2"
+
+	// DefaultCASAuthMaxSkewSec (5m) and MaxCASAuthMaxSkewSec (15m) bound CASAuthV1/V2 timestamp skew.
 	DefaultCASAuthMaxSkewSec uint64 = 300
 	MaxCASAuthMaxSkewSec     uint64 = 900
 )
@@ -2186,6 +2318,154 @@ func VerifyCASParticipantAuthAt(pubCompressed []byte, kind string, objectPlainSH
 		return err
 	}
 	return VerifyCASParticipantAuth(pubCompressed, kind, objectPlainSHA256, taskID, role, unixSec, sig)
+}
+
+// CASParticipantAuthV2Digest computes the replay-hardened V2 signing digest for private MediaCAS
+// reads, cryptographically binding chainID, targetHost, HTTP method, HTTP path, kind,
+// objectPlainSHA256, taskID, role, 33-byte recipientCompressedPub, and unixSec.
+func CASParticipantAuthV2Digest(
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) [32]byte {
+	return HashFields(
+		DomainCASParticipantAuthV2,
+		[]byte(strings.TrimSpace(chainID)),
+		[]byte(strings.ToLower(strings.TrimSpace(targetHost))),
+		[]byte(strings.ToUpper(strings.TrimSpace(method))),
+		[]byte(strings.TrimSpace(path)),
+		[]byte(kind),
+		objectPlainSHA256[:],
+		taskID[:],
+		[]byte(role),
+		recipientCompressedPub,
+		Uint64(unixSec),
+	)
+}
+
+func validateCASParticipantAuthV2Params(
+	signerPubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) error {
+	if strings.TrimSpace(chainID) == "" {
+		return fmt.Errorf("cas auth v2 chain_id must not be empty")
+	}
+	if strings.TrimSpace(targetHost) == "" {
+		return fmt.Errorf("cas auth v2 target_host must not be empty")
+	}
+	if strings.TrimSpace(method) == "" {
+		return fmt.Errorf("cas auth v2 http method must not be empty")
+	}
+	if strings.TrimSpace(path) == "" {
+		return fmt.Errorf("cas auth v2 http path must not be empty")
+	}
+	if strings.TrimSpace(kind) == "" {
+		return fmt.Errorf("cas auth v2 kind must not be empty")
+	}
+	if role != CASRoleWinnerWorker && role != CASRolePanelVerifier {
+		return fmt.Errorf("invalid cas role %q", role)
+	}
+	if unixSec == 0 || unixSec > math.MaxInt64 {
+		return fmt.Errorf("invalid cas auth timestamp %d", unixSec)
+	}
+	if len(recipientCompressedPub) != 33 || (recipientCompressedPub[0] != 0x02 && recipientCompressedPub[0] != 0x03) {
+		return fmt.Errorf("cas auth v2 recipient pubkey must be 33-byte compressed secp256k1")
+	}
+	if _, err := secp256k1.ParsePubKey(recipientCompressedPub); err != nil {
+		return fmt.Errorf("cas auth v2 invalid recipient pubkey: %w", err)
+	}
+	if len(signerPubCompressed) != 33 || !bytes.Equal(signerPubCompressed, recipientCompressedPub) {
+		return fmt.Errorf("cas auth v2 recipient pubkey must match signer pubkey")
+	}
+	return nil
+}
+
+// SignCASParticipantAuthV2 validates all V2 request-binding fields (including 33-byte compressed
+// recipientCompressedPub matching priv's public key) and returns the 64-byte compact low-S signature.
+func SignCASParticipantAuthV2(
+	priv *secp256k1.PrivateKey,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) ([64]byte, error) {
+	var out [64]byte
+	if priv == nil {
+		return out, fmt.Errorf("cas auth v2 signer private key is nil")
+	}
+	signerPub := priv.PubKey().SerializeCompressed()
+	if err := validateCASParticipantAuthV2Params(signerPub, chainID, targetHost, method, path, kind, role, recipientCompressedPub, unixSec); err != nil {
+		return out, err
+	}
+	digest := CASParticipantAuthV2Digest(chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec)
+	copy(out[:], SignDigest(priv, digest))
+	return out, nil
+}
+
+// VerifyCASParticipantAuthV2 verifies V2 field invariants (including recipientCompressedPub == pubCompressed)
+// and the 64-byte compact low-S signature over CASParticipantAuthV2Digest.
+func VerifyCASParticipantAuthV2(
+	pubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+	sig []byte,
+) error {
+	if err := validateCASParticipantAuthV2Params(pubCompressed, chainID, targetHost, method, path, kind, role, recipientCompressedPub, unixSec); err != nil {
+		return err
+	}
+	digest := CASParticipantAuthV2Digest(chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec)
+	return VerifyDigestSignature(pubCompressed, digest[:], sig)
+}
+
+// VerifyCASParticipantAuthV2At verifies bounded timestamp skew (default 300s, max 900s),
+// V2 request-binding invariants (non-empty chainID, targetHost, method, path, kind, valid role,
+// 33-byte compressed recipientCompressedPub matching pubCompressed), and the 64-byte low-S signature.
+func VerifyCASParticipantAuthV2At(
+	pubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec, nowUnixSec, maxSkewSec uint64,
+	sig []byte,
+) error {
+	if err := ValidateCASAuthTimestamp(unixSec, nowUnixSec, maxSkewSec); err != nil {
+		return err
+	}
+	return VerifyCASParticipantAuthV2(pubCompressed, chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec, sig)
 }
 
 // CanonicalTVP1AAD returns the canonical AEAD Associated Data for TVP1 private MediaCAS envelopes:

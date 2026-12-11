@@ -874,9 +874,14 @@ func TestAuditRound01_W6_S7_S10_S15_W7_FivePartyKCAEADAndDLEQ(t *testing.T) {
 }
 
 func TestAuditRound01_W8_NXS5_VerifyDeadlineAndCASAuthSkew(t *testing.T) {
-	// [W-8] Non-positive window duration rejected / zero, overflow capped at MaxScaledVerifyDeadlineBlocks (never MaxUint32).
-	if got := ComputeScaledVerifyDeadlineBlocks(0, 4000, 1000); got != 0 {
-		t.Fatalf("expected 0 for baseBlocks=0, got %d", got)
+	// [W-8 / R2-NW-02] ComputeScaledVerifyDeadlineBlocks preserves df59314 consensus compatibility
+	// by normalizing baseBlocks == 0 to 1, while capping overflow at MaxScaledVerifyDeadlineBlocks
+	// (never MaxUint32). ComputeScaledVerifyDeadlineBlocksChecked strictly rejects baseBlocks == 0.
+	if got := ComputeScaledVerifyDeadlineBlocks(0, 0, 1000); got != 1 {
+		t.Fatalf("expected 1 for baseBlocks=0 workUnits=0 (df59314 compatibility), got %d", got)
+	}
+	if got := ComputeScaledVerifyDeadlineBlocks(0, 4000, 1000); got != 14 {
+		t.Fatalf("expected ceil(3.5 * 1 * 4) = 14 for baseBlocks=0 workUnits=4000, got %d", got)
 	}
 	if _, err := ComputeScaledVerifyDeadlineBlocksChecked(0, 4000, 1000); !errors.Is(err, ErrInvalidVerifyDeadlineWindow) {
 		t.Fatalf("expected ErrInvalidVerifyDeadlineWindow on baseBlocks=0, got %v", err)
@@ -919,5 +924,195 @@ func TestAuditRound01_W8_NXS5_VerifyDeadlineAndCASAuthSkew(t *testing.T) {
 	sigOverflow := SignCASParticipantAuth(priv, "voice", objSHA, taskID, CASRoleWinnerWorker, math.MaxUint64)
 	if err := VerifyCASParticipantAuth(pub, "voice", objSHA, taskID, CASRoleWinnerWorker, math.MaxUint64, sigOverflow); err == nil {
 		t.Fatalf("uint64>MaxInt64 timestamp must be rejected")
+	}
+}
+
+func TestAuditRound02_DomainV2_W2RateCap_W3VerifiedDraw_CASAuthV2_TVP2(t *testing.T) {
+	// 1. [R2-NW-02] Verify V2 domain tags are active and distinct from deprecated V1 tags.
+	if DomainKCAEADKeyV2 != "TRUEOPEN_KC_AEAD_KEY_V2" || DomainKCAEADNonceV2 != "TRUEOPEN_KC_AEAD_NONCE_V2" {
+		t.Fatalf("unexpected KC-AEAD V2 domain constants: %q / %q", DomainKCAEADKeyV2, DomainKCAEADNonceV2)
+	}
+	if DomainDLEQProofV2 != "TRUEOPEN_DLEQ_FAULT_V2" {
+		t.Fatalf("unexpected DLEQ V2 domain constant: %q", DomainDLEQProofV2)
+	}
+
+	// 2. [W-2] ValidateMST2DLeafRateCap rejects fee stuffing into work=1 leaf with 128-bit overflow safety.
+	honestLeaves := []MST2DLeaf{
+		{PayloadHash: sha256.Sum256([]byte("seg-0")), FeeMicro: 256_000, AuditWorkTokens: 256},
+		{PayloadHash: sha256.Sum256([]byte("seg-1")), FeeMicro: 128_000, AuditWorkTokens: 128},
+		{PayloadHash: sha256.Sum256([]byte("pad")), FeeMicro: 0, AuditWorkTokens: 0},
+	}
+	if err := ValidateMST2DLeafRateCap(honestLeaves, 1_000); err != nil {
+		t.Fatalf("honest leaves within 1000 micro/token cap rejected: %v", err)
+	}
+	stuffedLeaves := []MST2DLeaf{
+		{PayloadHash: sha256.Sum256([]byte("work-1-stuffed")), FeeMicro: 500_000, AuditWorkTokens: 1},
+		{PayloadHash: sha256.Sum256([]byte("high-work-unpaid")), FeeMicro: 0, AuditWorkTokens: 4096},
+	}
+	if err := ValidateMST2DLeafRateCap(stuffedLeaves, 1_000); !errors.Is(err, ErrMSTLeafExceedsUnitPriceCap) {
+		t.Fatalf("expected ErrMSTLeafExceedsUnitPriceCap on work=1 fee stuffing, got %v", err)
+	}
+	if _, err := BuildMST2DWithRateCap(DomainMST2DV1, stuffedLeaves, 1_000); !errors.Is(err, ErrMSTLeafExceedsUnitPriceCap) {
+		t.Fatalf("expected BuildMST2DWithRateCap to reject work=1 fee stuffing, got %v", err)
+	}
+	// 128-bit product > 2^64 must NOT overflow to small uint64 and false-reject an honest leaf.
+	hugeRateLeaves := []MST2DLeaf{
+		{PayloadHash: sha256.Sum256([]byte("huge-cap")), FeeMicro: 1_000_000, AuditWorkTokens: 1 << 40},
+	}
+	if err := ValidateMST2DLeafRateCap(hugeRateLeaves, 1<<30); err != nil {
+		t.Fatalf("128-bit rate*work >= 2^64 falsely rejected honest leaf: %v", err)
+	}
+
+	// 3. [W-3] DrawVerifiedEpochStratifiedWorkOffsets enforces H+2 lead without caller verified bool.
+	rawBeacon := sha256.Sum256([]byte("proposer-vrf-h202"))
+	mstRootHash := sha256.Sum256([]byte("epoch-mst-root-h200"))
+	if _, err := DrawVerifiedEpochStratifiedWorkOffsets("trueopen-devnet-1", 200, 201, rawBeacon, mstRootHash, 4096, 2, 10_000); err == nil {
+		t.Fatalf("H+1 beacon (201 < 200+2) must be rejected")
+	}
+	if _, err := DrawVerifiedEpochStratifiedWorkOffsets("trueopen-devnet-1", 0, 2, rawBeacon, mstRootHash, 4096, 2, 10_000); err == nil {
+		t.Fatalf("voucherCommitHeight == 0 must be rejected")
+	}
+	if _, err := DrawVerifiedEpochStratifiedWorkOffsets("trueopen-devnet-1", 200, 202, [32]byte{}, mstRootHash, 4096, 2, 10_000); err == nil {
+		t.Fatalf("zero rawBeacon must be rejected")
+	}
+	if _, err := DrawVerifiedEpochStratifiedWorkOffsets("trueopen-devnet-1", 200, 202, rawBeacon, mstRootHash, 4096, 2, 10_001); err == nil {
+		t.Fatalf("rateBps > 10000 must be rejected")
+	}
+	offsets, err := DrawVerifiedEpochStratifiedWorkOffsets("trueopen-devnet-1", 200, 202, rawBeacon, mstRootHash, 4096, 3, 10_000)
+	if err != nil || len(offsets) != 3 {
+		t.Fatalf("valid H+2 verified draw failed: offsets=%v err=%v", offsets, err)
+	}
+	for _, off := range offsets {
+		if off >= 4096 {
+			t.Fatalf("drawn offset %d >= totalWorkTokens 4096", off)
+		}
+	}
+
+	// 4. [NX-S5] CASAuthV2 binds chainID, targetHost, HTTP method, HTTP path, recipient pubkey, and 300s skew.
+	workerPriv := genDynamicKey(t)
+	workerPub := workerPriv.PubKey().SerializeCompressed()
+	otherPriv := genDynamicKey(t)
+	otherPub := otherPriv.PubKey().SerializeCompressed()
+	objSHA := sha256.Sum256([]byte("private-voice-prompt"))
+	taskID := sha256.Sum256([]byte("task-cas-v2"))
+	now := uint64(1_796_900_000)
+	path := "/v1/cas/voice/" + hex.EncodeToString(objSHA[:])
+
+	sigV2, err := SignCASParticipantAuthV2(
+		workerPriv,
+		"trueopen-devnet-1",
+		"Nexus-East.TrueOpen.network:8443",
+		"get",
+		path,
+		"voice",
+		objSHA,
+		taskID,
+		CASRoleWinnerWorker,
+		workerPub,
+		now-60,
+	)
+	if err != nil {
+		t.Fatalf("SignCASParticipantAuthV2: %v", err)
+	}
+	if err := VerifyCASParticipantAuthV2At(
+		workerPub,
+		"trueopen-devnet-1",
+		"nexus-east.trueopen.network:8443",
+		"GET",
+		path,
+		"voice",
+		objSHA,
+		taskID,
+		CASRoleWinnerWorker,
+		workerPub,
+		now-60,
+		now,
+		DefaultCASAuthMaxSkewSec,
+		sigV2[:],
+	); err != nil {
+		t.Fatalf("valid CASAuthV2 rejected: %v", err)
+	}
+	// Cross-Builder targetHost replay MUST fail!
+	if err := VerifyCASParticipantAuthV2At(
+		workerPub, "trueopen-devnet-1", "nexus-west.trueopen.network:8443", "GET", path,
+		"voice", objSHA, taskID, CASRoleWinnerWorker, workerPub, now-60, now, DefaultCASAuthMaxSkewSec, sigV2[:],
+	); err == nil {
+		t.Fatalf("cross-host CASAuthV2 replay must be rejected")
+	}
+	// Cross-chain replay MUST fail!
+	if err := VerifyCASParticipantAuthV2At(
+		workerPub, "trueopen-mainnet-1", "nexus-east.trueopen.network:8443", "GET", path,
+		"voice", objSHA, taskID, CASRoleWinnerWorker, workerPub, now-60, now, DefaultCASAuthMaxSkewSec, sigV2[:],
+	); err == nil {
+		t.Fatalf("cross-chain CASAuthV2 replay must be rejected")
+	}
+	// Cross-method / cross-path replay MUST fail!
+	if err := VerifyCASParticipantAuthV2At(
+		workerPub, "trueopen-devnet-1", "nexus-east.trueopen.network:8443", "HEAD", path,
+		"voice", objSHA, taskID, CASRoleWinnerWorker, workerPub, now-60, now, DefaultCASAuthMaxSkewSec, sigV2[:],
+	); err == nil {
+		t.Fatalf("cross-method CASAuthV2 replay must be rejected")
+	}
+	// Signer != recipientCompressedPub substitution MUST fail!
+	if _, err := SignCASParticipantAuthV2(
+		workerPriv, "trueopen-devnet-1", "nexus-east.trueopen.network:8443", "GET", path,
+		"voice", objSHA, taskID, CASRoleWinnerWorker, otherPub, now,
+	); err == nil {
+		t.Fatalf("recipientCompressedPub != signerPub must be rejected")
+	}
+	// Timestamp skew > 300s MUST fail!
+	if err := VerifyCASParticipantAuthV2At(
+		workerPub, "trueopen-devnet-1", "nexus-east.trueopen.network:8443", "GET", path,
+		"voice", objSHA, taskID, CASRoleWinnerWorker, workerPub, now-301, now, DefaultCASAuthMaxSkewSec, sigV2[:],
+	); err == nil {
+		t.Fatalf("CASAuthV2 timestamp skew 301s > 300s must be rejected")
+	}
+
+	// 5. [R2-NW-03 / CX-F3] TVP2 alg=0x01 single-shot & alg=0x02 streaming chunked envelopes.
+	tvpPlain := bytes.Repeat([]byte("safetensors-lora-weight-block-"), 500) // 15,000 bytes
+	env1, plainSHA, err := SealTVP2Envelope(workerPub, "lora", tvpPlain)
+	if err != nil {
+		t.Fatalf("SealTVP2Envelope: %v", err)
+	}
+	got1, err := OpenTVP2Envelope(workerPriv, "lora", plainSHA, env1)
+	if err != nil || !bytes.Equal(got1, tvpPlain) {
+		t.Fatalf("OpenTVP2Envelope alg=1 failed: %v", err)
+	}
+	if _, err := OpenTVP2Envelope(otherPriv, "lora", plainSHA, env1); err == nil {
+		t.Fatalf("wrong recipient private key must fail TVP2 decryption")
+	}
+
+	// Test alg=0x02 streaming across multi-chunk, exact-chunk-boundary, and 0-byte edge cases.
+	for _, tc := range []struct {
+		name      string
+		data      []byte
+		chunkSize int
+	}{
+		{"empty", []byte{}, 1024},
+		{"exact_one_chunk", bytes.Repeat([]byte{0x42}, 4096), 4096},
+		{"exact_two_chunks", bytes.Repeat([]byte{0x7a}, 8192), 4096},
+		{"three_chunks_uneven", tvpPlain, 4096},
+	} {
+		sum := sha256.Sum256(tc.data)
+		var streamBuf bytes.Buffer
+		if err := SealTVP2Stream(&streamBuf, bytes.NewReader(tc.data), workerPub, "lora", sum, tc.chunkSize); err != nil {
+			t.Fatalf("SealTVP2Stream(%s): %v", tc.name, err)
+		}
+		rawStream := streamBuf.Bytes()
+		if rawStream[4] != TVP2AlgECDHSecp256k1ChunkedAES256GCM {
+			t.Fatalf("expected alg=0x02, got 0x%02x", rawStream[4])
+		}
+		var outBuf bytes.Buffer
+		alg, err := OpenTVP2Stream(&outBuf, bytes.NewReader(rawStream), workerPriv, "lora", sum)
+		if err != nil || alg != TVP2AlgECDHSecp256k1ChunkedAES256GCM || !bytes.Equal(outBuf.Bytes(), tc.data) {
+			t.Fatalf("OpenTVP2Stream(%s) failed: alg=%d err=%v", tc.name, alg, err)
+		}
+		// Truncating final byte or appending trailing byte MUST fail!
+		if _, err := OpenTVP2Envelope(workerPriv, "lora", sum, rawStream[:len(rawStream)-1]); err == nil {
+			t.Fatalf("truncated alg=2 stream (%s) must be rejected", tc.name)
+		}
+		if _, err := OpenTVP2Envelope(workerPriv, "lora", sum, append(append([]byte(nil), rawStream...), 0x00)); err == nil {
+			t.Fatalf("trailing byte after final chunk (%s) must be rejected", tc.name)
+		}
 	}
 }

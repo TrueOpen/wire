@@ -2,6 +2,58 @@
 
 ## Unreleased
 
+### ADR-0047 v4.0 domain-tag V2 bumps, MediaCAS TVP2 / CASAuthV2, and validation guards (`dispatch`)
+
+Breaking preimage/output generation bumps and validation guards across ADR-0047
+fast-track and multimodal MediaCAS primitives (see
+`docs/MULTIMODAL_CAS_ASR_IVC4_V1.md` and
+`dispatch/testdata/multimodal_adr0047_vectors_v1.json`):
+
+- **KC-AEAD V2 domain tags (`R2-NW-02`, `W-6`, `S-7`)**: bump
+  `EncryptSegmentOpeningKCAEAD` and `DecryptSegmentOpeningKCAEAD` HKDF info
+  prefixes to `DomainKCAEADKeyV2 = "TRUEOPEN_KC_AEAD_KEY_V2"` and
+  `DomainKCAEADNonceV2 = "TRUEOPEN_KC_AEAD_NONCE_V2"`, binding `segmentDigest`
+  into key, 96-bit nonce, and associated data. Legacy `V1` constants are
+  retained only as deprecated identifiers.
+- **DLEQ fault proof V2 domain tag (`R2-NW-02`, `S-10`, `W-7`)**: bump
+  `computeDLEQChallenge255` (`ProveDLEQDecryptionFault` /
+  `VerifyDLEQDecryptionFault`) to `DomainDLEQProofV2 = "TRUEOPEN_DLEQ_FAULT_V2"`,
+  binding `secp256k1` generator `G`, `segmentDigest`, and `partyIdx` alongside
+  `(recipientPub, ephPub, sharedPt, A1, A2)`, and enforcing upfront
+  `SHA-256(Ciphertext) == CiphertextSHA256` verification.
+- **Disjoint 5-party draw (`W-6`)**: `DrawJointFiveParty` and
+  `DrawJointFivePartyDistinctOperators` exclude drawn Provers `{P1, P2}` from
+  the Verifier Panel pool `{V1, V2, V3}` in addition to excluding the Worker,
+  requiring at least 5 distinct eligible participants.
+- **2D-MST zero-work & unit-price rate-cap guards (`W-2`, `S-15`)**: reject
+  leaves/subtrees with `FeeMicro > 0 && AuditWorkTokens == 0`
+  (`ErrMSTZeroWorkPaidLeaf`), bind proof verification to externally committed
+  leaf counts (`VerifyMST2DCommittedProof`), and add 128-bit overflow-safe
+  `ValidateMST2DLeafRateCap` (`ErrMSTLeafExceedsUnitPriceCap`) enforcing
+  `FeeMicro <= maxUnitPriceMicroPerWorkToken * AuditWorkTokens`.
+- **H+2 verified stratified audit seed & draw (`W-3`)**: add
+  `DeriveEpochAuditSeed` and `DrawVerifiedEpochStratifiedWorkOffsets`,
+  internally enforcing `voucherCommitHeight > 0`,
+  `beaconHeight >= voucherCommitHeight + 2` (`MinAuditBeaconLeadBlocks`),
+  non-empty `chainID`, and non-zero `rawBeacon` without trusting a
+  caller-supplied `verified` flag.
+- **Consensus-compatible verification deadline scaling (`W-8`, `R2-NW-02`)**:
+  `ComputeScaledVerifyDeadlineBlocks` preserves `df59314` consensus behavior
+  for `baseBlocks == 0` (normalized to `1`) while computing exact `big.Int`
+  `ceil(3.5 * baseBlocks * workUnits / baselineWorkUnits)` bounded by
+  `MaxScaledVerifyDeadlineBlocks = 17_280` (never `math.MaxUint32`);
+  `ComputeScaledVerifyDeadlineBlocksChecked` strictly rejects `baseBlocks == 0`
+  with `ErrInvalidVerifyDeadlineWindow`.
+- **MediaCAS `CASAuthV2` & `TVP2` asymmetric streaming envelopes (`NX-S5`, `R2-NW-03`, `CX-F3`)**:
+  add `DomainCASParticipantAuthV2 = "TRUEOPEN_CAS_AUTH_V2"`
+  (`HeaderCASAuthVersion = "X-TrueOpen-Cas-Auth-Version"`, value `"2"`) binding
+  `chainID`, `targetHost`, HTTP `method`, HTTP `path`, `kind`,
+  `objectPlainSHA256`, `taskID`, `role`, 33-byte `recipientCompressedPub`, and
+  `unixSec` within `DefaultCASAuthMaxSkewSec = 300` (max `900`); export
+  canonical `TVP2` single-shot (`alg=0x01`) and 4 MiB chunked streaming
+  (`alg=0x02`) constants/helpers, `IVC4` / `ASR1` RFC 6962 Merkle helpers, and
+  deterministic cross-language golden vectors.
+
 ### Worker bond against the order (`hub.v1`)
 
 - Add `ServiceParamsV1.worker_bond_order_value_multiple` (29). With k > 0 a
