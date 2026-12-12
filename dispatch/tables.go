@@ -123,6 +123,8 @@ var protoTables = map[string]messageSpec{
 	"nexus.v1.DispatchOfferV1": {
 		1: {name: "ticket", kind: kindMessage, message: "task.v1.DispatchTicketV1"},
 		2: {name: "signed_order", kind: kindMessage, message: "task.v1.SignedOrderV2"},
+		3: {name: "inline_input", kind: kindBytes},
+		4: {name: "inline_input_media_type", kind: kindString},
 	},
 	"nexus.v1.DispatchResultHeaderV1": {
 		1: {name: "task_id", kind: kindBytes, hash: true},
