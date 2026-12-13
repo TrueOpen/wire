@@ -593,21 +593,38 @@ message EventBillingHoldExpiredRefunded {
 }
 
 // EventV1QueueItemQuarantined is emitted when an item of a V1 block queue is
-// moved to quarantine after failing in too many blocks. It waits there for
-// MsgRetryV1Quarantined.
+// moved to quarantine after failing in too many blocks. It is sent back to its
+// queue at retry_height, or earlier by MsgRetryV1Quarantined.
 message EventV1QueueItemQuarantined {
   V1QueueKindV1 queue = 1;
   bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 arrears_seq = 3;
   uint32 failures = 4;
   uint64 height = 5;
+  uint64 retry_height = 6;
+  uint32 quarantine_count = 7;
 }
 
-// EventV1QuarantineRetried is emitted when governance sends a quarantined
-// item back to its queue.
+// EventV1QuarantineRetried is emitted when a quarantined item is sent back to
+// its queue: by governance, or automatically when its wait is over.
 message EventV1QuarantineRetried {
   V1QueueKindV1 queue = 1;
   bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 arrears_seq = 3;
   uint64 height = 4;
+  bool automatic = 5;
+}
+
+// EventV1QuarantinedTaskClosed is emitted when a task that has kept failing in
+// quarantine for its whole lifecycle is closed. The user is refunded in full
+// and the Worker is paid nothing for the task, without a fault. refunded is
+// false when even the refund could not be settled: the task is then only
+// taken out of its Worker batch, so that the rest of the batch is paid.
+message EventV1QuarantinedTaskClosed {
+  V1QueueKindV1 queue = 1;
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 first_quarantined_height = 4;
+  uint64 height = 5;
+  bool refunded = 6;
 }
