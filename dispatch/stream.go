@@ -13,21 +13,78 @@ const StreamNonceSize = 32
 // StreamSchemaVersion is the only DispatchStreamBindingV1 version.
 const StreamSchemaVersion = 1
 
-// Inline dispatch offer bounds (V1.6 §3 step 3 & §4.5).
+// Inline dispatch offer input (DispatchOfferV1.inline_input).
+//
+// The inline payload rides inside the offer frame, which keeps the one frame
+// bound every dispatch stream message has (MaxMessageBytes). Nothing about the
+// strict decoder's limits changes for it: a receiver that never opted in still
+// reads frames of at most MaxMessageBytes.
 const (
-	// DefaultInlineInputMaxBytes is the initial threshold (8 MiB) up to which
-	// a Builder pushes the order input inline inside DispatchOfferV1.
-	DefaultInlineInputMaxBytes = 8 << 20
-	// MaxInlineInputBytes is the hard protocol ceiling (64 MiB) on inline_input
-	// inside DispatchOfferV1, matching the task-data and offer-stage input ceiling.
-	MaxInlineInputBytes = 64 << 20
-	// MaxOfferMessageBytes bounds a DispatchOfferV1 carrying up to
-	// MaxInlineInputBytes of inline_input alongside ticket and signed_order.
-	MaxOfferMessageBytes = MaxInlineInputBytes + MaxMessageBytes
-	// MaxStreamFrameBytes bounds a DispatchStreamFrameV1 carrying an inline
-	// DispatchOfferV1; non-offer frames remain bounded at MaxMessageBytes.
-	MaxStreamFrameBytes = MaxOfferMessageBytes + 128
+	// RecommendedInlineInputMaxBytes (256 KiB) is the recommended deployment
+	// value of a Builder's and a Cortex's local inline bound: it covers text
+	// prompts and still crosses a 100 Mbps link in about 20 ms, well inside an
+	// accept window. It is a recommendation, not a default: inline dispatch is
+	// off until both sides opt in.
+	RecommendedInlineInputMaxBytes = 256 << 10
+	// MaxInlineInputBytes (512 KiB) is the protocol ceiling of inline_input.
+	// It leaves half of MaxMessageBytes to the ticket, the signed order and
+	// the frame, so an inline offer always fits the unchanged frame bound.
+	MaxInlineInputBytes = 512 << 10
+	// InlineInputCapabilityHeader is the HTTP request header a Cortex sets on
+	// its DispatchStream call to declare that it strict-decodes
+	// DispatchOfferV1.inline_input and how many bytes of it it takes: a
+	// decimal byte count, 1..MaxInlineInputBytes. A Builder sends
+	// inline_input only on a stream whose request carried it, and never more
+	// than the declared count. The header is transport metadata: it is not
+	// part of any signed message and an endpoint that does not know it
+	// ignores it.
+	InlineInputCapabilityHeader = "Trueopen-Dispatch-Inline-Input-Max-Bytes"
 )
+
+// Task types whose order input is text and may travel inline
+// (shared.v1.TaskType numbers). Image, video, speech and multimodal inputs
+// never do: they keep the post-accept and offer-stage input reads.
+const (
+	taskTypeTextGeneration = 1
+	taskTypeChat           = 2
+)
+
+// InlineInputTaskType reports whether an order of taskType
+// (shared.v1.TaskType) may carry its input inline in DispatchOfferV1.
+func InlineInputTaskType(taskType uint32) bool {
+	return taskType == taskTypeTextGeneration || taskType == taskTypeChat
+}
+
+// ParseInlineInputCapability reads an InlineInputCapabilityHeader value: the
+// declared byte count, or 0 (no inline input) when the header is absent,
+// malformed, zero or above MaxInlineInputBytes. A declaration is all or
+// nothing so a typo never becomes a silently different bound.
+func ParseInlineInputCapability(header string) uint64 {
+	if header == "" || len(header) > 7 {
+		return 0
+	}
+	var n uint64
+	for _, c := range []byte(header) {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + uint64(c-'0')
+	}
+	if n > MaxInlineInputBytes {
+		return 0
+	}
+	return n
+}
+
+// FormatInlineInputCapability is the InlineInputCapabilityHeader value that
+// declares maxBytes, or "" when maxBytes declares nothing (0 or above
+// MaxInlineInputBytes).
+func FormatInlineInputCapability(maxBytes uint64) string {
+	if maxBytes == 0 || maxBytes > MaxInlineInputBytes {
+		return ""
+	}
+	return fmt.Sprintf("%d", maxBytes)
+}
 
 // ErrInlineInputMismatch marks an inline_input payload whose byte length or
 // SHA-256 digest does not match the signed order and dispatch ticket.
@@ -53,8 +110,12 @@ func VerifyInlineOfferInput(inlineInput []byte, expectedSize uint64, expectedHas
 	return nil
 }
 
-func validateStreamShape(name string, rawLen int, fields decoded) error {
+func validateStreamShape(name string, fields decoded) error {
 	switch name {
+	case "nexus.v1.DispatchOfferV1":
+		if len(fields[3]) != 0 && len(fields[3][0].bytes) > MaxInlineInputBytes {
+			return fmt.Errorf("%w: inline_input exceeds %d bytes", ErrDecode, MaxInlineInputBytes)
+		}
 	case "nexus.v1.DispatchInputResponseV1":
 		index, count, total := scalarAt(fields, 6), scalarAt(fields, 7), scalarAt(fields, 4)
 		chunk := uint64(len(bytesAt(fields, 5)))
@@ -81,9 +142,6 @@ func validateStreamShape(name string, rawLen int, fields decoded) error {
 		}
 		if message == 0 {
 			return fmt.Errorf("%w: stream frame requires one message", ErrDecode)
-		}
-		if message != 6 && rawLen > MaxMessageBytes {
-			return fmt.Errorf("%w: size or nesting limit", ErrDecode)
 		}
 		control := message == 3 || message == 17 || message == 18
 		if control && cursor != 0 || !control && cursor == 0 {

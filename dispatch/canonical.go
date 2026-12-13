@@ -99,8 +99,7 @@ func readVarint(data []byte) (uint64, int, error) {
 }
 
 func decode(name string, raw []byte, depth int) (decoded, error) {
-	rawLen := len(raw)
-	if rawLen > messageLimit(name) || depth > 24 {
+	if len(raw) > messageLimit(name) || depth > 24 {
 		return nil, fmt.Errorf("%w: size or nesting limit", ErrDecode)
 	}
 	spec, ok := protoTables[name]
@@ -178,7 +177,10 @@ func decode(name string, raw []byte, depth int) (decoded, error) {
 				return nil, err
 			}
 			raw = raw[read:]
-			limit := fieldLimit(name, number, field)
+			limit := MaxMessageBytes
+			if field.kind == kindMessage {
+				limit = messageLimit(field.message)
+			}
 			if length > uint64(len(raw)) || length > uint64(limit) {
 				return nil, fmt.Errorf("%w: bytes length", ErrDecode)
 			}
@@ -195,7 +197,7 @@ func decode(name string, raw []byte, depth int) (decoded, error) {
 		}
 		out[number] = append(out[number], v)
 	}
-	if err := validateStreamShape(name, rawLen, out); err != nil {
+	if err := validateStreamShape(name, out); err != nil {
 		return nil, err
 	}
 	if err := validateBuilderSyncShape(name, out); err != nil {
@@ -208,23 +210,9 @@ func messageLimit(name string) int {
 	switch name {
 	case "task.v1.BuilderEvidenceV2", "task.v1.SignedMessageEquivocationV2":
 		return MaxBuilderEvidenceBytesV2
-	case "nexus.v1.DispatchOfferV1":
-		return MaxOfferMessageBytes
-	case "nexus.v1.DispatchStreamFrameV1":
-		return MaxStreamFrameBytes
 	default:
 		return MaxMessageBytes
 	}
-}
-
-func fieldLimit(name string, number uint32, field fieldSpec) int {
-	if field.kind == kindMessage {
-		return messageLimit(field.message)
-	}
-	if name == "nexus.v1.DispatchOfferV1" && number == 3 {
-		return MaxInlineInputBytes
-	}
-	return MaxMessageBytes
 }
 
 func validateScalar(field fieldSpec, v uint64) error {

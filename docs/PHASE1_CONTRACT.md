@@ -587,6 +587,78 @@ wins; it sees no input of an order it is not offered.
 `task/dispatch_offer_input_read_v1.json` publishes a signed offer-stage request,
 the Builder's serving rules and the Worker's answers.
 
+Inline offer input: `DispatchOfferV1.inline_input` (field 3) lets a Builder send
+the input of a text order with the offer, so the Worker starts without the
+input request and response that otherwise follow its accept. The field is not
+part of any signing preimage: the ticket, the order, the accept, the reject and
+the dispatch record are the bytes they were. It is optional on both sides and
+off unless both opt in.
+
+- Negotiation. `DispatchOfferV1` is strictly decoded, and a decoder built
+  before field 3 refuses the whole offer: the stream ends, the ticket times out
+  and the Worker is counted a TIMEOUT. A Builder therefore sends `inline_input`
+  only on a stream whose Cortex declared the capability when it opened it, in
+  the HTTP request header `Trueopen-Dispatch-Inline-Input-Max-Bytes` of the
+  `DispatchStream` call: a decimal byte count from 1 to 524288
+  (`dispatch.InlineInputCapabilityHeader`, `ParseInlineInputCapability`). An
+  absent, malformed, zero or larger value declares nothing. The declaration
+  holds for that stream only and is made again on every reconnect. It is
+  transport metadata outside every strictly decoded message, so a Builder that
+  does not know the header ignores it. The stream binding and the standing
+  handraise are signed and strictly decoded by the Builder and cannot carry it
+  without breaking a Builder that was not upgraded.
+- Bounds. `inline_input` is at most `dispatch.MaxInlineInputBytes` (524288),
+  never more than the Cortex declared, and within the Builder's own setting. The
+  recommended setting on both sides is `dispatch.RecommendedInlineInputMaxBytes`
+  (262144). The frame bound does not change: an inline offer fits
+  `MaxMessageBytes` like every other frame, and a Builder leaves the input out
+  of an offer that would not. An offer without `inline_input` is byte for byte
+  the offer of earlier releases.
+- Text orders only. Only `TEXT_GENERATION` and `CHAT` orders carry it
+  (`dispatch.InlineInputTaskType`). Image, video, speech and multimodal inputs
+  keep the offer-stage read above and the read after the accept.
+- Worker. Before it takes a slot or signs anything, the Worker checks that the
+  bytes are `signed_order.order.input_size_bytes` long and hash (SHA-256) to
+  the ticket's and the order's `input_hash` (`dispatch.VerifyInlineOfferInput`);
+  otherwise it rejects `INVALID_TICKET` and the bytes reach no engine. It then
+  answers as for any offer. It puts its accept on the stream before it stores
+  the input or starts the inference, and starts from the inline bytes only when
+  the accept was written before `accept_deadline_ms` on its clock; otherwise it
+  asks for the input as after any accept. A Worker does not use inline input it
+  did not declare, above what it declared or of another order type: it handles
+  such an offer as one without the field.
+- Accept window. The input travels inside the accept window (RTT plus the
+  Builder's margin), which does not grow with it: 262144 bytes take about 21 ms
+  at 100 Mbps. A Builder whose margin cannot absorb its bound sets a smaller
+  one.
+- Late accept. A Builder that receives the accept of an inline ticket after the
+  ticket timed out answers it with a `DispatchRevokeV1` of that ticket, signed
+  as every revoke. Its `reason` is `RBF`, the only value of the closed registry,
+  which here reads as "the Builder closed this ticket before it took an accept":
+  the Worker stops the inference it started from the inline bytes, returns the
+  slot and never claims on the ticket, exactly as for any revoke. A late accept
+  of a ticket whose offer carried no input is answered with nothing, as before:
+  that Worker holds no input and computes nothing.
+- Who sees a prompt. Without inline input a text prompt reaches only the Worker
+  whose accept the Builder took. With it, the prompt reaches every Worker the
+  order is offered to that declared the capability: normally the first
+  candidate only; after an accept timeout or a reject, the next one as well.
+  Each of them holds the plaintext whether or not it accepts. The offer of an
+  order to a Worker was already visible to that Worker (ticket, order terms and
+  `input_hash`); the input was not.
+- Retention. A Builder keeps unacknowledged offers for replay. It bounds the
+  inline input held this way per Cortex and in total, sends offers beyond the
+  bound without input, and drops an inline offer from the retention once its
+  accept deadline passed.
+
+Upgrade order: (1) wire, (2) every Cortex, which may set
+`dispatch.inline_input_max_bytes` at once, since a Builder that does not know
+the header ignores it, (3) the Builder, which sets
+`dispatch.inline_input_max_bytes` last. Each step is safe on its own in either
+order of the last two: a Builder with the setting on sends nothing inline to a
+Cortex that did not declare it. To turn the feature off, set either side to 0;
+a Builder stops at its next offer, a Cortex at its next reconnect.
+
 ## Event routing and gap recovery
 
 `EventTarget` is routing metadata, not permission to sign or read evidence. The
