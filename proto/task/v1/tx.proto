@@ -38,6 +38,14 @@ service Msg {
   // replaces the deleted MsgInferReceiptCommitOnly.
   // SubmitInferReceipt executes the SubmitInferReceipt operation.
   rpc SubmitInferReceipt(MsgSubmitInferReceipt) returns (MsgSubmitInferReceiptResponse);
+  // BatchSubmitInferReceipts is the Task Builder's receipt entry under the V1 protocol.
+  rpc BatchSubmitInferReceipts(MsgBatchSubmitInferReceipts) returns (MsgBatchSubmitInferReceiptsResponse);
+  // AttestSlowReceipts records the Task Builder billing check of slow-channel receipts.
+  rpc AttestSlowReceipts(MsgAttestSlowReceipts) returns (MsgAttestSlowReceiptsResponse);
+  // BuilderHeartbeat is the idle Task Builder keep-alive of the outage clock.
+  rpc BuilderHeartbeat(MsgBuilderHeartbeat) returns (MsgBuilderHeartbeatResponse);
+  // SetInfraOutage declares or lifts an infrastructure outage.
+  rpc SetInfraOutage(MsgSetInfraOutage) returns (MsgSetInfraOutageResponse);
   // SubmitWorkerEvidence accepts one strict-encoded objective Worker proof.
   rpc SubmitWorkerEvidence(MsgSubmitWorkerEvidence) returns (MsgSubmitWorkerEvidenceResponse);
   // SubmitVerifierValueEvidence accepts bounded committed-value contradictions.

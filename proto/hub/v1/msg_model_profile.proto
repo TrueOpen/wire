@@ -5,6 +5,7 @@ import "amino/amino.proto";
 import "cosmos/msg/v1/msg.proto";
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
+import "hub/v1/model_profile_state.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/model_profile.proto";
 import "shared/v1/rest_encoding.proto";
@@ -29,3 +30,16 @@ message MsgRegisterModelProfileResponse {
   uint64 registered_height = 5;
   shared.v1.Amount registration_fee_paid = 6 [(gogoproto.nullable) = false];
 }
+
+// MsgSetModelAuditConfig sets the V1 protocol audit configuration of one
+// registered model. Governance only.
+message MsgSetModelAuditConfig {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/hub/MsgSetModelAuditConfig";
+
+  ModelAuditConfigState config = 1 [(gogoproto.nullable) = false];
+  string authority = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSetModelAuditConfigResponse is empty.
+message MsgSetModelAuditConfigResponse {}

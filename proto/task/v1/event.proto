@@ -14,6 +14,7 @@ import "task/v1/deadline.proto";
 import "task/v1/dispatch_event.proto";
 import "task/v1/session.proto";
 import "task/v1/settlement.proto";
+import "task/v1/v1_audit.proto";
 import "task/v1/value_evidence.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -478,4 +479,133 @@ message EventAnchorPositionsDrawn {
   uint64 position_beacon_last_height = 3;
   uint64 opening_deadline_height = 4;
   uint64 proof_deadline_height = 5;
+}
+
+// V1 protocol, C1 events.
+
+// EventOpsForceAuditApplied is emitted when a receipt carries the forced-audit flag.
+message EventOpsForceAuditApplied {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string builder = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 4;
+  uint64 builder_period_count = 5;
+}
+
+// EventAutoInfraOutageTriggered is emitted when Task Builder silence pauses the outage clock.
+message EventAutoInfraOutageTriggered {
+  uint64 height = 1;
+  uint64 last_builder_tx_height = 2;
+  uint64 silent_blocks = 3;
+}
+
+// EventAutoInfraOutageCleared is emitted when a Task Builder transaction ends an automatic pause.
+message EventAutoInfraOutageCleared {
+  uint64 height = 1;
+  uint64 paused_blocks = 2;
+}
+
+// EventManualInfraOutageUpdated is emitted for every accepted MsgSetInfraOutage.
+message EventManualInfraOutageUpdated {
+  uint64 height = 1;
+  bool active = 2;
+  uint64 expires_height = 3;
+  uint64 retroactive_from_height = 4;
+  uint64 retroactive_blocks_added = 5;
+  string submitter = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 7;
+}
+
+// EventManualInfraOutageExpired is emitted when a declared outage reaches its expiry.
+message EventManualInfraOutageExpired {
+  uint64 height = 1;
+}
+
+// EventAuditDrawBeaconDegraded is emitted when a draw height's seed could not
+// be built from two distinct proposer beacons. mode is SINGLE_VERIFIED_BEACON
+// or NO_VERIFIED_BEACON_FORCED_AUDIT.
+message EventAuditDrawBeaconDegraded {
+  uint64 anchor_height = 1;
+  string mode = 2;
+  uint64 pending_count = 3;
+}
+
+// EventTaskUnselectedSettled is emitted when the draw does not select a task.
+message EventTaskUnselectedSettled {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 dispatch_period = 3;
+  uint32 audit_rate_bps = 4;
+}
+
+// EventTaskSampledForAudit is emitted when the draw selects a task.
+message EventTaskSampledForAudit {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  AuditTriggerKindV1 trigger_kind = 3;
+  uint32 audit_rate_bps = 4;
+  uint64 upload_deadline_height = 5;
+  uint64 dispatch_period = 6;
+  bool forced_no_beacon = 7;
+}
+
+// EventTaskAuditConcluded is emitted when a task's audit conclusion is applied.
+message EventTaskAuditConcluded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  AuditTriggerKindV1 trigger_kind = 3;
+  AuditConclusionV1 conclusion = 4;
+  uint64 settled_units = 5;
+}
+
+// EventAuditPoolFunded is emitted when a settlement pays into the audit pool.
+message EventAuditPoolFunded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount verify_share = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount network_fee_share = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount pool_balance = 4 [(gogoproto.nullable) = false];
+}
+
+// EventAuditPoolAutoReplenished is emitted when the Treasury tops the audit pool up.
+message EventAuditPoolAutoReplenished {
+  uint64 height = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount pool_balance = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount arrears_total = 4 [(gogoproto.nullable) = false];
+}
+
+// EventVerifierFeePaid is emitted when the audit pool pays one verification fee.
+message EventVerifierFeePaid {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string verifier = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string beneficiary = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount net = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount maintenance = 5 [(gogoproto.nullable) = false];
+  // Zero when paid at once; the arrears sequence when paid late.
+  uint64 arrears_seq = 6;
+}
+
+// EventVerifierArrearsRecorded is emitted when the audit pool cannot pay a fee that fell due.
+message EventVerifierArrearsRecorded {
+  uint64 seq = 1;
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string verifier = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount net_due = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount maint_due = 5 [(gogoproto.nullable) = false];
+}
+
+// EventBillingHoldExpiredRefunded is emitted when a settlement held for a
+// missing Task Builder billing check is refunded to the user in full.
+message EventBillingHoldExpiredRefunded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 hold_expire_height = 3;
+}
+
+// EventSlowReceiptCheckExpired is emitted when a slow-channel receipt's check
+// window lapses and the task turns billing-pending.
+message EventSlowReceiptCheckExpired {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 3;
 }

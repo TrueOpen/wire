@@ -14,6 +14,7 @@ import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/open_verify.proto";
 import "task/v1/result.proto";
+import "task/v1/v1_audit.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -66,6 +67,101 @@ message MsgSubmitInferReceiptResponse {
   bytes infer_receipt_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 verify_open_deadline_height = 3;
   shared.v1.MutationStatusV1 status = 4;
+}
+
+// BatchReceiptEntryV1 is one receipt a Task Builder submits together with its
+// billing check. Fields 5-9 are assigned to C6 in the tag registry.
+message BatchReceiptEntryV1 {
+  InferReceiptV3 receipt = 1 [(gogoproto.nullable) = false];
+  // Probe orders and operator forced audits share this one always-audit flag.
+  bool ops_force_audit = 2;
+  // VERIFIED or PENDING.
+  BillingCheckStatusV1 billing_status = 3;
+  // VERIFIED: equals receipt.generated_token_count. PENDING: the quantity the
+  // Task Builder measured.
+  uint64 attested_billing_units = 4;
+}
+
+// MsgBatchSubmitInferReceipts is the only entry by which a Task Builder
+// submits receipts under the V1 protocol; one receipt is a batch of one.
+message MsgBatchSubmitInferReceipts {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgBatchSubmitInferReceipts";
+
+  repeated BatchReceiptEntryV1 entries = 1 [(gogoproto.nullable) = false];
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgBatchSubmitInferReceiptsResponse reports one result per entry, in order.
+message MsgBatchSubmitInferReceiptsResponse {
+  repeated BatchItemResultV1 results = 1 [(gogoproto.nullable) = false];
+}
+
+// SlowReceiptAttestationV1 is the Task Builder's billing check of one receipt
+// the Worker submitted itself. Fields from 10 are assigned to C6.
+message SlowReceiptAttestationV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // VERIFIED or PENDING.
+  BillingCheckStatusV1 billing_status = 2;
+  bool ops_force_audit = 3;
+  uint64 attested_billing_units = 4;
+}
+
+// MsgAttestSlowReceipts checks slow-channel receipts: inside the check window
+// it queues the draw early; on a settlement held for a missing check it
+// releases the hold.
+message MsgAttestSlowReceipts {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgAttestSlowReceipts";
+
+  repeated SlowReceiptAttestationV1 items = 1 [(gogoproto.nullable) = false];
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgAttestSlowReceiptsResponse reports one result per item, in order.
+message MsgAttestSlowReceiptsResponse {
+  repeated BatchItemResultV1 results = 1 [(gogoproto.nullable) = false];
+}
+
+// MsgBuilderHeartbeat is the keep-alive an idle Task Builder sends so that a
+// quiet network is not mistaken for an outage. The signer must be the current
+// service address of a registered, active Task Builder; client_height must not
+// be ahead of the block and at most twice the heartbeat interval behind it;
+// two heartbeats of one Task Builder are at least half an interval apart. It
+// pays the ordinary transaction fee.
+message MsgBuilderHeartbeat {
+  option (cosmos.msg.v1.signer) = "builder_address";
+  option (amino.name) = "trueopen/x/task/MsgBuilderHeartbeat";
+
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 client_height = 2;
+}
+
+// MsgBuilderHeartbeatResponse is empty.
+message MsgBuilderHeartbeatResponse {}
+
+// MsgSetInfraOutage declares or lifts an infrastructure outage. A declaration
+// always carries its own expiry.
+message MsgSetInfraOutage {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSetInfraOutage";
+
+  bool active = 1;
+  string reason = 2;
+  // active only: first height counted as paused, at most 300 blocks back;
+  // zero declares from the current block.
+  uint64 retroactive_from_height = 3;
+  // active only, required: 1..outage_extension_max_blocks.
+  uint64 max_duration_blocks = 4;
+  // Current service address of an active Task Builder, or the x/gov authority.
+  string submitter_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSetInfraOutageResponse reports the clock after the change.
+message MsgSetInfraOutageResponse {
+  uint64 manual_outage_expires_height = 1;
+  uint64 cumulative_paused_blocks = 2;
+  uint64 retroactive_blocks_added = 3;
 }
 
 // MsgSubmitWorkerEvidence accepts exact strict-encoded WorkerEvidenceV1 bytes.

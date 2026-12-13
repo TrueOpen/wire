@@ -43,6 +43,49 @@ var versionedFrames = map[string]versionedFrame{
 	".task.v1.TaskFeeParamsV1": {selector: "fee_rule_version", lastField: map[uint64]int{2: 7}},
 }
 
+// nestedVersionedFrame is a params submessage whose canonical frame depends on
+// a version field of the enclosing root body rather than on one of its own:
+// the V1 protocol fields of the Task verification, cleanup and batch groups
+// are framed only by a TaskParamsV1 body at schema_version 3 or higher, so
+// every body published before them keeps its commitment.
+type nestedVersionedFrame struct {
+	// root is the enclosing message that carries the selector.
+	root     string
+	selector string
+	// fromVersion is the first selector value that frames every field.
+	fromVersion uint64
+	// lastField is the highest field number an older body frames.
+	lastField int
+}
+
+var nestedVersionedFrames = map[string]nestedVersionedFrame{
+	".task.v1.VerificationParamsV1": {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 43},
+	".task.v1.TaskCleanupParamsV1":  {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 7},
+	".task.v1.BatchParamsV1":        {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 4},
+}
+
+// rootVersions carries, for each enclosing root body on the path to a frame,
+// the selector values read from that body.
+type rootVersions map[string]map[string]uint64
+
+func (r rootVersions) with(typeName string, got []fixtureField) rootVersions {
+	values := map[string]uint64{}
+	for _, field := range got {
+		if field.Type == "frame" || len(field.Value) == 0 {
+			continue
+		}
+		if value, err := strconv.ParseUint(string(field.Value), 10, 64); err == nil {
+			values[field.Name] = value
+		}
+	}
+	next := make(rootVersions, len(r)+1)
+	for name, known := range r {
+		next[name] = known
+	}
+	next[typeName] = values
+	return next
+}
+
 type fixtureVector struct {
 	Name         string         `json:"name"`
 	ProtoMessage string         `json:"proto_message"`
@@ -98,7 +141,7 @@ func verify(imagePath, fixturePath string) (int, error) {
 			problems = append(problems, fmt.Sprintf("%s: no params frame", vector.Name))
 			continue
 		}
-		count += compare(index, "."+vector.ProtoMessage, params.Fields, vector.Name+".params", &problems)
+		count += compare(index, "."+vector.ProtoMessage, params.Fields, vector.Name+".params", rootVersions{}, &problems)
 	}
 	if len(problems) > 0 {
 		sort.Strings(problems)
@@ -111,7 +154,7 @@ func verify(imagePath, fixturePath string) (int, error) {
 // name, in ascending field-number order, and recurses into singular message
 // fields. A repeated field is a frame that starts with element_count. A
 // versioned frame lists only the fields its own version frames.
-func compare(index *protoimage.Index, typeName string, got []fixtureField, where string, problems *[]string) int {
+func compare(index *protoimage.Index, typeName string, got []fixtureField, where string, roots rootVersions, problems *[]string) int {
 	message, ok := index.Message(typeName)
 	if !ok {
 		*problems = append(*problems, fmt.Sprintf("%s: %s is missing from the descriptor", where, typeName))
@@ -135,6 +178,25 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 			fields = kept
 		}
 	}
+	if rule, ok := nestedVersionedFrames[typeName]; ok {
+		root, known := roots[rule.root]
+		version, hasSelector := root[rule.selector]
+		if !known || !hasSelector {
+			*problems = append(*problems, fmt.Sprintf("%s (%s): enclosing %s carries no %s",
+				where, strings.TrimPrefix(typeName, "."), strings.TrimPrefix(rule.root, "."), rule.selector))
+			return 0
+		}
+		if version < rule.fromVersion {
+			kept := fields[:0]
+			for _, field := range fields {
+				if field.Number <= rule.lastField {
+					kept = append(kept, field)
+				}
+			}
+			fields = kept
+		}
+	}
+	roots = roots.with(typeName, got)
 	want := make([]string, len(fields))
 	for i, field := range fields {
 		want[i] = field.Name
@@ -162,7 +224,7 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 				*problems = append(*problems, fmt.Sprintf("%s: message field is not a frame", path))
 				continue
 			}
-			count += compare(index, field.TypeName, got[i].Fields, path, problems)
+			count += compare(index, field.TypeName, got[i].Fields, path, roots, problems)
 		default:
 			count++
 		}
