@@ -16,6 +16,7 @@ import "task/v1/open_verify.proto";
 import "task/v1/result.proto";
 import "task/v1/v1_audit.proto";
 import "task/v1/v1_consequence.proto";
+import "task/v1/v1_panel.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -566,3 +567,85 @@ message MsgResolvePendingCheatEffect {
 message MsgResolvePendingCheatEffectResponse {
   uint32 resolved = 1;
 }
+
+// MsgSubmitReferenceVerdict is the reference group's arbitration of a V1
+// task (C3). Any active reference Verifier covering the task's model and
+// environment class may submit it while the task is with the reference
+// group and its material is locked; the first valid one concludes the task.
+// A step-sampled profile carries step_primary_metrics_fp_1e6 and an empty
+// metric_summary; a logprob profile the reverse.
+message MsgSubmitReferenceVerdict {
+  option (cosmos.msg.v1.signer) = "reference_operator";
+  option (amino.name) = "trueopen/x/task/MsgSubmitReferenceVerdict";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reference_operator = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  MetricSummaryV1 metric_summary = 3 [(gogoproto.nullable) = false];
+  repeated uint32 step_primary_metrics_fp_1e6 = 4;
+  bool isolated_position_breach = 5;
+  BillingCheckVerdictV1 billing_check_verdict = 6;
+  uint64 verified_billing_units = 7;
+  // Digest of the reference group's evidence package, kept off chain.
+  bytes evidence_digest = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgSubmitReferenceVerdictResponse reports the conclusion.
+message MsgSubmitReferenceVerdictResponse {
+  AuditConclusionV1 conclusion = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// ReferenceVerifierEntry registers or updates one reference Verifier.
+message ReferenceVerifierEntry {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool active = 2;
+  repeated bytes model_ids = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated string env_class_ids = 4;
+}
+
+// MsgSetReferenceVerifiers is governance's registration of the operator's
+// reference Verifier group (C3). An entry replaces the operator's row; an
+// inactive entry with no models removes it.
+message MsgSetReferenceVerifiers {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgSetReferenceVerifiers";
+
+  repeated ReferenceVerifierEntry entries = 1 [(gogoproto.nullable) = false];
+  string authority = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSetReferenceVerifiersResponse reports the number of rows written.
+message MsgSetReferenceVerifiersResponse {
+  uint32 updated = 1;
+}
+
+// MsgSetOperatorExemptValidators is governance's registration (or removal)
+// of validators the operator runs, exempt from the third-party Worker
+// separation (C3).
+message MsgSetOperatorExemptValidators {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgSetOperatorExemptValidators";
+
+  // Validator operator addresses (valoper bech32).
+  repeated string validator_addresses = 1;
+  bool exempt = 2;
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSetOperatorExemptValidatorsResponse reports the number of rows changed.
+message MsgSetOperatorExemptValidatorsResponse {
+  uint32 updated = 1;
+}
+
+// MsgDeclareOperatorEnvClass declares the GPU or CPU environment class of a
+// Worker or Verifier node (C3).
+message MsgDeclareOperatorEnvClass {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/task/MsgDeclareOperatorEnvClass";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string env_class_id = 2;
+}
+
+// MsgDeclareOperatorEnvClassResponse is empty.
+message MsgDeclareOperatorEnvClassResponse {}
