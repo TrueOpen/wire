@@ -681,7 +681,57 @@ message MsgDeclareOperatorEnvClass {
 
   string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   string env_class_id = 2;
+  // A model whose audit configuration allows env_class_id (S1).
+  bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MsgDeclareOperatorEnvClassResponse is empty.
 message MsgDeclareOperatorEnvClassResponse {}
+
+// MsgResolveVerifierPenalty acts on pending Verifier penalties inside their
+// publication window (C3, LEAD_DECISIONS 7): x/gov may CANCEL, HOLD or
+// APPLY; the cheat review authority (verification.cheat_review_authority)
+// may only CANCEL or HOLD. CANCEL removes the penalty and the fault ledger
+// entry it belongs to and lifts the Verifier's automatic suspension.
+message MsgResolveVerifierPenalty {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgResolveVerifierPenalty";
+
+  repeated uint64 penalty_ids = 1;
+  PendingCheatResolutionActionV1 action = 2;
+  string reason = 3;
+  string authority = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgResolveVerifierPenaltyResponse reports how many penalties changed.
+message MsgResolveVerifierPenaltyResponse {
+  uint32 resolved = 1;
+}
+
+// MsgResumeModelEnvDispatch is x/gov lifting the dispatch pause of a
+// (model, environment class) (C3, M2).
+message MsgResumeModelEnvDispatch {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgResumeModelEnvDispatch";
+
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 2;
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgResumeModelEnvDispatchResponse is empty.
+message MsgResumeModelEnvDispatchResponse {}
+
+// MsgPruneEnvPoolMember removes an operator from its environment class pool
+// once it can no longer serve (no bond row, bond exited or tombstoned, or no
+// longer locked to the Verifier role); anyone may submit it (C3, M3).
+message MsgPruneEnvPoolMember {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgPruneEnvPoolMember";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgPruneEnvPoolMemberResponse is empty.
+message MsgPruneEnvPoolMemberResponse {}
