@@ -268,6 +268,16 @@ func TestVerifyRegistryAcceptsUnregisteredPredecessor(t *testing.T) {
 	if err := verify(registryPath, framingPath); err == nil {
 		t.Fatal("unregistered predecessor accepted without a reason")
 	}
+
+	// Pre-PR registration of a V2 whose V1 predecessor was never registered may
+	// omit registration_review rather than inventing a pull request number, as
+	// long as the supersession reason is documented.
+	value.Domains[0].RegistrationReview = ""
+	value.Domains[0].Supersedes.Reason = "replaced before V1 was ever registered"
+	writeRegistryJSON(t, registryPath, value)
+	if err := verify(registryPath, framingPath); err != nil {
+		t.Fatalf("unregistered predecessor without PR link rejected: %v", err)
+	}
 }
 
 func testDomainRegistry() registry {

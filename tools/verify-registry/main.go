@@ -365,12 +365,16 @@ func validateGeneration(item domain) error {
 		}
 		return nil
 	}
-	if !strings.HasPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/") ||
-		strings.TrimSpace(strings.TrimPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/")) == "" {
-		return fmt.Errorf("domain %q needs a public wire registration review", item.Domain)
-	}
 	if item.Supersedes == nil {
 		return fmt.Errorf("domain %q is generation %d and must name the generation it replaces", item.Domain, version)
+	}
+	if item.RegistrationReview != "" {
+		if !strings.HasPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/") ||
+			strings.TrimSpace(strings.TrimPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/")) == "" {
+			return fmt.Errorf("domain %q needs a public wire registration review", item.Domain)
+		}
+	} else if item.Supersedes.Registered {
+		return fmt.Errorf("domain %q needs a public wire registration review", item.Domain)
 	}
 	want := fmt.Sprintf("TRUEOPEN_%s_V%d", base, version-1)
 	if item.Supersedes.Domain != want {

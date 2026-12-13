@@ -335,3 +335,22 @@ message WorkerPeriodPruneDueState {
   // then holds the Task Builder operator.
   bool builder = 4;
 }
+
+// QueryTaskBillingAttestationRequest selects one task's public V1 billing
+// check attestation record.
+message QueryTaskBillingAttestationRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryTaskBillingAttestationResponse returns the public V1 billing check
+// attestation fields of one task for Verifiers and off-chain auditors (C6).
+// Per ruling R3-N3, audit draw trigger reasons (trigger_kind) and internal
+// forced-audit flags are strictly excluded.
+message QueryTaskBillingAttestationResponse {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  BillingCheckStatusV1 billing_check_status = 2;
+  bool has_builder_billing_attestation = 3;
+  uint64 builder_attested_billing_units = 4;
+  bytes attested_billing_digest = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  BillingAnomalyClassV1 billing_anomaly_class = 6;
+}

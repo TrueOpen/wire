@@ -26,15 +26,28 @@ import (
 // attestation digest.
 const DomainBillingAttestV2 = "TRUEOPEN_BILLING_ATTEST_V2"
 
+// DomainGeneratedTokenIDsV1 is the registered H_FIELDS_V1 domain of the
+// generated token-ID vector commitment shared by Node, Cortex and Nexus.
+const DomainGeneratedTokenIDsV1 = "TRUEOPEN_GENERATED_TOKEN_IDS_V1"
+
+// MaxCanonicalTokenIDsV1 matches the 32 MiB H_FIELDS_V1 canonical field cap
+// (one uint32 count prefix followed by that many uint32 token IDs).
+const MaxCanonicalTokenIDsV1 = uint64(((32 << 20) - 4) / 4)
+
 // BillingUnitKind identifies the modality billing unit family in
 // TRUEOPEN_BILLING_ATTEST_V2.
 type BillingUnitKind uint32
 
 const (
-	UnitKindUnspecified        BillingUnitKind = 0
-	UnitKindTextOutputTokens   BillingUnitKind = 1
+	UnitKindUnspecified BillingUnitKind = 0
+	// UnitKindTextOutputTokens bills text/multimodal token generation in output tokens.
+	UnitKindTextOutputTokens BillingUnitKind = 1
+	// UnitKindAudioDurationUnits bills audio tasks (TTS and ASR); both
+	// InferReceiptV3.generated_token_count and attested_billing_units MUST be
+	// measured in milliseconds (ms).
 	UnitKindAudioDurationUnits BillingUnitKind = 2
-	UnitKindMediaSpecUnits     BillingUnitKind = 3
+	// UnitKindMediaSpecUnits bills image/video tasks in deterministic spec units.
+	UnitKindMediaSpecUnits BillingUnitKind = 3
 )
 
 // Valid reports whether k is one of the three registered V2 unit kinds.
@@ -55,10 +68,31 @@ type ToolCallContent struct {
 }
 
 var (
-	ErrEmptyChainID    = errors.New("billingattest: chain_id is empty")
-	ErrZeroTaskID      = errors.New("billingattest: task_id is all zero")
-	ErrInvalidUnitKind = errors.New("billingattest: invalid unit_kind")
+	ErrEmptyChainID       = errors.New("billingattest: chain_id is empty")
+	ErrZeroTaskID         = errors.New("billingattest: task_id is all zero")
+	ErrInvalidUnitKind    = errors.New("billingattest: invalid unit_kind")
+	ErrInvalidRuleVersion = errors.New("billingattest: billing_rule_version must be > 0")
+	ErrTooManyTokenIDs    = errors.New("billingattest: token_ids length exceeds MaxCanonicalTokenIDsV1")
 )
+
+var utf8ReplacementChar = []byte{0xef, 0xbf, 0xbd}
+
+// GeneratedTokenIDsHashV1 computes the canonical H_FIELDS_V1 commitment over
+// an ordered slice of generated token IDs:
+//
+//	H_FIELDS_V1("TRUEOPEN_GENERATED_TOKEN_IDS_V1", u32_be(len(ids)) || repeated u32_be(id))
+func GeneratedTokenIDsHashV1(tokenIDs []uint32) ([32]byte, uint64, error) {
+	if uint64(len(tokenIDs)) > MaxCanonicalTokenIDsV1 {
+		return [32]byte{}, 0, fmt.Errorf("%w: %d > %d", ErrTooManyTokenIDs, len(tokenIDs), MaxCanonicalTokenIDsV1)
+	}
+	rawSize := uint64(4) + uint64(len(tokenIDs))*4
+	raw := make([]byte, int(rawSize))
+	copy(raw[:4], dispatch.Uint32(uint32(len(tokenIDs))))
+	for i, id := range tokenIDs {
+		copy(raw[4+i*4:], dispatch.Uint32(id))
+	}
+	return dispatch.HashFields(DomainGeneratedTokenIDsV1, raw), rawSize, nil
+}
 
 // CanonicalToolCallsBytesV2 deterministically frames an ordered sequence of
 // (name, raw_arguments_utf8) pairs with u64 big-endian length prefixes. An
@@ -77,9 +111,18 @@ func CanonicalToolCallsBytesV2(calls []ToolCallContent) []byte {
 // CanonicalTextContentHashV2 computes canonical_content_sha256 for text
 // inference (unit_kind == 1):
 //
-//	SHA-256(FieldFrame(canonical_visible_utf8, canonical_reasoning_utf8, canonical_tool_calls_utf8))
+//	SHA-256(FieldFrame(norm_visible_utf8, norm_reasoning_utf8, canonical_tool_calls_utf8))
+//
+// Both visibleUTF8 and reasoningUTF8 are normalized through
+// NormalizeCanonicalUTF8Tail before framing so that max_output_tokens mid-rune
+// truncation (whether an engine emits incomplete UTF-8 prefix bytes or a
+// trailing U+FFFD replacement character) hashes identically across Nexus and
+// Cortex Verifiers. Tool calls frame only (name, raw_arguments_utf8), excluding
+// server-random tool-call IDs, indices and type tags.
 func CanonicalTextContentHashV2(visibleUTF8, reasoningUTF8 []byte, toolCalls []ToolCallContent) [32]byte {
-	frame := dispatch.FieldFrame(visibleUTF8, reasoningUTF8, CanonicalToolCallsBytesV2(toolCalls))
+	normVisible, _ := NormalizeCanonicalUTF8Tail(visibleUTF8)
+	normReasoning, _ := NormalizeCanonicalUTF8Tail(reasoningUTF8)
+	frame := dispatch.FieldFrame(normVisible, normReasoning, CanonicalToolCallsBytesV2(toolCalls))
 	return sha256.Sum256(frame)
 }
 
@@ -94,6 +137,11 @@ func CanonicalMediaContentHashV2(rawBytes []byte) [32]byte {
 //	H_FIELDS_V1("TRUEOPEN_BILLING_ATTEST_V2",
 //	  chain_id, task_id, u32(unit_kind), u64(attested_billing_units),
 //	  canonical_content_sha256, u32(billing_rule_version))
+//
+// billingRuleVersion MUST be strictly greater than 0 (0 is disallowed and
+// returns ErrInvalidRuleVersion). For audio tasks (TTS / ASR,
+// unit_kind == UnitKindAudioDurationUnits), both receipt generated_token_count
+// and attestedBillingUnits are measured in milliseconds (ms).
 func ComputeBillingAttestDigestV2(
 	chainID string,
 	taskID [32]byte,
@@ -112,6 +160,9 @@ func ComputeBillingAttestDigestV2(
 	if !unitKind.Valid() {
 		return [32]byte{}, fmt.Errorf("%w: %d", ErrInvalidUnitKind, uint32(unitKind))
 	}
+	if billingRuleVersion == 0 {
+		return [32]byte{}, ErrInvalidRuleVersion
+	}
 	return dispatch.HashFields(
 		DomainBillingAttestV2,
 		[]byte(chainID),
@@ -121,6 +172,22 @@ func ComputeBillingAttestDigestV2(
 		canonicalContentSHA256[:],
 		dispatch.Uint32(billingRuleVersion),
 	), nil
+}
+
+// NormalizeCanonicalUTF8Tail normalizes trailing UTF-8 truncation artifacts at
+// the end of a canonical text segment:
+//  1. If raw ends with U+FFFD (\xef\xbf\xbd) and raw[:len(raw)-3] is valid
+//     UTF-8, strips the trailing U+FFFD (3 bytes).
+//  2. Otherwise calls StripDanglingTrailingUTF8(raw) to strip 1..3 incomplete
+//     trailing UTF-8 prefix bytes.
+func NormalizeCanonicalUTF8Tail(raw []byte) (clean []byte, stripped int) {
+	if len(raw) >= 3 && bytes.HasSuffix(raw, utf8ReplacementChar) {
+		prefix := raw[:len(raw)-3]
+		if utf8.Valid(prefix) {
+			return prefix, 3
+		}
+	}
+	return StripDanglingTrailingUTF8(raw)
 }
 
 // StripDanglingTrailingUTF8 removes 1..3 legal incomplete trailing UTF-8 bytes
