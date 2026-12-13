@@ -80,6 +80,11 @@ message WorkerBatchState {
   uint32 awaiting_late_count = 11;
   // Amount redirected to the treasury by a forfeiture.
   shared.v1.Amount forfeited_amount = 12 [(gogoproto.nullable) = false];
+  // Fields 13-17 are assigned to C2 in the tag registry.
+  // V1 protocol: height the batch's settlement period closes at, fixed when
+  // the batch is created from the settlement period schedule. Zero on a batch
+  // created before the schedule existed, whose close is period * length + length.
+  uint64 close_height = 18;
 }
 
 // WorkerBatchTaskState records that one task belongs to one Worker batch and
