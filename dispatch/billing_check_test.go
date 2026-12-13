@@ -323,3 +323,45 @@ func TestCheckPromptTokensUpperBound(t *testing.T) {
 		t.Fatalf("expected 0 prompt tokens on non-empty input to fail, got %+v", zeroOnNonEmpty)
 	}
 }
+
+func TestWorkerBillingMetadataProofRoundTrip(t *testing.T) {
+	ids := []uint32{10, 20, 30}
+	h, err := GeneratedTokenIDsHash(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hexBuf [66]byte
+	copy(hexBuf[:2], "0x")
+	const hexChars = "0123456789abcdef"
+	for i, b := range h {
+		hexBuf[2+2*i] = hexChars[b>>4]
+		hexBuf[2+2*i+1] = hexChars[b&0x0F]
+	}
+	proof := WorkerBillingMetadataProofV1{
+		ChainID:                   "trueopen-1",
+		SessionID:                 "sess-meta-1",
+		TaskID:                    string(hexBuf[:]),
+		TaskHash:                  string(hexBuf[:]),
+		DispatchTicketHash:        string(hexBuf[:]),
+		WorkerOperatorAddress:     testTrueopenAddress(t, 0x31),
+		ServiceAuthorizationNonce: 3,
+		PromptTokens:              28,
+		GeneratedTokenCount:       3,
+		GeneratedTokenIDsHash:     string(hexBuf[:]),
+		ServiceSignature:          "abcd",
+	}
+	enc, err := EncodeWorkerBillingMetaHeader(proof)
+	if err != nil {
+		t.Fatalf("EncodeWorkerBillingMetaHeader: %v", err)
+	}
+	dec, err := DecodeWorkerBillingMetaHeader(enc)
+	if err != nil {
+		t.Fatalf("DecodeWorkerBillingMetaHeader: %v", err)
+	}
+	d1, _ := proof.SigningDigest()
+	d2, _ := dec.SigningDigest()
+	if d1 != d2 {
+		t.Fatalf("WorkerBillingMetadataProofV1 digest mismatch")
+	}
+}
+

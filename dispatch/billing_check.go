@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -16,6 +17,7 @@ import (
 // Domains and transport headers for C6/D5 off-chain billing verification.
 const (
 	DomainBillingAttestV2        = "TRUEOPEN_BILLING_ATTEST_V2"
+	DomainWorkerBillingMetaV1    = "TRUEOPEN_WORKER_BILLING_META_V1"
 	DomainInputTokenIDsV1        = "TRUEOPEN_INPUT_TOKEN_IDS_V1"
 	DomainGeneratedTokenIDsV1    = "TRUEOPEN_GENERATED_TOKEN_IDS_V1"
 	DomainCanonicalTextContentV1 = "TRUEOPEN_CANONICAL_TEXT_CONTENT_V1"
@@ -42,6 +44,7 @@ const (
 	BillingPromptTokensHeader    = "Trueopen-Billing-Prompt-Tokens"
 	BillingTokenIDsHeader        = "Trueopen-Billing-Token-Ids"
 	BillingAudioDurationMSHeader = "Trueopen-Billing-Audio-Duration-Ms"
+	BillingWorkerMetaProofHeader = "Trueopen-Billing-Worker-Meta-Proof"
 	MaxAudioDurationMSHeader     = "Trueopen-Max-Audio-Duration-Ms"
 )
 
@@ -70,7 +73,111 @@ const (
 var (
 	ErrBillingAttestation = errors.New("dispatch: invalid billing attestation parameters")
 	ErrTokenIDsEncoding   = errors.New("dispatch: invalid token IDs artifact")
+	ErrWorkerBillingMeta  = errors.New("dispatch: invalid worker billing metadata proof")
 )
+
+// WorkerBillingMetadataProofV1 is signed by the assigned Cortex Worker's service key
+// to authenticate pre-chain / off-chain (prompt_tokens, generated_token_ids, measured_audio_duration_ms)
+// delivered to Nexus right after stream Fin or alongside receipt submission.
+type WorkerBillingMetadataProofV1 struct {
+	ChainID                   string `json:"chain_id"`
+	SessionID                 string `json:"session_id"`
+	TaskID                    string `json:"task_id"`
+	TaskHash                  string `json:"task_hash"`
+	DispatchTicketHash        string `json:"dispatch_ticket_hash"`
+	WorkerOperatorAddress     string `json:"worker_operator_address"`
+	ServiceAuthorizationNonce uint64 `json:"service_authorization_nonce"`
+	PromptTokens              uint64 `json:"prompt_tokens"`
+	GeneratedTokenCount       uint64 `json:"generated_token_count"`
+	GeneratedTokenIDsHash     string `json:"generated_token_ids_hash"`
+	MeasuredAudioDurationMS   uint64 `json:"measured_audio_duration_ms,omitempty"`
+	ServiceSignature          string `json:"service_signature"`
+}
+
+// SigningDigest validates WorkerBillingMetadataProofV1 and returns its canonical
+// H_FIELDS_V1 signing digest under DomainWorkerBillingMetaV1.
+func (p WorkerBillingMetadataProofV1) SigningDigest() ([32]byte, error) {
+	if strings.TrimSpace(p.ChainID) == "" || !utf8.ValidString(p.ChainID) {
+		return [32]byte{}, fmt.Errorf("%w: empty or invalid chain_id", ErrWorkerBillingMeta)
+	}
+	if strings.TrimSpace(p.SessionID) == "" || !utf8.ValidString(p.SessionID) {
+		return [32]byte{}, fmt.Errorf("%w: empty or invalid session_id", ErrWorkerBillingMeta)
+	}
+	workerBytes, err := AddressBytes(strings.TrimSpace(p.WorkerOperatorAddress))
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: worker_operator_address: %v", ErrWorkerBillingMeta, err)
+	}
+	taskID, err := ParseHexHash32(p.TaskID)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: task_id: %v", ErrWorkerBillingMeta, err)
+	}
+	taskHash, err := ParseHexHash32(p.TaskHash)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: task_hash: %v", ErrWorkerBillingMeta, err)
+	}
+	ticketHash, err := ParseHexHash32(p.DispatchTicketHash)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: dispatch_ticket_hash: %v", ErrWorkerBillingMeta, err)
+	}
+	tokenIDsHash, err := ParseHexHash32(p.GeneratedTokenIDsHash)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: generated_token_ids_hash: %v", ErrWorkerBillingMeta, err)
+	}
+	if p.GeneratedTokenCount > MaxTokenIDCountV1 {
+		return [32]byte{}, fmt.Errorf("%w: generated_token_count %d exceeds %d", ErrWorkerBillingMeta, p.GeneratedTokenCount, MaxTokenIDCountV1)
+	}
+	return HashFields(
+		DomainWorkerBillingMetaV1,
+		[]byte(p.ChainID),
+		[]byte(p.SessionID),
+		taskID[:],
+		taskHash[:],
+		ticketHash[:],
+		workerBytes,
+		Uint64(p.ServiceAuthorizationNonce),
+		Uint64(p.PromptTokens),
+		Uint64(p.GeneratedTokenCount),
+		tokenIDsHash[:],
+		Uint64(p.MeasuredAudioDurationMS),
+	), nil
+}
+
+// EncodeWorkerBillingMetaHeader encodes WorkerBillingMetadataProofV1 as base64url JSON.
+func EncodeWorkerBillingMetaHeader(proof WorkerBillingMetadataProofV1) (string, error) {
+	if _, err := proof.SigningDigest(); err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(proof)
+	if err != nil {
+		return "", fmt.Errorf("%w: marshal: %v", ErrWorkerBillingMeta, err)
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// DecodeWorkerBillingMetaHeader decodes and validates a BillingWorkerMetaProofHeader value.
+func DecodeWorkerBillingMetaHeader(encoded string) (WorkerBillingMetadataProofV1, error) {
+	trimmed := strings.TrimSpace(encoded)
+	if trimmed == "" {
+		return WorkerBillingMetadataProofV1{}, fmt.Errorf("%w: empty header", ErrWorkerBillingMeta)
+	}
+	if len(trimmed) > 16<<10 {
+		return WorkerBillingMetadataProofV1{}, fmt.Errorf("%w: header too large", ErrWorkerBillingMeta)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(trimmed)
+	if err != nil {
+		return WorkerBillingMetadataProofV1{}, fmt.Errorf("%w: base64 decode: %v", ErrWorkerBillingMeta, err)
+	}
+	var proof WorkerBillingMetadataProofV1
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&proof); err != nil {
+		return WorkerBillingMetadataProofV1{}, fmt.Errorf("%w: json decode: %v", ErrWorkerBillingMeta, err)
+	}
+	if _, err := proof.SigningDigest(); err != nil {
+		return WorkerBillingMetadataProofV1{}, err
+	}
+	return proof, nil
+}
 
 // EncodeTokenIDs encodes a uint32 token ID sequence as u32_be(count) followed by
 // u32_be(id) for each token, matching cortex/internal/nodewire.EncodeTokenIDs.
