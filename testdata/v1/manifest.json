@@ -180,8 +180,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 155604,
-      "sha256": "8dcac46625034a40d555d699f3ddb266fe789406e1a2c9e304b556b0e6b974ff"
+      "bytes": 169985,
+      "sha256": "79d7ab45dd4071cca93370febfd8aa834461e3cac6f48d2e11786a90bffaeafe"
     },
     {
       "path": "task/node_inventory_v1.json",
