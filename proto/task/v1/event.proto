@@ -483,15 +483,6 @@ message EventAnchorPositionsDrawn {
 
 // V1 protocol, C1 events.
 
-// EventOpsForceAuditApplied is emitted when a receipt carries the forced-audit flag.
-message EventOpsForceAuditApplied {
-  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  string builder = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  uint64 period = 4;
-  uint64 builder_period_count = 5;
-}
-
 // EventAutoInfraOutageTriggered is emitted when Task Builder silence pauses the outage clock.
 message EventAutoInfraOutageTriggered {
   uint64 height = 1;
@@ -535,27 +526,26 @@ message EventTaskUnselectedSettled {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 dispatch_period = 3;
-  uint32 audit_rate_bps = 4;
 }
 
-// EventTaskSampledForAudit is emitted when the draw selects a task.
+// EventTaskSampledForAudit is emitted when a task is to be audited. It is the
+// same for every reason a task can be audited for: the reason (random draw,
+// probe order, operator forced audit, pending billing, escalation) and the
+// rate are kept in chain state for settlement and never appear in an event.
 message EventTaskSampledForAudit {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  AuditTriggerKindV1 trigger_kind = 3;
-  uint32 audit_rate_bps = 4;
-  uint64 upload_deadline_height = 5;
-  uint64 dispatch_period = 6;
-  bool forced_no_beacon = 7;
+  uint64 upload_deadline_height = 3;
+  uint64 dispatch_period = 4;
 }
 
-// EventTaskAuditConcluded is emitted when a task's audit conclusion is applied.
+// EventTaskAuditConcluded is emitted when a task's audit conclusion is
+// applied. It does not say why the task was audited.
 message EventTaskAuditConcluded {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  AuditTriggerKindV1 trigger_kind = 3;
-  AuditConclusionV1 conclusion = 4;
-  uint64 settled_units = 5;
+  AuditConclusionV1 conclusion = 3;
+  uint64 settled_units = 4;
 }
 
 // EventAuditPoolFunded is emitted when a settlement pays into the audit pool.
@@ -600,12 +590,4 @@ message EventBillingHoldExpiredRefunded {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 hold_expire_height = 3;
-}
-
-// EventSlowReceiptCheckExpired is emitted when a slow-channel receipt's check
-// window lapses and the task turns billing-pending.
-message EventSlowReceiptCheckExpired {
-  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  uint64 height = 3;
 }

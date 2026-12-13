@@ -239,7 +239,8 @@ message VerificationParamsV1 {
   // 150-152 are framed in TRUEOPEN_TASK_PARAMS_V1 only when the enclosing
   // TaskParamsV1.schema_version is 3 or higher, so every parameter body
   // published before them keeps its commitment. A body below schema version 3
-  // must leave all of them zero.
+  // must leave all of them zero. The four amounts are nullable for the same
+  // reason: an unset one adds no bytes to a stored body or an exported genesis.
 
   // Master switch of the V1 protocol. While false the chain behaves exactly as
   // before these fields existed. True requires schema_version >= 3 and
@@ -262,13 +263,13 @@ message VerificationParamsV1 {
   // Steady-state audit rate.
   uint32 tier3_audit_rate_bps = 51;
   // Floor tier threshold of a model without its own override.
-  shared.v1.Amount default_floor_tier_amount = 52 [(gogoproto.nullable) = false];
+  shared.v1.Amount default_floor_tier_amount = 52;
   // Share of the Worker network fee routed to the audit pool.
   uint32 audit_pool_network_fee_share_bps = 53;
   // Audit pool balance the automatic top-up restores.
-  shared.v1.Amount audit_pool_target_reserve = 54 [(gogoproto.nullable) = false];
+  shared.v1.Amount audit_pool_target_reserve = 54;
   // Most the Treasury tops the audit pool up by in one block.
-  shared.v1.Amount audit_pool_auto_topup_max_per_block = 55 [(gogoproto.nullable) = false];
+  shared.v1.Amount audit_pool_auto_topup_max_per_block = 55;
   // Blocks without any Task Builder transaction after which the outage clock
   // pauses by itself. Greater than twice builder_heartbeat_interval_blocks.
   uint64 builder_silent_outage_threshold_blocks = 56;
@@ -283,7 +284,7 @@ message VerificationParamsV1 {
   // expiry the task is refunded to the user in full.
   uint64 billing_attest_max_hold_blocks = 151;
   // Treasury balance the automatic audit pool top-up never draws below.
-  shared.v1.Amount audit_pool_treasury_min_reserve = 152 [(gogoproto.nullable) = false];
+  shared.v1.Amount audit_pool_treasury_min_reserve = 152;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
