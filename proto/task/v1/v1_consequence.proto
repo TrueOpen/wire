@@ -177,6 +177,9 @@ message SporadicHitEntryV1 {
   uint64 trigger_period = 3;
   uint64 height = 4;
   bytes model_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // The hit already confirmed a cheat: it is kept, inside its window, only so
+  // that its incident is never counted again.
+  bool consumed = 6;
 }
 
 // MinerSporadicHitState is a Worker's sporadic hits inside the rolling window
@@ -309,6 +312,34 @@ message PendingCheatEffectState {
   // The brake of brake_period was released with the apply decision for this
   // effect: the brake no longer freezes it.
   bool brake_released = 22;
+  // Executing the effect failed; it is frozen until governance applies or
+  // cancels it.
+  bool execution_failed = 23;
+}
+
+// V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty
+// slash summary (key (due_height, source_id)).
+message V1PenaltySummaryPruneState {
+  uint64 due_height = 1;
+  bytes source_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// V1DeadlineRetryState counts the failed turns of one C2 deadline item (key
+// (kind, item key)); the item is retried with the C1 quarantine backoff.
+message V1DeadlineRetryState {
+  // 1 material window, 2 audit life cap, 3 escalation, 4 gray review,
+  // 5 gray watch.
+  uint32 kind = 1;
+  bytes item_key = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  uint32 failures = 3;
+}
+
+// V1BatchPruneState schedules the removal of one ended V1 batch and its
+// period rows (key (due_height, worker, period)).
+message V1BatchPruneState {
+  uint64 due_height = 1;
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 3;
 }
 
 // WorkerPeriodAuditSubsidyState is what the audit pool paid net for one
@@ -385,6 +416,9 @@ message V1ConsequenceGenesisState {
   repeated WorkerPeriodAuditSubsidyState worker_period_audit_subsidies = 13 [(gogoproto.nullable) = false];
   repeated MinerV1JailState miner_v1_jails = 14 [(gogoproto.nullable) = false];
   repeated V1MaterialDisputeCountState material_dispute_counts = 15 [(gogoproto.nullable) = false];
+  repeated V1PenaltySummaryPruneState penalty_summary_prunes = 16 [(gogoproto.nullable) = false];
+  repeated V1DeadlineRetryState deadline_retries = 17 [(gogoproto.nullable) = false];
+  repeated V1BatchPruneState batch_prunes = 18 [(gogoproto.nullable) = false];
   // V1 protocol, C3: the Verifier panel state, nested here so that C3 needs no
   // new task.v1.GenesisState field number. Numbers from 100 on are C3's; C2
   // keeps the numbers below.
@@ -542,6 +576,23 @@ message EventPendingCheatExecuted {
   shared.v1.Amount paid_to_security_fund = 10 [(gogoproto.nullable) = false];
   bool tombstoned = 11;
   uint64 jail_until_height = 12;
+}
+
+// EventV1DeadlineItemDeferred is emitted when a C2 deadline item failed and
+// is retried later with the C1 quarantine backoff.
+message EventV1DeadlineItemDeferred {
+  uint32 kind = 1;
+  bytes item_key = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  uint32 failures = 3;
+  uint64 retry_height = 4;
+}
+
+// EventPendingCheatExecutionFailed is emitted when executing a pending effect
+// failed; the effect stays frozen until governance applies or cancels it.
+message EventPendingCheatExecutionFailed {
+  uint64 effect_id = 1;
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 3;
 }
 
 // EventV1WorkerJailEnded is emitted when a time-based V1 stop ends and the
