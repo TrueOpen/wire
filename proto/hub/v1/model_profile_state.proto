@@ -157,5 +157,12 @@ message ModelAuditConfigState {
   bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bool override_floor_tier = 2;
   shared.v1.Amount floor_tier_amount = 3 [(gogoproto.nullable) = false];
+  // V1 protocol, C2. Zero means the global default of VerificationParamsV1.
+  // Honest gray rate of the model.
+  uint32 gray_rate_honest_bps = 4;
+  // Trigger counts of the gray window, the gray review and the gray watch.
+  uint32 gray_window_trigger_count = 5;
+  uint32 gray_probe_trigger_count = 6;
+  uint32 gray_watch_trigger_count = 7;
   uint32 panel_verify_ratio_bps = 8;
 }
