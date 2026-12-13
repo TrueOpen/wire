@@ -577,7 +577,25 @@ Worker answers as it would without it. The read must therefore fit in the
 window the Builder gives (RTT plus the network's accept margin): a margin of a
 few seconds covers the registered inputs (a 3,000,000-byte reference PNG is
 about 4 MB of JSON). `INVALID_TICKET` is the dispatch Builder's fault and is
-counted against no Worker, on chain or by a Builder. Once
+counted against no Worker, on chain or by a Builder, with one exception under
+the V1 protocol: the refusal of a probe order (`MsgReportProbeRefusal`, C5).
+The chain counts a Worker's `INVALID_TICKET` only when all of these hold, and
+then only `probe_refusal_threshold` of them inside
+`probe_refusal_window_blocks` make one late submission: the Worker signed the
+reject of a round 0, rank 0 ticket that the Builder signed for the order; the
+chain itself would have admitted the order at its issue height
+(`earliest_submit_height`): its signature and the owner's or session key's
+authority, the session status, the BuilderSet in force, the order lifetime and
+expiry, the model profile and amounts, a session bound to that Builder whose
+`bound_change_height` is the ticket's, and an issue height at least
+`record_deadline_blocks` after the session's last binding or session key
+change; the task has no dispatch record; the Worker had a standing handraise
+to that Builder covering the issue height, the order's model and a free slot;
+no infrastructure outage was in force; the probe was committed under a probe
+root before it was issued; and the report reaches the chain within
+`record_deadline_blocks` of the issue height. Every other `INVALID_TICKET`,
+and every `NO_CAPACITY`, `PROFILE_UNAVAILABLE`, `LIABILITY_EXHAUSTED` or
+`EXPIRED`, counts against no Worker. Once
 `input_refusal_limit` Workers (a Builder-local setting, 2 by default) that read
 an order's input refused it `INVALID_TICKET`, the Builder ends the order without
 a winner: its rules and the Workers' disagree. Nothing reaches the chain, the
