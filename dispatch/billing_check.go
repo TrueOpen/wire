@@ -569,6 +569,10 @@ type BillingTemplateSpecV1 struct {
 	// SpecialSilentTokens marks non-stop control tokens (such as BOS or empty template markers)
 	// that legitimately emit 0 visible bytes.
 	SpecialSilentTokens map[uint32]bool
+	// SpecialAddedTokens marks tokenizer added tokens flagged special (tokenizer.json
+	// added_tokens[].special). A detokenizer may render them literally or skip them
+	// (skip_special_tokens), so verification accepts both renderings.
+	SpecialAddedTokens map[uint32]bool
 	// StopSequences lists string/byte stop sequences configured on the generation request
 	// or chat template. Tokens up to and including the token completing the first stop
 	// sequence are billable even though the stop sequence suffix is stripped from visible output.
@@ -711,45 +715,78 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 	// 3. Decode raw BPE byte pieces across the entire token vector (Rule 1: multi-byte
 	// UTF-8 runes split across adjacent tokens concatenate cleanly at the byte level)
 	// while enforcing Rule 3 (stop tokens and stop sequences).
-	var decoded []byte
+	//
+	// Honest-miner protection (dev/D5/TASK.md item 3): every way Nexus's own decoding can
+	// disagree with an honest engine -- an id outside the loaded vocabulary, a stop token or
+	// stop sequence the profile spec does not describe, special tokens rendered or skipped,
+	// SentencePiece leading-space handling, U+FFFD substitution of invalid bytes -- degrades to
+	// RULE_UNCOVERED, never SUSPECTED_MISMATCH. SUSPECTED_MISMATCH is kept for the Worker's own
+	// contradictions (count, commitment hash) and for decoded content that exceeds the streamed
+	// content by more than DecodeMismatchSlackBytes.
+	var (
+		decoded        []byte // every non-silent token's bytes, special added tokens rendered
+		decodedPlain   []byte // special added tokens skipped (skip_special_tokens rendering)
+		zeroByteTokens int
+		sawSpecial     bool
+	)
 	vocabLen := uint32(len(in.Spec.VocabRawBytes))
 	stopSeqMatchedAtToken := -1
 	var matchedStopSeq []byte
 
 	for i, id := range in.GeneratedTokenIDs {
 		if id >= vocabLen {
-			return mismatch(uint64(i), "token_id_out_of_vocab")
+			return uncovered("token_id_outside_billing_vocabulary"), nil
 		}
 		if in.Spec.StopTokenIDs[id] {
 			if i+1 < len(in.GeneratedTokenIDs) {
-				return mismatch(uint64(i+1), "trailing_tokens_after_stop_token")
+				return uncovered("tokens_after_stop_token"), nil
 			}
 			break
 		}
+		if stopSeqMatchedAtToken >= 0 {
+			return uncovered("tokens_after_stop_sequence"), nil
+		}
 		if in.Spec.SpecialSilentTokens[id] {
+			zeroByteTokens++
 			continue
 		}
 		piece := in.Spec.VocabRawBytes[id]
 		decoded = append(decoded, piece...)
-
-		if stopSeqMatchedAtToken < 0 && len(in.Spec.StopSequences) > 0 {
+		if in.Spec.SpecialAddedTokens[id] {
+			sawSpecial = true
+			zeroByteTokens++
+		} else {
+			decodedPlain = append(decodedPlain, piece...)
+		}
+		if len(in.Spec.StopSequences) > 0 {
 			for _, seq := range in.Spec.StopSequences {
-				if len(seq) > 0 && bytes.Contains(decoded, seq) {
+				if len(seq) > 0 && (bytes.Contains(decoded, seq) || bytes.Contains(decodedPlain, seq)) {
 					stopSeqMatchedAtToken = i
 					matchedStopSeq = seq
 					break
 				}
 			}
-		} else if stopSeqMatchedAtToken >= 0 {
-			return mismatch(uint64(stopSeqMatchedAtToken+1), "trailing_tokens_after_stop_sequence")
 		}
 	}
 
-	// Build candidate decoded byte representations after applying Rule 3 stop-sequence stripping.
-	candidates := [][]byte{decoded}
-	if stopSeqMatchedAtToken >= 0 && len(matchedStopSeq) > 0 {
-		if idx := bytes.Index(decoded, matchedStopSeq); idx >= 0 {
-			candidates = append(candidates, decoded[:idx])
+	// Build candidate decoded byte representations: the two special-token renderings, each with
+	// the matched stop sequence stripped (Rule 3) and with one SentencePiece leading space removed.
+	bases := [][]byte{decoded}
+	if sawSpecial {
+		bases = append(bases, decodedPlain)
+	}
+	var candidates [][]byte
+	for _, b := range bases {
+		candidates = append(candidates, b)
+		if stopSeqMatchedAtToken >= 0 && len(matchedStopSeq) > 0 {
+			if idx := bytes.Index(b, matchedStopSeq); idx >= 0 {
+				candidates = append(candidates, b[:idx])
+			}
+		}
+	}
+	for _, c := range append([][]byte(nil), candidates...) {
+		if len(c) > 0 && c[0] == ' ' {
+			candidates = append(candidates, c[1:])
 		}
 	}
 
@@ -824,8 +861,26 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 			len(in.Spec.ReasoningOpenTag) == 0 && len(in.Spec.ReasoningCloseTag) == 0 {
 			return uncovered("uncovered_reasoning_template"), nil
 		}
+		// A decode that is not longer than what was streamed (plus template and decoder slack)
+		// cannot be told apart from a Nexus-side decoding difference: no accusation.
+		plain := decodedPlain
+		if stopSeqMatchedAtToken >= 0 && len(matchedStopSeq) > 0 {
+			if idx := bytes.Index(plain, matchedStopSeq); idx >= 0 {
+				plain = plain[:idx]
+			}
+		}
+		decodedLen := uint64(len(NormalizeCanonicalUTF8Tail(plain)))
+		if decodedLen <= satAddU64(streamedContentBytes(in), decodeMismatchSlack(in)) {
+			return uncovered("decoded_tokens_differ_within_decoder_tolerance"), nil
+		}
 		attested := estimateMatchedPrefixTokens(in.GeneratedTokenIDs, in.Spec, expectedStreamForms)
-		return mismatch(attested, "decoded_tokens_mismatch_canonical_content")
+		return mismatch(attested, "decoded_tokens_exceed_streamed_content")
+	}
+
+	// Zero-byte special tokens count toward the claim but leave no trace in the content: a run of
+	// them cannot be verified from the stream, so it is not VERIFIED (no usage), and not an accusation.
+	if zeroByteTokens > MaxVerifiedZeroByteTokens {
+		return uncovered("excess_zero_byte_special_tokens"), nil
 	}
 
 	return TextBillingVerifyResult{
@@ -838,6 +893,34 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 		AttestedBillingDigest:    [32]byte{},
 		RuleVersion:              ruleVersion,
 	}, nil
+}
+
+// DecodeMismatchSlackBytes is the byte allowance between decoded tokens and the streamed content
+// within which a mismatch is attributed to template or decoder differences (RULE_UNCOVERED) rather
+// than to the Worker (SUSPECTED_MISMATCH); each tool call adds DecodeMismatchSlackPerToolCallBytes
+// for its JSON wrapper and tags.
+const (
+	DecodeMismatchSlackBytes            uint64 = 64
+	DecodeMismatchSlackPerToolCallBytes uint64 = 96
+	// MaxVerifiedZeroByteTokens bounds the silent or special tokens a VERIFIED sequence may hold.
+	MaxVerifiedZeroByteTokens = 8
+)
+
+func streamedContentBytes(in TextBillingVerifyInput) uint64 {
+	n := uint64(len(NormalizeCanonicalUTF8Tail(in.VisibleUTF8))) + uint64(len(NormalizeCanonicalUTF8Tail(in.ReasoningUTF8)))
+	for _, tc := range in.ToolCalls {
+		n += uint64(len(tc.Name)) + uint64(len(tc.Arguments))
+	}
+	return n
+}
+
+func decodeMismatchSlack(in TextBillingVerifyInput) uint64 {
+	slack := DecodeMismatchSlackBytes + uint64(len(in.ToolCalls))*DecodeMismatchSlackPerToolCallBytes
+	if in.Spec != nil {
+		slack += 2 * uint64(len(in.Spec.ReasoningOpenTag)+len(in.Spec.ReasoningCloseTag)+len(in.Spec.ToolCallOpenTag)+len(in.Spec.ToolCallCloseTag))
+		slack += 2 * uint64(len("<think></think>"))
+	}
+	return slack
 }
 
 func buildExpectedStreamForms(visible, reasoning []byte, spec *BillingTemplateSpecV1) [][]byte {
@@ -1010,13 +1093,13 @@ func estimateMatchedPrefixTokens(ids []uint32, spec *BillingTemplateSpecV1, targ
 // PromptTokensUpperBoundInput configures deterministic prompt_tokens upper-bound verification
 // (C6 §3.2 C6-03 & D5 Issue 5: missing input byte count -> RULE_UNCOVERED; VLM image quota).
 type PromptTokensUpperBoundInput struct {
-	ReportedPromptTokens   uint64
+	ReportedPromptTokens    uint64
 	HasCanonicalPromptBytes bool
-	CanonicalPromptBytes   uint64
-	TemplateOverheadTokens uint64
-	ImageCount             uint64
-	MaxTokensPerImage      uint64
-	MaxContextTokens       uint64
+	CanonicalPromptBytes    uint64
+	TemplateOverheadTokens  uint64
+	ImageCount              uint64
+	MaxTokensPerImage       uint64
+	MaxContextTokens        uint64
 }
 
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported

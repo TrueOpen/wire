@@ -734,6 +734,7 @@ type billingTemplateSpecFileJSON struct {
 	VocabUTF8                 []string                      `json:"vocab_utf8,omitempty"`
 	StopTokenIDs              []uint32                      `json:"stop_token_ids,omitempty"`
 	SpecialSilentTokens       []uint32                      `json:"special_silent_tokens,omitempty"`
+	SpecialAddedTokens        []uint32                      `json:"special_added_tokens,omitempty"`
 	StopSequences             []string                      `json:"stop_sequences,omitempty"`
 	MaxOutputTokens           uint64                        `json:"max_output_tokens,omitempty"`
 	ReasoningOpenTag          string                        `json:"reasoning_open_tag,omitempty"`
@@ -816,17 +817,24 @@ func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, er
 
 func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON) (BillingTemplateSpecV1, error) {
 	var vocab [][]byte
+	specialAdded := make(map[uint32]bool, len(item.SpecialAddedTokens))
+	for _, id := range item.SpecialAddedTokens {
+		specialAdded[id] = true
+	}
 	switch {
 	case strings.TrimSpace(item.TokenizerJSONPath) != "":
 		tokPath := strings.TrimSpace(item.TokenizerJSONPath)
 		if !filepath.IsAbs(tokPath) {
 			tokPath = filepath.Join(baseDir, tokPath)
 		}
-		loaded, err := LoadVocabFromHFTokenizerJSON(tokPath)
+		loaded, specials, err := LoadHFTokenizerJSON(tokPath)
 		if err != nil {
 			return BillingTemplateSpecV1{}, err
 		}
 		vocab = loaded
+		for id := range specials {
+			specialAdded[id] = true
+		}
 	case len(item.VocabB64) > 0:
 		vocab = make([][]byte, len(item.VocabB64))
 		for i, enc := range item.VocabB64 {
@@ -887,6 +895,7 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 		VocabRawBytes:             vocab,
 		StopTokenIDs:              stopIDs,
 		SpecialSilentTokens:       silentIDs,
+		SpecialAddedTokens:        specialAdded,
 		StopSequences:             stopSeqs,
 		MaxOutputTokens:           item.MaxOutputTokens,
 		ReasoningOpenTag:          []byte(item.ReasoningOpenTag),
@@ -905,9 +914,16 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 // LoadVocabFromHFTokenizerJSON builds a deterministic token_id -> raw byte slice table
 // from a HuggingFace ByteLevel BPE / SentencePiece tokenizer.json file.
 func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
+	vocab, _, err := LoadHFTokenizerJSON(path)
+	return vocab, err
+}
+
+// LoadHFTokenizerJSON is LoadVocabFromHFTokenizerJSON that also returns the ids of the added
+// tokens flagged special, which a detokenizer may render or skip (BillingTemplateSpecV1.SpecialAddedTokens).
+func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read tokenizer.json %q: %w", path, err)
+		return nil, nil, fmt.Errorf("read tokenizer.json %q: %w", path, err)
 	}
 	var doc struct {
 		Model struct {
@@ -933,7 +949,7 @@ func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
 		} `json:"added_tokens"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("parse tokenizer.json %q: %w", path, err)
+		return nil, nil, fmt.Errorf("parse tokenizer.json %q: %w", path, err)
 	}
 	var maxID uint32
 	hasAny := false
@@ -950,7 +966,7 @@ func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
 		}
 	}
 	if !hasAny || maxID > MaxTokenIDCountV1 {
-		return nil, fmt.Errorf("tokenizer.json %q has invalid max token id %d", path, maxID)
+		return nil, nil, fmt.Errorf("tokenizer.json %q has invalid max token id %d", path, maxID)
 	}
 
 	isByteLevel := strings.EqualFold(doc.Decoder.Type, "ByteLevel") || strings.EqualFold(doc.PreTokenizer.Type, "ByteLevel")
@@ -974,10 +990,14 @@ func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
 			vocab[id] = []byte(strings.ReplaceAll(tok, "▁", " "))
 		}
 	}
+	specials := make(map[uint32]bool)
 	for _, at := range doc.AddedTokens {
 		vocab[at.ID] = []byte(at.Content)
+		if at.Special {
+			specials[at.ID] = true
+		}
 	}
-	return vocab, nil
+	return vocab, specials, nil
 }
 
 func buildGPT2RuneToByteMap() map[rune]byte {
@@ -1027,4 +1047,61 @@ func decodeByteLevelToken(tok string, gpt2Map map[rune]byte) []byte {
 		}
 	}
 	return out
+}
+
+// AutoDetectSegmentSpec completes base with the deterministic marker detection Cortex and Nexus
+// share when neither the profile spec nor the stream declares a parser: a raw output holding both
+// "<think>" and "</think>" is split on those tags, and one holding both "<tool_call>" and
+// "</tool_call>" uses qwen3_coder@1 when it carries "<function=", else hermes@1. Declared parsers
+// are never overridden. Both sides call this on the same committed output bytes, so an honest
+// Worker's segments and the Builder's recomputation agree by construction.
+func AutoDetectSegmentSpec(raw []byte, base BillingTemplateSpecV1) BillingTemplateSpecV1 {
+	spec := base
+	if strings.TrimSpace(spec.ReasoningParser) == "" && !spec.StartsInReasoningBlock && len(spec.ReasoningOpenTag) == 0 &&
+		bytes.Contains(raw, []byte("<think>")) && bytes.Contains(raw, []byte("</think>")) {
+		spec.ReasoningOpenTag = []byte("<think>")
+		spec.ReasoningCloseTag = []byte("</think>")
+	}
+	if strings.TrimSpace(spec.ToolCallParser) == "" && bytes.Contains(raw, []byte("<tool_call>")) && bytes.Contains(raw, []byte("</tool_call>")) {
+		if bytes.Contains(raw, []byte("<function=")) {
+			spec.ToolCallParser = "qwen3_coder@1"
+		} else {
+			spec.ToolCallParser = "hermes@1"
+		}
+	}
+	return spec
+}
+
+// ApplySegmentParserSpec fills the parser fields base leaves unset from a stream-declared
+// SegmentParserSpecV1; fields base sets (the Builder's own profile spec) win.
+func ApplySegmentParserSpec(base BillingTemplateSpecV1, declared SegmentParserSpecV1) BillingTemplateSpecV1 {
+	out := base
+	if strings.TrimSpace(out.ReasoningParser) == "" && declared.ReasoningParser != "" {
+		out.ReasoningParser = declared.ReasoningParser
+	}
+	if !out.StartsInReasoningBlock && declared.StartsInReasoningBlock {
+		out.StartsInReasoningBlock = true
+	}
+	if len(out.ReasoningOpenTag) == 0 && declared.ReasoningOpenTag != "" {
+		out.ReasoningOpenTag = []byte(declared.ReasoningOpenTag)
+	}
+	if len(out.ReasoningCloseTag) == 0 && declared.ReasoningCloseTag != "" {
+		out.ReasoningCloseTag = []byte(declared.ReasoningCloseTag)
+	}
+	if strings.TrimSpace(out.ToolCallParser) == "" && declared.ToolCallParser != "" {
+		out.ToolCallParser = declared.ToolCallParser
+	}
+	return out
+}
+
+// ExtractCanonicalTextSegments splits raw committed output into the three canonical segments
+// with AutoDetectSegmentSpec(raw, base). When the split is not covered by the rules, the whole
+// output is returned as visible text together with the uncovered reason.
+func ExtractCanonicalTextSegments(raw []byte, base BillingTemplateSpecV1) (CanonicalTextSegmentsV1, BillingTemplateSpecV1, string) {
+	spec := AutoDetectSegmentSpec(raw, base)
+	seg, uncovered := SplitCanonicalTextSegments(raw, &spec)
+	if uncovered != "" {
+		return CanonicalTextSegmentsV1{VisibleUTF8: append([]byte(nil), raw...)}, spec, uncovered
+	}
+	return seg, spec, ""
 }
