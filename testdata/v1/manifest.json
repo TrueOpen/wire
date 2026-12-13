@@ -358,6 +358,13 @@
       "sha256": "6f63f81f8eb45defc1d86ab5afb95f5991fff495eded1b8e9eda081291ad466a"
     },
     {
+      "path": "task/v1_panel_result_v1.json",
+      "origin": "wire",
+      "contract_section": "V1 audit panel reveal value root TRUEOPEN_V1_PANEL_RESULT_V1 (C3): a logprob reveal and a step-sampled reveal",
+      "bytes": 4397,
+      "sha256": "69941437239f800ea38f44c84c13e2157ac783c4ba79f6e50c6a3b266b762cbf"
+    },
+    {
       "path": "task/value_evidence_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",

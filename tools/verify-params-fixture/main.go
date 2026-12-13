@@ -62,6 +62,9 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 	".task.v1.VerificationParamsV1": {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 43},
 	".task.v1.TaskCleanupParamsV1":  {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 7},
 	".task.v1.BatchParamsV1":        {root: ".task.v1.TaskParamsV1", selector: "schema_version", fromVersion: 3, lastField: 4},
+	// V1 protocol, C3: the Hub service fields 30-32 are framed only by a Hub
+	// parameter body at schema_version 3 or higher.
+	".hub.v1.ServiceParamsV1": {root: ".hub.v1.HubParamsV2", selector: "schema_version", fromVersion: 3, lastField: 29},
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,
