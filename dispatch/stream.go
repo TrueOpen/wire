@@ -2,6 +2,8 @@ package dispatch
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 )
 
@@ -11,8 +13,109 @@ const StreamNonceSize = 32
 // StreamSchemaVersion is the only DispatchStreamBindingV1 version.
 const StreamSchemaVersion = 1
 
+// Inline dispatch offer input (DispatchOfferV1.inline_input).
+//
+// The inline payload rides inside the offer frame, which keeps the one frame
+// bound every dispatch stream message has (MaxMessageBytes). Nothing about the
+// strict decoder's limits changes for it: a receiver that never opted in still
+// reads frames of at most MaxMessageBytes.
+const (
+	// RecommendedInlineInputMaxBytes (256 KiB) is the recommended deployment
+	// value of a Builder's and a Cortex's local inline bound: it covers text
+	// prompts and still crosses a 100 Mbps link in about 20 ms, well inside an
+	// accept window. It is a recommendation, not a default: inline dispatch is
+	// off until both sides opt in.
+	RecommendedInlineInputMaxBytes = 256 << 10
+	// MaxInlineInputBytes (512 KiB) is the protocol ceiling of inline_input.
+	// It leaves half of MaxMessageBytes to the ticket, the signed order and
+	// the frame, so an inline offer always fits the unchanged frame bound.
+	MaxInlineInputBytes = 512 << 10
+	// InlineInputCapabilityHeader is the HTTP request header a Cortex sets on
+	// its DispatchStream call to declare that it strict-decodes
+	// DispatchOfferV1.inline_input and how many bytes of it it takes: a
+	// decimal byte count, 1..MaxInlineInputBytes. A Builder sends
+	// inline_input only on a stream whose request carried it, and never more
+	// than the declared count. The header is transport metadata: it is not
+	// part of any signed message and an endpoint that does not know it
+	// ignores it.
+	InlineInputCapabilityHeader = "Trueopen-Dispatch-Inline-Input-Max-Bytes"
+)
+
+// Task types whose order input is text and may travel inline
+// (shared.v1.TaskType numbers). Image, video, speech and multimodal inputs
+// never do: they keep the post-accept and offer-stage input reads.
+const (
+	taskTypeTextGeneration = 1
+	taskTypeChat           = 2
+)
+
+// InlineInputTaskType reports whether an order of taskType
+// (shared.v1.TaskType) may carry its input inline in DispatchOfferV1.
+func InlineInputTaskType(taskType uint32) bool {
+	return taskType == taskTypeTextGeneration || taskType == taskTypeChat
+}
+
+// ParseInlineInputCapability reads an InlineInputCapabilityHeader value: the
+// declared byte count, or 0 (no inline input) when the header is absent,
+// malformed, zero or above MaxInlineInputBytes. A declaration is all or
+// nothing so a typo never becomes a silently different bound.
+func ParseInlineInputCapability(header string) uint64 {
+	if header == "" || len(header) > 7 {
+		return 0
+	}
+	var n uint64
+	for _, c := range []byte(header) {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + uint64(c-'0')
+	}
+	if n > MaxInlineInputBytes {
+		return 0
+	}
+	return n
+}
+
+// FormatInlineInputCapability is the InlineInputCapabilityHeader value that
+// declares maxBytes, or "" when maxBytes declares nothing (0 or above
+// MaxInlineInputBytes).
+func FormatInlineInputCapability(maxBytes uint64) string {
+	if maxBytes == 0 || maxBytes > MaxInlineInputBytes {
+		return ""
+	}
+	return fmt.Sprintf("%d", maxBytes)
+}
+
+// ErrInlineInputMismatch marks an inline_input payload whose byte length or
+// SHA-256 digest does not match the signed order and dispatch ticket.
+var ErrInlineInputMismatch = errors.New("dispatch: inline input does not match input_hash or input_size_bytes")
+
+// VerifyInlineOfferInput verifies non-empty inline_input bytes from a
+// DispatchOfferV1 against expectedSize (order.input_size_bytes) and
+// expectedHash (ticket.input_hash / order.input_hash).
+func VerifyInlineOfferInput(inlineInput []byte, expectedSize uint64, expectedHash []byte) error {
+	if len(inlineInput) == 0 {
+		return fmt.Errorf("%w: empty inline input", ErrInlineInputMismatch)
+	}
+	if len(expectedHash) != 32 {
+		return fmt.Errorf("%w: input_hash must be 32 bytes, got %d", ErrInlineInputMismatch, len(expectedHash))
+	}
+	if uint64(len(inlineInput)) != expectedSize {
+		return fmt.Errorf("%w: inline input size %d != order input_size_bytes %d", ErrInlineInputMismatch, len(inlineInput), expectedSize)
+	}
+	sum := sha256.Sum256(inlineInput)
+	if !bytes.Equal(sum[:], expectedHash) {
+		return fmt.Errorf("%w: inline input sha256 %x != input_hash %x", ErrInlineInputMismatch, sum[:], expectedHash)
+	}
+	return nil
+}
+
 func validateStreamShape(name string, fields decoded) error {
 	switch name {
+	case "nexus.v1.DispatchOfferV1":
+		if len(fields[3]) != 0 && len(fields[3][0].bytes) > MaxInlineInputBytes {
+			return fmt.Errorf("%w: inline_input exceeds %d bytes", ErrDecode, MaxInlineInputBytes)
+		}
 	case "nexus.v1.DispatchInputResponseV1":
 		index, count, total := scalarAt(fields, 6), scalarAt(fields, 7), scalarAt(fields, 4)
 		chunk := uint64(len(bytesAt(fields, 5)))
