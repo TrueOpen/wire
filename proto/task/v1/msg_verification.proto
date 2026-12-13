@@ -164,6 +164,22 @@ message MsgSetInfraOutageResponse {
   uint64 retroactive_blocks_added = 3;
 }
 
+// MsgRetryV1Quarantined sends one quarantined item of a V1 block queue back to
+// its queue with its failure count cleared. Governance only. A task is named
+// by task_id (draw and billing hold queues), an arrears row by arrears_seq.
+message MsgRetryV1Quarantined {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgRetryV1Quarantined";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  V1QueueKindV1 queue = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 arrears_seq = 4;
+}
+
+// MsgRetryV1QuarantinedResponse is empty.
+message MsgRetryV1QuarantinedResponse {}
+
 // MsgSubmitWorkerEvidence accepts exact strict-encoded WorkerEvidenceV1 bytes.
 // The submitter is only the transaction signer; evidence authority is derived
 // from the accepted receipt and its retained service-key responsibility.

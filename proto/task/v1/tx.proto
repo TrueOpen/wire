@@ -46,6 +46,8 @@ service Msg {
   rpc BuilderHeartbeat(MsgBuilderHeartbeat) returns (MsgBuilderHeartbeatResponse);
   // SetInfraOutage declares or lifts an infrastructure outage.
   rpc SetInfraOutage(MsgSetInfraOutage) returns (MsgSetInfraOutageResponse);
+  // RetryV1Quarantined sends a quarantined V1 queue item back to its queue.
+  rpc RetryV1Quarantined(MsgRetryV1Quarantined) returns (MsgRetryV1QuarantinedResponse);
   // SubmitWorkerEvidence accepts one strict-encoded objective Worker proof.
   rpc SubmitWorkerEvidence(MsgSubmitWorkerEvidence) returns (MsgSubmitWorkerEvidenceResponse);
   // SubmitVerifierValueEvidence accepts bounded committed-value contradictions.

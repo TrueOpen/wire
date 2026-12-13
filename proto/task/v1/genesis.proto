@@ -143,6 +143,8 @@ message GenesisState {
   repeated WorkerPeriodFenwickNodeState worker_period_fenwicks = 115 [(gogoproto.nullable) = false];
   repeated WorkerPeriodPruneDueState worker_period_prune_dues = 116 [(gogoproto.nullable) = false];
   repeated BuilderHeartbeatState builder_heartbeats = 117 [(gogoproto.nullable) = false];
+  // Arrears rows quarantined after failing repeatedly.
+  repeated VerifierArrearsState quarantined_verifier_arrears = 118 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

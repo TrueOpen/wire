@@ -71,6 +71,21 @@ enum DrawSeedStatusV1 {
   DRAW_SEED_STATUS_V1_READY = 2;
 }
 
+// V1QueueKindV1 names the three V1 block queues an item can be quarantined
+// from after failing repeatedly.
+enum V1QueueKindV1 {
+  // Not quarantined.
+  V1_QUEUE_KIND_V1_UNSPECIFIED = 0;
+  // The audit draw queue.
+  V1_QUEUE_KIND_V1_DRAW = 1;
+  // The billing hold expiry queue.
+  V1_QUEUE_KIND_V1_BILLING_HOLD = 2;
+  // The verifier arrears queue.
+  V1_QUEUE_KIND_V1_ARREARS = 3;
+  // The slow receipt check expiry queue.
+  V1_QUEUE_KIND_V1_SLOW_RECEIPT = 4;
+}
+
 // SettlementPeriodEpochV1 is one segment of the settlement period schedule:
 // from base_height on, period base_period + k covers the k-th run of
 // period_blocks blocks.
@@ -83,8 +98,11 @@ message SettlementPeriodEpochV1 {
 }
 
 // SettlementPeriodBaseState is the append-only settlement period schedule.
-// It is empty until the V1 protocol first resolves a period; an empty schedule
-// means the pre-V1 rule (period = height / period_blocks).
+// It is absent until the V1 protocol is first switched on, which means the
+// pre-V1 rule (period = height / period_blocks). Once it exists it stays in
+// force, whether or not the V1 protocol is later switched off. Segments are
+// ordered by base_height, which may repeat when the schedule changes twice in
+// one block (the later segment applies), and strictly by base_period.
 message SettlementPeriodBaseState {
   repeated SettlementPeriodEpochV1 epochs = 1 [(gogoproto.nullable) = false];
 }
@@ -125,6 +143,8 @@ message AuditPoolLedgerState {
   uint64 next_seq = 3;
   // Lowest sequence that may still be unpaid.
   uint64 head_seq = 4;
+  // Sum of the arrears rows held in quarantine; not part of arrears_total.
+  shared.v1.Amount quarantined_total = 5 [(gogoproto.nullable) = false];
 }
 
 // VerifierArrearsState is one verification fee the pool could not pay when it
@@ -139,6 +159,8 @@ message VerifierArrearsState {
   uint64 created_height = 7;
   // Session of the task, for the earnings credit of a late payment.
   bytes session_id = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Blocks in which paying this row failed although the pool covered it.
+  uint32 failures = 9;
 }
 
 // TaskAuditMetaState is the per-task audit record. window_start_paused_clock
@@ -192,6 +214,12 @@ message TaskAuditMetaState {
   string attesting_builder = 31 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // Height the conclusion was applied at; zero while open.
   uint64 conclusion_height = 32;
+  // Blocks in which the task's turn in its current queue (draw, or billing
+  // hold expiry) failed.
+  uint32 queue_failures = 33;
+  // Set when the task was moved out of that queue after failing too often; it
+  // stays there until governance sends it back with MsgRetryV1Quarantined.
+  V1QueueKindV1 quarantined_queue = 34;
 }
 
 // DrawHeightSeedState is the draw seed every receipt anchored at one height
