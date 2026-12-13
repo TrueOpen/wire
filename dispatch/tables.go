@@ -1,6 +1,6 @@
 package dispatch
 
-var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true, 39: true}
+var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true, 39: true, 46: true}
 
 // Pinned field metadata for the generated-code-free canonical verifier.
 // The descriptor conformance check validates this table against the source.
@@ -25,15 +25,17 @@ var protoTables = map[string]messageSpec{
 		8: {name: "service_signature", kind: kindBytes},
 	},
 	"nexus.v1.AuditUploadConfirmRequestV1": {
-		1: {name: "schema_version", kind: kindVarint, bits: 32},
-		2: {name: "chain_id", kind: kindString},
-		3: {name: "task_id", kind: kindBytes, hash: true},
-		4: {name: "worker_operator_address", kind: kindString, address: true},
-		5: {name: "upload_nonce", kind: kindBytes},
-		6: {name: "audit_key", kind: kindBytes},
-		7: {name: "issued_unix_ms", kind: kindVarint},
-		8: {name: "service_authorization_nonce", kind: kindVarint},
-		9: {name: "service_signature", kind: kindBytes},
+		1:  {name: "schema_version", kind: kindVarint, bits: 32},
+		2:  {name: "chain_id", kind: kindString},
+		3:  {name: "task_id", kind: kindBytes, hash: true},
+		4:  {name: "worker_operator_address", kind: kindString, address: true},
+		5:  {name: "upload_nonce", kind: kindBytes},
+		6:  {name: "audit_key", kind: kindBytes},
+		7:  {name: "issued_unix_ms", kind: kindVarint},
+		8:  {name: "service_authorization_nonce", kind: kindVarint},
+		9:  {name: "service_signature", kind: kindBytes},
+		10: {name: "key_service_endpoint", kind: kindString},
+		11: {name: "key_service_tls_cert_sha256", kind: kindBytes, hash: true},
 	},
 	"nexus.v1.AuditUploadTicketRequestV1": {
 		1:  {name: "schema_version", kind: kindVarint, bits: 32},
