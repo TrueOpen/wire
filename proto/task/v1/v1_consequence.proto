@@ -385,9 +385,10 @@ message V1ConsequenceGenesisState {
   repeated WorkerPeriodAuditSubsidyState worker_period_audit_subsidies = 13 [(gogoproto.nullable) = false];
   repeated MinerV1JailState miner_v1_jails = 14 [(gogoproto.nullable) = false];
   repeated V1MaterialDisputeCountState material_dispute_counts = 15 [(gogoproto.nullable) = false];
-  // V1 protocol, C3: the Verifier panel state (nested here so that C3 needs no
-  // new task.v1.GenesisState field number).
-  V1PanelGenesisState v1_panel = 16;
+  // V1 protocol, C3: the Verifier panel state, nested here so that C3 needs no
+  // new task.v1.GenesisState field number. Numbers from 100 on are C3's; C2
+  // keeps the numbers below.
+  V1PanelGenesisState v1_panel = 100;
 }
 
 // ---- Events ----------------------------------------------------------------
