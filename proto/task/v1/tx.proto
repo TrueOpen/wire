@@ -48,6 +48,20 @@ service Msg {
   rpc SetInfraOutage(MsgSetInfraOutage) returns (MsgSetInfraOutageResponse);
   // RetryV1Quarantined sends a quarantined V1 queue item back to its queue.
   rpc RetryV1Quarantined(MsgRetryV1Quarantined) returns (MsgRetryV1QuarantinedResponse);
+  // BatchAttestMaterialReceipts locks material receipts of sampled V1 tasks.
+  rpc BatchAttestMaterialReceipts(MsgBatchAttestMaterialReceipts) returns (MsgBatchAttestMaterialReceiptsResponse);
+  // SubmitSignedMaterialReceipt is the Worker's self-rescue material lock.
+  rpc SubmitSignedMaterialReceipt(MsgSubmitSignedMaterialReceipt) returns (MsgSubmitSignedMaterialReceiptResponse);
+  // ResolveMaterialDispute is the Task Builder's ruling on a material report.
+  rpc ResolveMaterialDispute(MsgResolveMaterialDispute) returns (MsgResolveMaterialDisputeResponse);
+  // CommitProbeBatchRoot commits one probe commitment root.
+  rpc CommitProbeBatchRoot(MsgCommitProbeBatchRoot) returns (MsgCommitProbeBatchRootResponse);
+  // RevealProbeTask opens the commitment of a GRAY or HARD_REJECT probe.
+  rpc RevealProbeTask(MsgRevealProbeTask) returns (MsgRevealProbeTaskResponse);
+  // DeclareProbeBatch declares the total of a gray review or gray watch batch.
+  rpc DeclareProbeBatch(MsgDeclareProbeBatch) returns (MsgDeclareProbeBatchResponse);
+  // ResolvePendingCheatEffect cancels, holds or applies pending cheat effects.
+  rpc ResolvePendingCheatEffect(MsgResolvePendingCheatEffect) returns (MsgResolvePendingCheatEffectResponse);
   // SubmitWorkerEvidence accepts one strict-encoded objective Worker proof.
   rpc SubmitWorkerEvidence(MsgSubmitWorkerEvidence) returns (MsgSubmitWorkerEvidenceResponse);
   // SubmitVerifierValueEvidence accepts bounded committed-value contradictions.

@@ -2,6 +2,7 @@ syntax = "proto3";
 package task.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
@@ -276,7 +277,65 @@ message VerificationParamsV1 {
   // Cap on the outage extension one task may use, shared by C1, C2 and C3.
   uint64 outage_extension_max_blocks = 57;
 
-  // Fields 58-149 are assigned to C2-C7 in the tag registry.
+  // V1 protocol, C2 (consequences of a conclusion and the Worker-side state
+  // machine). Framed like the C1 fields, only from schema_version 3 on.
+
+  // Randomly drawn audits per gray window of one Worker and model.
+  uint32 gray_window_size = 58;
+  // Honest gray rate of a model without its own value.
+  uint32 default_gray_rate_honest_bps = 59;
+  // A gray window with more GRAY audits than this opens a gray review.
+  uint32 default_gray_window_trigger_count = 60;
+  // Bound on the false trigger probability of one gray window, in ppm.
+  uint32 max_gray_false_trigger_ppm = 61;
+  // Probe orders of one gray review, and of one gray watch batch.
+  uint32 gray_probe_orders = 62;
+  // A gray review with more bad probes than this records a sporadic hit.
+  uint32 default_gray_probe_trigger_count = 63;
+  // Deadline of a gray review; it only releases the unbonding gate.
+  uint64 gray_review_max_blocks = 64;
+  // Length of the gray watch.
+  uint64 gray_watch_blocks = 65;
+  // Share of the Worker's traffic the Task Builder probes during the watch.
+  uint32 gray_watch_probe_rate_bps = 66;
+  // Most probe batches one gray watch can run.
+  uint32 gray_watch_max_batches = 67;
+  // A gray watch batch with more bad probes than this records a sporadic hit.
+  uint32 default_gray_watch_trigger_count = 68;
+  // Orders audited after a hard reject.
+  uint32 escalation_orders = 69;
+  // Phase NATURAL of an escalation.
+  uint64 escalation_window_blocks = 70;
+  // Phase SUPPLEMENT of an escalation.
+  uint64 escalation_supplement_blocks = 71;
+  // Sporadic hits inside cheat_rolling_window_blocks that confirm a cheat.
+  uint32 sporadic_hit_cheat_threshold = 72;
+  // Rolling window of the transition ladder and of the sporadic hits.
+  uint64 cheat_rolling_window_blocks = 73;
+  // Transition ladder: slash of the first, second and third confirmed cheat.
+  uint32 transition_cheat_slash_tier1_bps = 74;
+  uint32 transition_cheat_slash_tier2_bps = 75;
+  uint32 transition_cheat_slash_tier3_bps = 76;
+  // Transition ladder: stop after the first and the second confirmed cheat,
+  // counted from the confirmation height.
+  uint64 transition_cheat_jail_tier1_blocks = 77;
+  uint64 transition_cheat_jail_tier2_blocks = 78;
+  // Slash of the first undelivered material inside the 30-day window.
+  uint32 late_unsubmitted_slash_tier1_bps = 79;
+  // Rolling window of the undelivered materials.
+  uint64 late_unsubmitted_window_blocks = 80;
+  // Publication window after a V1 batch closes.
+  uint64 batch_publication_window_blocks = 81;
+  // Cadence of the probe commitment roots.
+  uint64 probe_root_cadence_blocks = 82;
+  // Validity of a probe commitment root.
+  uint64 probe_root_ttl_blocks = 83;
+  // Rolling window of the probe refusals.
+  uint64 probe_refusal_window_blocks = 84;
+  // Probe refusals inside the window that count as one late submission.
+  uint32 probe_refusal_threshold = 85;
+
+  // Fields 86-149 are assigned to C3-C7 in the tag registry.
 
   // Interval at which an idle Task Builder sends MsgBuilderHeartbeat.
   uint64 builder_heartbeat_interval_blocks = 150;
@@ -285,6 +344,13 @@ message VerificationParamsV1 {
   uint64 billing_attest_max_hold_blocks = 151;
   // Treasury balance the automatic audit pool top-up never draws below.
   shared.v1.Amount audit_pool_treasury_min_reserve = 152;
+
+  // V1 protocol, C2.
+  // Security review multisig that may CANCEL or HOLD a pending cheat effect
+  // (never APPLY); empty leaves the decision to x/gov alone.
+  string cheat_review_authority = 170 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Hard cap on the life of one audit, counted from its draw height.
+  uint64 max_audit_lifecycle_blocks = 171;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
@@ -326,7 +392,13 @@ message TaskCleanupParamsV1 {
   // V1 protocol, C1; framed only when TaskParamsV1.schema_version >= 3.
   // Revenue tree nodes EndBlock removes per block.
   uint32 max_fenwick_prune_nodes_per_block = 8;
-  // Fields 9-11 are assigned to C2 in the tag registry.
+  // V1 protocol, C2; framed only when TaskParamsV1.schema_version >= 3.
+  // Probe roots EndBlock removes per block.
+  uint32 max_probe_root_prune_per_block = 9;
+  // Ended Worker batches and audit subsidy rows EndBlock removes per block.
+  uint32 max_worker_batch_prune_per_block = 10;
+  // Expired Worker fault ledger entries EndBlock removes per block.
+  uint32 max_v1_fault_ledger_prune_per_block = 11;
   // Verifier arrears EndBlock pays per block.
   uint32 max_arrears_payouts_per_block = 12;
 }

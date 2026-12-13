@@ -62,6 +62,14 @@ enum SlashDestination {
   // effect slash.
   // SLASH_DESTINATION_CHALLENGE_EFFECT_POOL identifies the corresponding protocol value.
   SLASH_DESTINATION_CHALLENGE_EFFECT_POOL = 2;
+  // V1 protocol: the security fund (hub_security_fund); a paid batch taken
+  // back after a confirmed cheat.
+  SLASH_DESTINATION_SECURITY_FUND = 3;
+  // V1 protocol: the proportional slash of a confirmed cheat. It is paid out
+  // in priority order: the unpaid routing fee and gas of the refunded task,
+  // the audit pool's unreimbursed subsidy of the period, then the security
+  // fund.
+  SLASH_DESTINATION_V1_CHEAT_WATERFALL = 4;
 }
 
 // SlashSummaryState is the authoritative audit receipt for one execution of

@@ -22,6 +22,7 @@ import "task/v1/session.proto";
 import "task/v1/settlement.proto";
 import "task/v1/timeout_bucket.proto";
 import "task/v1/v1_audit.proto";
+import "task/v1/v1_consequence.proto";
 import "task/v1/value_evidence.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -145,6 +146,8 @@ message GenesisState {
   repeated BuilderHeartbeatState builder_heartbeats = 117 [(gogoproto.nullable) = false];
   // Arrears rows quarantined after failing repeatedly.
   repeated VerifierArrearsState quarantined_verifier_arrears = 118 [(gogoproto.nullable) = false];
+  // V1 protocol, C2 (field number requested in dev/C2/IMPL_REPORT.md).
+  V1ConsequenceGenesisState v1_consequences = 119;
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

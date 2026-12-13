@@ -15,6 +15,7 @@ import "task/v1/infer_receipt.proto";
 import "task/v1/open_verify.proto";
 import "task/v1/result.proto";
 import "task/v1/v1_audit.proto";
+import "task/v1/v1_consequence.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -394,4 +395,174 @@ message MsgBatchSubmitVerifyResult {
 message MsgBatchSubmitVerifyResultResponse {
   repeated BatchItemResultV1 results = 1 [(gogoproto.nullable) = false];
   bytes batch_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// ---- V1 protocol, C2: audit material, probes and pending cheat effects ----
+
+// MaterialReceiptAttestationV1 is one material receipt the Task Builder locks
+// on chain: the ciphertext object it downloaded, checked and locked.
+message MaterialReceiptAttestationV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // SHA-256 of the locked ciphertext object.
+  bytes material_bundle_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 material_size_bytes = 3;
+  uint64 locked_at_height = 4;
+  // False for the first upload (also when it comes late), true for the
+  // re-upload (also when it comes late).
+  bool is_reupload = 5;
+  // Fingerprint of the per-object audit key the Task Builder checked the
+  // bundle with.
+  bytes audit_key_fingerprint = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgBatchAttestMaterialReceipts locks the material receipts of sampled tasks.
+// The signer is the current service address of an active Task Builder.
+message MsgBatchAttestMaterialReceipts {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgBatchAttestMaterialReceipts";
+
+  repeated MaterialReceiptAttestationV1 items = 1 [(gogoproto.nullable) = false];
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgBatchAttestMaterialReceiptsResponse reports one result per item, in
+// order.
+message MsgBatchAttestMaterialReceiptsResponse {
+  repeated BatchItemResultV1 results = 1 [(gogoproto.nullable) = false];
+}
+
+// SignedMaterialReceiptV1 is the material receipt a Task Builder signs for the
+// Worker. Fields 1-11, 13 and 14 are signed under
+// TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1.
+message SignedMaterialReceiptV1 {
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes material_bundle_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 material_size_bytes = 5;
+  string dc_id = 6;
+  uint64 received_height_hint = 7;
+  uint64 builder_unix_ms = 8;
+  bool is_reupload = 9;
+  string builder_operator_address = 10 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 service_authorization_nonce = 11;
+  bytes builder_service_signature = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  string locked_version_id = 13;
+  bytes audit_key_fingerprint = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgSubmitSignedMaterialReceipt is the Worker's self-rescue: it locks a
+// material receipt the Task Builder signed but did not attest on chain. The
+// signer is the winner Worker's current Cortex service address.
+message MsgSubmitSignedMaterialReceipt {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgSubmitSignedMaterialReceipt";
+
+  SignedMaterialReceiptV1 receipt = 1 [(gogoproto.nullable) = false];
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgSubmitSignedMaterialReceiptResponse reports whether the lock changed
+// state.
+message MsgSubmitSignedMaterialReceiptResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgResolveMaterialDispute is the Task Builder's ruling on a Verifier's
+// report that the locked material is unusable. The chain checks the ruling
+// against the facts it carries and refuses an inconsistent one.
+message MsgResolveMaterialDispute {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgResolveMaterialDispute";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reporter_verifier = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  MaterialDisputeOutcomeV1 outcome = 3;
+  string submitter_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // SHA-256 of the outer ciphertext the re-check fetched; empty when nothing
+  // could be fetched.
+  bytes observed_bundle_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // First of the five bundle checks that failed, 1-5; 0 when all passed or
+  // nothing was fetched.
+  uint32 failed_check_item = 6;
+  // Fingerprint of the key the re-check decrypted with; empty when it did not
+  // decrypt.
+  bytes used_key_fingerprint = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgResolveMaterialDisputeResponse is empty.
+message MsgResolveMaterialDisputeResponse {}
+
+// MsgCommitProbeBatchRoot commits the network-wide probe Merkle root of one
+// slot (or a blinded empty root). The signer is the current service address
+// of an active Task Builder.
+message MsgCommitProbeBatchRoot {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgCommitProbeBatchRoot";
+
+  uint64 slot_height = 1;
+  bytes commitment_root = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string submitter_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgCommitProbeBatchRootResponse returns the root id.
+message MsgCommitProbeBatchRootResponse {
+  uint64 root_id = 1;
+}
+
+// MsgRevealProbeTask opens the commitment of a probe that concluded GRAY or
+// HARD_REJECT. Only the commitment is opened; no prompt or output is
+// published.
+message MsgRevealProbeTask {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgRevealProbeTask";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  ProbeKindV1 probe_kind = 2;
+  uint64 root_id = 3;
+  bytes salt = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated bytes merkle_proof = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string submitter_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgRevealProbeTaskResponse is empty.
+message MsgRevealProbeTaskResponse {}
+
+// MsgDeclareProbeBatch declares the total of one gray review or gray watch
+// probe batch. The signer is the current service address of an active Task
+// Builder.
+message MsgDeclareProbeBatch {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgDeclareProbeBatch";
+
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // GRAY_REVIEW or GRAY_WATCH only.
+  ProbeKindV1 probe_kind = 3;
+  // review_id (GRAY_REVIEW) or the current batch_incident_id (GRAY_WATCH).
+  uint64 batch_ref = 4;
+  uint32 declared_total = 5;
+  bytes leaf_set_root = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string submitter_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgDeclareProbeBatchResponse is empty.
+message MsgDeclareProbeBatchResponse {}
+
+// MsgResolvePendingCheatEffect acts on pending cheat effects inside their
+// publication window. x/gov may CANCEL, HOLD or APPLY; the cheat review
+// authority may only CANCEL or HOLD.
+message MsgResolvePendingCheatEffect {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgResolvePendingCheatEffect";
+
+  repeated uint64 effect_ids = 1;
+  PendingCheatResolutionActionV1 action = 2;
+  string reason = 3;
+  string authority = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgResolvePendingCheatEffectResponse reports how many effects changed.
+message MsgResolvePendingCheatEffectResponse {
+  uint32 resolved = 1;
 }
