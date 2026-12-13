@@ -45,6 +45,11 @@ enum SlashSourceKind {
   // challenge Hash32 and effect_index starts at 1.
   // SLASH_SOURCE_KIND_CHALLENGE_EFFECT identifies the corresponding protocol value.
   SLASH_SOURCE_KIND_CHALLENGE_EFFECT = 2;
+  // V1 protocol (C2): a V1 penalty (confirmed cheat, undelivered material,
+  // late submission); source_id is the Hash32 the Task module derives for the
+  // penalty step and effect_index is always 0. No role fault row exists; the
+  // Task module schedules the summary's removal.
+  SLASH_SOURCE_KIND_V1_PENALTY = 3;
 }
 
 // SlashDestination is the custody account that receives every layer debit.
