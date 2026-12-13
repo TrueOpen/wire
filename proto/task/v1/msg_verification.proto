@@ -80,6 +80,14 @@ message BatchReceiptEntryV1 {
   // VERIFIED: equals receipt.generated_token_count. PENDING: the quantity the
   // Task Builder measured.
   uint64 attested_billing_units = 4;
+  // C6 (tags 5-6): 32-byte canonical content billing attestation digest
+  // (TRUEOPEN_BILLING_ATTEST_V2) when billing_anomaly_class is
+  // SUSPECTED_MISMATCH; empty or all-zero 32 bytes when VERIFIED or
+  // RULE_UNCOVERED (N-11).
+  bytes attested_billing_digest = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // C6: 0 when billing_status is VERIFIED; SUSPECTED_MISMATCH (1) or
+  // RULE_UNCOVERED (2) when billing_status is PENDING.
+  BillingAnomalyClassV1 billing_anomaly_class = 6;
 }
 
 // MsgBatchSubmitInferReceipts is the only entry by which a Task Builder
@@ -105,6 +113,10 @@ message SlowReceiptAttestationV1 {
   BillingCheckStatusV1 billing_status = 2;
   bool ops_force_audit = 3;
   uint64 attested_billing_units = 4;
+  // C6 (tags 10-11): same canonical content digest and anomaly class rules as
+  // BatchReceiptEntryV1.
+  bytes attested_billing_digest = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  BillingAnomalyClassV1 billing_anomaly_class = 11;
 }
 
 // MsgAttestSlowReceipts checks slow-channel receipts: inside the check window

@@ -26,6 +26,25 @@ enum BillingCheckStatusV1 {
   BILLING_CHECK_STATUS_V1_UNCHECKED_SLOW = 3;
 }
 
+// BillingAnomalyClassV1 distinguishes why a Task Builder reported a receipt as
+// BILLING_CHECK_STATUS_V1_PENDING (C6). Both non-zero classes require
+// billing_status == PENDING and trigger a mandatory 100% audit draw.
+enum BillingAnomalyClassV1 {
+  // Required when billing_status is VERIFIED (and on an unattested slow receipt).
+  BILLING_ANOMALY_CLASS_V1_UNSPECIFIED = 0;
+  // Deterministic rule mismatch (inflated token count, illegal empty special
+  // tokens, trailing tokens past a stop token, or media/header duration out of
+  // tolerance). Carries a 32-byte attested_billing_digest
+  // (TRUEOPEN_BILLING_ATTEST_V2) used only as a clue to escalate to reference
+  // arbitration, never as a direct single-sample hard reject (N-11).
+  BILLING_ANOMALY_CLASS_V1_SUSPECTED_MISMATCH = 1;
+  // Rare template or headerless proprietary container not covered by fast
+  // scanning rules: 100% audited for exact measurement, skips
+  // attested_billing_digest comparison completely (N-11), and counts 0 toward
+  // the Worker's off-chain billing anomaly rate (N-12).
+  BILLING_ANOMALY_CLASS_V1_RULE_UNCOVERED = 2;
+}
+
 // AuditTriggerKindV1 says why a task was (or would have been) audited. It is
 // shared by C1, C2 and C3.
 enum AuditTriggerKindV1 {
@@ -220,6 +239,12 @@ message TaskAuditMetaState {
   // Set when the task was moved out of that queue after failing too often; it
   // stays there until governance sends it back with MsgRetryV1Quarantined.
   V1QueueKindV1 quarantined_queue = 34;
+  // C6: 32-byte canonical content billing attestation digest
+  // (TRUEOPEN_BILLING_ATTEST_V2) when billing_anomaly_class is
+  // SUSPECTED_MISMATCH; empty for VERIFIED and RULE_UNCOVERED (N-11).
+  bytes attested_billing_digest = 35 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // C6: cause of a Task Builder PENDING billing check (0 when VERIFIED or unattested).
+  BillingAnomalyClassV1 billing_anomaly_class = 36;
 }
 
 // DrawHeightSeedState is the draw seed every receipt anchored at one height

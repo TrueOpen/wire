@@ -235,7 +235,7 @@ message VerificationParamsV1 {
   // anchor_list_window_blocks is set; at most 256.
   uint32 anchor_position_beacon_blocks = 43;
 
-  // V1 protocol, C1 (audit draw and tiered audit rate). Fields 44-57 and
+  // V1 protocol, C1 and C6. Fields 44-57, 126 and
   // 150-152 are framed in TRUEOPEN_TASK_PARAMS_V1 only when the enclosing
   // TaskParamsV1.schema_version is 3 or higher, so every parameter body
   // published before them keeps its commitment. A body below schema version 3
@@ -276,7 +276,15 @@ message VerificationParamsV1 {
   // Cap on the outage extension one task may use, shared by C1, C2 and C3.
   uint64 outage_extension_max_blocks = 57;
 
-  // Fields 58-149 are assigned to C2-C7 in the tag registry.
+  // Fields 58-125 are assigned to C2-C5 in the tag registry.
+
+  // Allowed deviation, in basis points (with a 500 ms floor), between the audio
+  // container/frame-header duration scanned by the Task Builder and the
+  // duration reported on the Worker's receipt (C6, tag 126). 10..2000 when the
+  // V1 protocol is enabled.
+  uint32 audio_duration_header_tolerance_bps = 126;
+
+  // Fields 127-149 are assigned to C6-C7 in the tag registry.
 
   // Interval at which an idle Task Builder sends MsgBuilderHeartbeat.
   uint64 builder_heartbeat_interval_blocks = 150;
