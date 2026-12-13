@@ -301,10 +301,13 @@ message PendingCheatEffectState {
   uint32 tier = 18;
   // The effect holds the trigger batch (pending_cheat_hold_count was raised).
   bool batch_hold_applied = 19;
-  // Brake period of the model the effect counts in; zero for MATERIAL_EXPIRED.
+  // Brake period of the model the effect counts in (CHEAT only).
   uint64 brake_period = 20;
   // SHA-256 of the public conviction evidence package; empty when none.
   bytes conviction_evidence_sha256 = 21 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // The brake of brake_period was released with the apply decision for this
+  // effect: the brake no longer freezes it.
+  bool brake_released = 22;
 }
 
 // WorkerPeriodAuditSubsidyState is what the audit pool paid net for one
