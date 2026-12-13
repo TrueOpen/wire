@@ -535,8 +535,11 @@ still follows registration rules. Builder and Validator VRF keys retain their
 separate next-epoch schedule and VRF audit history.
 
 Roster request signatures bind chain_id and the target builder_operator. Input
-requests bind dispatch_accept_digest as well as the ticket. Revoke reasons are
-closed to pre-acceptance RBF. Chunk cumulative_generated_tokens is non-decreasing
+requests bind dispatch_accept_digest as well as the ticket. The revoke reason
+registry is closed to RBF. A Builder sends a revoke only for a ticket it has
+not taken an accept of: when the user replaced the order, and when the accept
+of a ticket whose offer carried inline input reached it after the ticket timed
+out (see "Inline offer input", Late accept). Chunk cumulative_generated_tokens is non-decreasing
 within an attempt and is used only for the pre-record forwarding cap. Public
 per-entry rejection codes include all order-validation failures and duplicate
 challenge scopes. Record admission requires order_sequence to equal the
@@ -639,6 +642,19 @@ off unless both opt in.
   slot and never claims on the ticket, exactly as for any revoke. A late accept
   of a ticket whose offer carried no input is answered with nothing, as before:
   that Worker holds no input and computes nothing.
+- Late accept, what remains uncovered. The revoke is best effort. A Worker that
+  started from inline bytes computes the order to the end, and holds its slot
+  until the ticket's claim height, when no revoke reaches it: (a) the late
+  accept arrives after the Builder no longer holds the order in memory (the
+  order was recorded with another winner, or failed, and was dropped), so the
+  Builder cannot tell the ticket was inline and answers nothing; (b) the Worker
+  wrote the accept to the stream, the stream broke before the Builder read it,
+  and the accept, expired by the reconnect, is not sent again, so the Builder
+  never sees an accept to answer; (c) the accept was in time but the order can
+  no longer be recorded, or the Builder's own key is revoked: that accept is
+  kept as the Worker's proof and is not revoked. In each case the Worker's
+  result is not delivered and nothing is charged; the cost is the Worker's
+  compute for one order.
 - Who sees a prompt. Without inline input a text prompt reaches only the Worker
   whose accept the Builder took. With it, the prompt reaches every Worker the
   order is offered to that declared the capability: normally the first
