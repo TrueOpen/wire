@@ -60,6 +60,9 @@ service Msg {
   rpc RevealProbeTask(MsgRevealProbeTask) returns (MsgRevealProbeTaskResponse);
   // DeclareProbeBatch declares the total of a gray review or gray watch batch.
   rpc DeclareProbeBatch(MsgDeclareProbeBatch) returns (MsgDeclareProbeBatchResponse);
+  // ReportProbeRefusal enters a non-capacity refusal of a probe order in the
+  // Worker's refusal ledger.
+  rpc ReportProbeRefusal(MsgReportProbeRefusal) returns (MsgReportProbeRefusalResponse);
   // ResolvePendingCheatEffect cancels, holds or applies pending cheat effects.
   rpc ResolvePendingCheatEffect(MsgResolvePendingCheatEffect) returns (MsgResolvePendingCheatEffectResponse);
   // SubmitReferenceVerdict concludes a V1 task with the reference group.

@@ -7,6 +7,7 @@ import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/v1_audit.proto";
 import "task/v1/v1_panel.proto";
+import "task/v1/v1_probe.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -434,6 +435,9 @@ message V1ConsequenceGenesisState {
   // new task.v1.GenesisState field number. Numbers from 100 on are C3's; C2
   // keeps the numbers below.
   V1PanelGenesisState v1_panel = 100;
+  // V1 protocol, C5: the probe refusal ledgers and probe root holds, nested
+  // here for the same reason. Numbers from 200 on are C5's.
+  V1ProbeGenesisState v1_probe = 200;
 }
 
 // ---- Events ----------------------------------------------------------------

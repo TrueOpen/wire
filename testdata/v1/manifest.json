@@ -505,6 +505,13 @@
       "sha256": "6b96a883bca040c2bf17a9df12abcfdc6f78c309916205010fd37cdcafefd665"
     },
     {
+      "path": "task/probe_commitment_v1.json",
+      "origin": "wire",
+      "contract_section": "Probe commitment leaf, node and batch set domains, the probe tree paths and the blinded empty root (C2 §6.3, C5 §3.1)",
+      "bytes": 15862,
+      "sha256": "1a9cf104684cfb80585932c8a7e3284d6ea94cae5c7ca4d935163e3ebd942162"
+    },
+    {
       "path": "shield/shield_pool_v1.json",
       "origin": "wire",
       "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",

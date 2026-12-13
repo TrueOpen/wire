@@ -12,6 +12,7 @@ import "task/v1/commit.proto";
 import "task/v1/dispatch.proto";
 import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
+import "task/v1/msg_assignment.proto";
 import "task/v1/open_verify.proto";
 import "task/v1/result.proto";
 import "task/v1/v1_audit.proto";
@@ -549,6 +550,41 @@ message MsgDeclareProbeBatch {
 
 // MsgDeclareProbeBatchResponse is empty.
 message MsgDeclareProbeBatchResponse {}
+
+// MsgReportProbeRefusal reports that the targeted Worker refused a probe order
+// for a reason other than capacity (C2 §2.1 第 3 条, C5 §3.1 第 3 条). The
+// chain checks that the probe was committed before it was issued, that the
+// Worker had a standing handraise covering the order's model and a free slot
+// at the issue height, that the Worker signed the refusal of exactly this
+// ticket, and that the reason is not one of the capacity or operating reasons
+// (NO_CAPACITY, PROFILE_UNAVAILABLE, LIABILITY_EXHAUSTED, EXPIRED). The
+// refusal is entered in the Worker's rolling ledger; probe_refusal_threshold
+// of them inside probe_refusal_window_blocks count as one late submission.
+// The signer is the current service address of an active Task Builder.
+message MsgReportProbeRefusal {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgReportProbeRefusal";
+
+  StandingHandraiseV1 standing_handraise = 1;
+  DispatchTicketV1 probe_ticket = 2;
+  uint64 root_id = 3;
+  ProbeKindV1 probe_kind = 4;
+  bytes salt = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated bytes merkle_proof = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  DispatchRejectV1 worker_reject = 7;
+  // The probe order: it fixes the task id and hash of the ticket and its
+  // issue height earliest_submit_height (R3-10).
+  SignedOrderV2 signed_probe_order = 8;
+  // The handraise root the ticket names (handraise_root_digest).
+  SignedHandraiseRootV1 bound_handraise_root = 9;
+  string submitter_address = 10 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgReportProbeRefusalResponse reports the Worker's ledger after the refusal.
+message MsgReportProbeRefusalResponse {
+  uint32 refusals_in_window = 1;
+  bool late_booked = 2;
+}
 
 // MsgResolvePendingCheatEffect acts on pending cheat effects inside their
 // publication window. x/gov may CANCEL, HOLD or APPLY; the cheat review
