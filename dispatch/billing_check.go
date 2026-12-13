@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,12 +16,17 @@ import (
 )
 
 // Domains and transport headers for C6/D5 off-chain billing verification.
+//
+// Protocol invariants:
+//   - billing_rule_version MUST be > 0 (0 is invalid and rejected by AttestedBillingDigest).
+//   - For audio duration tasks (unit_kind == BillingUnitAudioDurationUnits == 2), receipt
+//     generated_token_count, attested_billing_units, and measured_audio_duration_ms are all
+//     expressed strictly in milliseconds (ms).
 const (
-	DomainBillingAttestV2        = "TRUEOPEN_BILLING_ATTEST_V2"
-	DomainWorkerBillingMetaV1    = "TRUEOPEN_WORKER_BILLING_META_V1"
-	DomainInputTokenIDsV1        = "TRUEOPEN_INPUT_TOKEN_IDS_V1"
-	DomainGeneratedTokenIDsV1    = "TRUEOPEN_GENERATED_TOKEN_IDS_V1"
-	DomainCanonicalTextContentV1 = "TRUEOPEN_CANONICAL_TEXT_CONTENT_V1"
+	DomainBillingAttestV2     = "TRUEOPEN_BILLING_ATTEST_V2"
+	DomainWorkerBillingMetaV1 = "TRUEOPEN_WORKER_BILLING_META_V1"
+	DomainInputTokenIDsV1     = "TRUEOPEN_INPUT_TOKEN_IDS_V1"
+	DomainGeneratedTokenIDsV1 = "TRUEOPEN_GENERATED_TOKEN_IDS_V1"
 
 	// MaxTokenIDCountV1 matches cortex/internal/nodewire.MaxTokenIDCountV1.
 	MaxTokenIDCountV1 = 8_388_607
@@ -28,16 +34,22 @@ const (
 	// MaxInlineHeaderTokenIDs bounds the number of uint32 token IDs sent inline
 	// in an off-chain HTTP/Connect request header (8,192 tokens = 32,772 raw bytes,
 	// ~43.7 KiB base64url). Larger sequences use the dedicated off-chain
-	// POST /v1/billing/worker-meta/{task_id} endpoint.
+	// POST /v1/billing/worker-meta/{session_id}/{task_id} endpoint.
 	MaxInlineHeaderTokenIDs = 8_192
 
 	// DefaultBillingRuleVersion is the initial rule version for TRUEOPEN_BILLING_ATTEST_V2.
+	// Rule versions MUST be strictly positive (> 0); 0 is rejected.
 	DefaultBillingRuleVersion uint32 = 1
 
 	// DefaultPromptTemplateOverheadTokens is the conservative chat-template BPE token
 	// allowance added to the byte length of the canonical prompt payload when checking
 	// engine-reported prompt_tokens (C6 §3.2 C6-03).
 	DefaultPromptTemplateOverheadTokens uint64 = 64
+
+	// DefaultMaxTokensPerImage is the conservative per-image visual-token allowance added
+	// to the prompt-token upper bound for VLM multimodal requests when a profile spec does
+	// not override MaxTokensPerImage (Issue 5).
+	DefaultMaxTokensPerImage uint64 = 4_096
 
 	// Off-chain HTTP/Connect headers carrying worker billing metadata from Cortex to Nexus.
 	// Nodes with D5 billing verification disabled ignore these headers cleanly.
@@ -63,11 +75,17 @@ const (
 )
 
 // BillingUnitKind values per dev/C6/DESIGN.md §2.1.
+//
+// Note on units:
+//   - BillingUnitTextOutputTokens (1): BPE output token count.
+//   - BillingUnitAudioDurationUnits (2): audio duration in milliseconds (ms) — matching
+//     audio receipt generated_token_count, attested_billing_units, and measured_audio_duration_ms.
+//   - BillingUnitMediaSpecUnits (3): registered image/video spec work_units.
 const (
-	BillingUnitUnspecified       uint32 = 0
-	BillingUnitTextOutputTokens  uint32 = 1
+	BillingUnitUnspecified        uint32 = 0
+	BillingUnitTextOutputTokens   uint32 = 1
 	BillingUnitAudioDurationUnits uint32 = 2
-	BillingUnitMediaSpecUnits    uint32 = 3
+	BillingUnitMediaSpecUnits     uint32 = 3
 )
 
 var (
@@ -79,6 +97,7 @@ var (
 // WorkerBillingMetadataProofV1 is signed by the assigned Cortex Worker's service key
 // to authenticate pre-chain / off-chain (prompt_tokens, generated_token_ids, measured_audio_duration_ms)
 // delivered to Nexus right after stream Fin or alongside receipt submission.
+// MeasuredAudioDurationMS is in milliseconds (ms).
 type WorkerBillingMetadataProofV1 struct {
 	ChainID                   string `json:"chain_id"`
 	SessionID                 string `json:"session_id"`
@@ -317,7 +336,10 @@ func CompareTokenTransportOverhead(n int) TokenTransportComparison {
 // Per dev/C6/DESIGN.md §2.1:
 //   - status == VERIFIED (1): anomalyClass MUST be UNSPECIFIED (0); returns zero32.
 //   - status == PENDING (2) && anomalyClass == RULE_UNCOVERED (2): returns zero32.
-//   - status == PENDING (2) && anomalyClass == SUSPECTED_MISMATCH (1): computes
+//   - status == PENDING (2) && anomalyClass == SUSPECTED_MISMATCH (1):
+//     ruleVersion MUST be > 0 (0 is rejected with ErrBillingAttestation), and for
+//     unitKind == BillingUnitAudioDurationUnits (2), attestedUnits MUST be in milliseconds (ms).
+//     Computes:
 //     H_FIELDS_V1("TRUEOPEN_BILLING_ATTEST_V2",
 //     chain_id, task_id_raw32, u32_be(unit_kind), u64_be(attested_billing_units),
 //     canonical_content_sha256_raw32, u32_be(billing_rule_version)).
@@ -372,6 +394,10 @@ func AttestedBillingDigest(
 
 // CanonicalToolCall represents one normalized tool call accumulated across streaming
 // deltas without SSE framing, chunk boundaries, or timestamps (C6 §2.1 N-11).
+//
+// Note: Index is used strictly to order tool calls in stream emission order before hashing.
+// ID, Index, and Type are provider-synthesized fields and NEVER enter CanonicalTextContentSHA256;
+// only Name and raw UTF-8 Arguments enter the hash preimage.
 type CanonicalToolCall struct {
 	Index     uint32
 	ID        string
@@ -382,7 +408,7 @@ type CanonicalToolCall struct {
 
 // CanonicalTextAccumulator collects pure normalized text output across arbitrary
 // streaming chunk boundaries so that CanonicalContentSHA256 depends solely on the
-// logical visible text, reasoning text, and tool-call payloads (C6 §2.1 N-11).
+// logical visible text, reasoning text, and tool-call (name, arguments) payloads (C6 §2.1 N-11).
 type CanonicalTextAccumulator struct {
 	visible   bytes.Buffer
 	reasoning bytes.Buffer
@@ -469,27 +495,62 @@ func (a *CanonicalTextAccumulator) ToolCalls() []CanonicalToolCall {
 	return out
 }
 
-// CanonicalTextContentSHA256 computes the C6 §2.1 N-11 canonical content digest
-// from pure normalized visible UTF-8, reasoning UTF-8, and ordered tool calls,
-// completely invariant to SSE chunking and timestamps.
+func orderedCanonicalToolCalls(toolCalls []CanonicalToolCall) []CanonicalToolCall {
+	if len(toolCalls) == 0 {
+		return nil
+	}
+	ordered := make([]CanonicalToolCall, len(toolCalls))
+	copy(ordered, toolCalls)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Index < ordered[j].Index })
+	return ordered
+}
+
+// NormalizeCanonicalUTF8Tail normalizes a canonical text segment's trailing truncation boundary
+// so detokenizers that emit a trailing U+FFFD (\xef\xbf\xbd), detokenizers that withhold incomplete
+// trailing UTF-8 prefix bytes, and raw token byte concatenations Ending on 1..3 incomplete RFC 3629
+// UTF-8 prefix bytes all produce identical canonical bytes (Issue 4, Golden Vector 3):
+//   - If segment ends with U+FFFD (\xef\xbf\xbd) and segment[:len-3] is valid UTF-8, strip trailing \xef\xbf\xbd;
+//   - Else if segment is not valid UTF-8 and ends with 1..3 legal incomplete RFC 3629 UTF-8 prefix bytes
+//     whose preceding prefix is valid UTF-8, strip those 1..3 dangling bytes;
+//   - Otherwise return segment unchanged.
+func NormalizeCanonicalUTF8Tail(segment []byte) []byte {
+	if len(segment) == 0 {
+		return nil
+	}
+	if len(segment) >= 3 &&
+		segment[len(segment)-3] == 0xef &&
+		segment[len(segment)-2] == 0xbf &&
+		segment[len(segment)-1] == 0xbd &&
+		utf8.Valid(segment[:len(segment)-3]) {
+		return segment[:len(segment)-3]
+	}
+	if !utf8.Valid(segment) {
+		if dangling := incompleteTrailingUTF8Bytes(segment); dangling > 0 {
+			return segment[:len(segment)-dangling]
+		}
+	}
+	return segment
+}
+
+// CanonicalTextContentSHA256 computes the C6 §2.1 N-11 3-segment canonical content digest
+// from normalized visible UTF-8, normalized reasoning UTF-8, and ordered tool calls
+// (Name and raw Arguments only; ID, Index, and Type are excluded from the preimage):
+//
+//	toolsFrame = FieldFrame(tc0.Name, tc0.Arguments, tc1.Name, tc1.Arguments, ...)  (empty when len(toolCalls) == 0)
+//	digest     = SHA-256(FieldFrame(NormalizeCanonicalUTF8Tail(visibleUTF8), NormalizeCanonicalUTF8Tail(reasoningUTF8), toolsFrame))
 func CanonicalTextContentSHA256(visibleUTF8, reasoningUTF8 []byte, toolCalls []CanonicalToolCall) [32]byte {
+	normVisible := NormalizeCanonicalUTF8Tail(visibleUTF8)
+	normReasoning := NormalizeCanonicalUTF8Tail(reasoningUTF8)
 	var toolsFrame []byte
 	if len(toolCalls) > 0 {
-		ordered := append([]CanonicalToolCall(nil), toolCalls...)
-		sort.Slice(ordered, func(i, j int) bool { return ordered[i].Index < ordered[j].Index })
-		parts := make([][]byte, 0, len(ordered))
+		ordered := orderedCanonicalToolCalls(toolCalls)
+		flat := make([][]byte, 0, len(ordered)*2)
 		for _, tc := range ordered {
-			parts = append(parts, FieldFrame(
-				Uint32(tc.Index),
-				[]byte(tc.ID),
-				[]byte(tc.Type),
-				[]byte(tc.Name),
-				tc.Arguments,
-			))
+			flat = append(flat, []byte(tc.Name), tc.Arguments)
 		}
-		toolsFrame = FieldFrame(parts...)
+		toolsFrame = FieldFrame(flat...)
 	}
-	return sha256.Sum256(FieldFrame(visibleUTF8, reasoningUTF8, toolsFrame))
+	return sha256.Sum256(FieldFrame(normVisible, normReasoning, toolsFrame))
 }
 
 // Digest returns CanonicalTextContentSHA256 over the accumulated stream content.
@@ -519,11 +580,24 @@ type BillingTemplateSpecV1 struct {
 	// stripped when routing reasoning tokens into reasoning_content.
 	ReasoningOpenTag  []byte
 	ReasoningCloseTag []byte
+	// StartsInReasoningBlock indicates Qwen3.5 / GLM-4.7 style templates that pre-insert "<think>"
+	// at the end of the prompt so model output begins directly inside reasoning and closes with
+	// "</think>" without requiring a leading "<think>" token (head "<think>" is also absorbed if emitted).
+	StartsInReasoningBlock bool
+	// ReasoningParser optionally names the frozen REASONING_PARSER_V1 parser (e.g. "qwen3@1", "glm47@1").
+	ReasoningParser string
+	// ToolCallParser optionally names the frozen TOOL_CALL_PARSER_V1 parser (e.g. "hermes@1", "qwen3_coder@1").
+	ToolCallParser string
+	// ToolCallOpenTag and ToolCallCloseTag override default "<tool_call>" / "</tool_call>" markers when set.
+	ToolCallOpenTag  []byte
+	ToolCallCloseTag []byte
 	// UncoveredToolCallTemplate indicates that tool-call grammar tokens for this profile
 	// are not deterministically invertible to CanonicalToolCall bytes; when tool calls are
 	// present in the stream, verification degrades safely to PENDING + RULE_UNCOVERED (C6 §2.1).
 	UncoveredToolCallTemplate bool
-	// RuleVersion enters TRUEOPEN_BILLING_ATTEST_V2 (defaults to DefaultBillingRuleVersion when 0).
+	// MaxTokensPerImage overrides DefaultMaxTokensPerImage (4096) for VLM multimodal input bounds.
+	MaxTokensPerImage uint64
+	// RuleVersion enters TRUEOPEN_BILLING_ATTEST_V2 (defaults to DefaultBillingRuleVersion when 0; must be > 0).
 	RuleVersion uint32
 }
 
@@ -556,7 +630,7 @@ type TextBillingVerifyResult struct {
 
 // VerifyTextTokenBilling verifies an engine-reported uint32[] output token sequence
 // against WorkerTokenCommitmentV1 (when provided), receipt.generated_token_count, and
-// the streamed canonical normalized content bytes under C6 §2.2 Rules 1-3.
+// the streamed 3-segment canonical normalized content bytes under C6 §2.2 Rules 1-3.
 func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult, error) {
 	ruleVersion := DefaultBillingRuleVersion
 	if in.Spec != nil && in.Spec.RuleVersion != 0 {
@@ -609,7 +683,6 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 		return uncovered("missing_billing_template_spec"), nil
 	}
 	if len(in.GeneratedTokenIDs) == 0 && in.ClaimedCompletionTokens > 0 {
-		// Off-chain token ID metadata was not attached; rule cannot verify inline.
 		return uncovered("missing_offchain_token_ids"), nil
 	}
 
@@ -629,9 +702,9 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 		}
 	}
 
-	// If tool calls were emitted and this model's tool-call parser grammar is uncovered,
-	// classify as RULE_UNCOVERED rather than risking a false mismatch on honest miners.
-	if len(in.ToolCalls) > 0 && in.Spec.UncoveredToolCallTemplate {
+	// If tool calls were emitted and this model's tool-call parser grammar is uncovered or unset,
+	// classify safely as RULE_UNCOVERED rather than risking a false mismatch on honest miners.
+	if len(in.ToolCalls) > 0 && (in.Spec.UncoveredToolCallTemplate || strings.TrimSpace(in.Spec.ToolCallParser) == "" || strings.EqualFold(strings.TrimSpace(in.Spec.ToolCallParser), "none")) {
 		return uncovered("uncovered_tool_call_template"), nil
 	}
 
@@ -648,8 +721,6 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 			return mismatch(uint64(i), "token_id_out_of_vocab")
 		}
 		if in.Spec.StopTokenIDs[id] {
-			// Rule 3: The stop token itself is billable, but any trailing tokens AFTER
-			// an EOS/stop token are post-stop padding / inflation and are rejected.
 			if i+1 < len(in.GeneratedTokenIDs) {
 				return mismatch(uint64(i+1), "trailing_tokens_after_stop_token")
 			}
@@ -670,7 +741,6 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 				}
 			}
 		} else if stopSeqMatchedAtToken >= 0 {
-			// Additional tokens generated AFTER a stop sequence was already completed!
 			return mismatch(uint64(stopSeqMatchedAtToken+1), "trailing_tokens_after_stop_sequence")
 		}
 	}
@@ -699,24 +769,61 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 		candidates = append(candidates, expanded...)
 	}
 
-	// Build acceptable streamed canonical representations (supporting pure visible text
-	// as well as reasoning + visible text with or without template <think> tags).
-	expectedStreamForms := buildExpectedStreamForms(in.VisibleUTF8, in.ReasoningUTF8, in.Spec)
+	normInVis := NormalizeCanonicalUTF8Tail(in.VisibleUTF8)
+	normInReas := NormalizeCanonicalUTF8Tail(in.ReasoningUTF8)
+	expectedStreamForms := buildExpectedStreamForms(normInVis, normInReas, in.Spec)
 
 	matched := false
+	var sawUncoveredReason string
 	for _, cand := range candidates {
-		for _, exp := range expectedStreamForms {
-			if bytes.Equal(cand, exp) {
+		// A. Direct 3-segment parser match (handles reasoning + tool calls + visible text).
+		split, uncov := SplitCanonicalTextSegments(cand, in.Spec)
+		if uncov != "" && sawUncoveredReason == "" {
+			sawUncoveredReason = uncov
+		}
+		if uncov == "" {
+			if CanonicalTextContentSHA256(split.VisibleUTF8, split.ReasoningUTF8, split.ToolCalls) == canonicalDigest {
 				matched = true
 				break
 			}
+			// Qwen3/Hermes templates commonly emit a single layout '\n' between leading visible
+			// text and the first <tool_call> block; accept when tool calls and reasoning match
+			// and visible differs only by that single trailing layout '\n'.
+			if len(split.ToolCalls) > 0 && len(split.VisibleUTF8) > 0 && split.VisibleUTF8[len(split.VisibleUTF8)-1] == '\n' {
+				trimmedVis := split.VisibleUTF8[:len(split.VisibleUTF8)-1]
+				if CanonicalTextContentSHA256(trimmedVis, split.ReasoningUTF8, split.ToolCalls) == canonicalDigest {
+					matched = true
+					break
+				}
+			}
 		}
-		if matched {
-			break
+
+		// B. Direct byte-form match when no tool calls are present.
+		if len(in.ToolCalls) == 0 {
+			normCand := NormalizeCanonicalUTF8Tail(cand)
+			for _, exp := range expectedStreamForms {
+				if bytes.Equal(cand, exp) || bytes.Equal(normCand, exp) {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				break
+			}
 		}
 	}
 
 	if !matched {
+		// Uncovered template variation (e.g., pre-inserted <think> without StartsInReasoningBlock,
+		// reasoning stream without reasoning tags configured, or tool-call markers on a profile
+		// without deterministic tool-call grammar) MUST degrade to RULE_UNCOVERED, never SUSPECTED_MISMATCH.
+		if sawUncoveredReason != "" {
+			return uncovered(sawUncoveredReason), nil
+		}
+		if len(in.ReasoningUTF8) > 0 && !in.Spec.StartsInReasoningBlock && strings.TrimSpace(in.Spec.ReasoningParser) == "" &&
+			len(in.Spec.ReasoningOpenTag) == 0 && len(in.Spec.ReasoningCloseTag) == 0 {
+			return uncovered("uncovered_reasoning_template"), nil
+		}
 		attested := estimateMatchedPrefixTokens(in.GeneratedTokenIDs, in.Spec, expectedStreamForms)
 		return mismatch(attested, "decoded_tokens_mismatch_canonical_content")
 	}
@@ -734,41 +841,72 @@ func VerifyTextTokenBilling(in TextBillingVerifyInput) (TextBillingVerifyResult,
 }
 
 func buildExpectedStreamForms(visible, reasoning []byte, spec *BillingTemplateSpecV1) [][]byte {
-	if len(reasoning) == 0 {
-		if spec != nil && len(spec.ReasoningOpenTag) > 0 && len(spec.ReasoningCloseTag) > 0 {
-			// Empty reasoning block tags may still appear in raw model tokens.
-			emptyThink := bytes.Join([][]byte{spec.ReasoningOpenTag, spec.ReasoningCloseTag, visible}, nil)
-			emptyThinkNL := bytes.Join([][]byte{spec.ReasoningOpenTag, spec.ReasoningCloseTag, []byte("\n\n"), visible}, nil)
-			return [][]byte{visible, emptyThink, emptyThinkNL}
-		}
-		return [][]byte{visible}
-	}
-	forms := [][]byte{
-		append(append([]byte(nil), reasoning...), visible...),
-	}
 	openTag := []byte("<think>")
 	closeTag := []byte("</think>")
+	hasExplicitTags := spec != nil && (len(spec.ReasoningOpenTag) > 0 || len(spec.ReasoningCloseTag) > 0)
 	if spec != nil && len(spec.ReasoningOpenTag) > 0 {
 		openTag = spec.ReasoningOpenTag
 	}
 	if spec != nil && len(spec.ReasoningCloseTag) > 0 {
 		closeTag = spec.ReasoningCloseTag
 	}
-	for _, sep := range [][]byte{nil, []byte("\n"), []byte("\n\n")} {
-		var buf bytes.Buffer
-		buf.Write(openTag)
-		buf.Write(reasoning)
-		buf.Write(closeTag)
-		buf.Write(sep)
-		buf.Write(visible)
-		forms = append(forms, buf.Bytes())
+	implicitStart := spec != nil && (spec.StartsInReasoningBlock ||
+		strings.EqualFold(strings.TrimSpace(spec.ReasoningParser), "qwen3") ||
+		strings.EqualFold(strings.TrimSpace(spec.ReasoningParser), "qwen3@1") ||
+		strings.EqualFold(strings.TrimSpace(spec.ReasoningParser), "glm47") ||
+		strings.EqualFold(strings.TrimSpace(spec.ReasoningParser), "glm47@1"))
+
+	if len(reasoning) == 0 {
+		forms := [][]byte{visible}
+		if hasExplicitTags || implicitStart {
+			for _, sep := range [][]byte{nil, []byte("\n"), []byte("\n\n")} {
+				forms = append(forms, bytes.Join([][]byte{openTag, closeTag, sep, visible}, nil))
+				forms = append(forms, bytes.Join([][]byte{openTag, []byte("\n\n"), closeTag, sep, visible}, nil))
+				if implicitStart {
+					forms = append(forms, bytes.Join([][]byte{closeTag, sep, visible}, nil))
+					forms = append(forms, bytes.Join([][]byte{[]byte("\n"), closeTag, sep, visible}, nil))
+				}
+			}
+		}
+		return forms
+	}
+
+	var forms [][]byte
+	if hasExplicitTags || implicitStart {
+		for _, rLead := range [][]byte{nil, []byte("\n")} {
+			for _, rTail := range [][]byte{nil, []byte("\n")} {
+				for _, sep := range [][]byte{nil, []byte("\n"), []byte("\n\n")} {
+					var withOpen bytes.Buffer
+					withOpen.Write(openTag)
+					withOpen.Write(rLead)
+					withOpen.Write(reasoning)
+					withOpen.Write(rTail)
+					withOpen.Write(closeTag)
+					withOpen.Write(sep)
+					withOpen.Write(visible)
+					forms = append(forms, withOpen.Bytes())
+
+					if implicitStart {
+						var noOpen bytes.Buffer
+						noOpen.Write(rLead)
+						noOpen.Write(reasoning)
+						noOpen.Write(rTail)
+						noOpen.Write(closeTag)
+						noOpen.Write(sep)
+						noOpen.Write(visible)
+						forms = append(forms, noOpen.Bytes())
+					}
+				}
+			}
+		}
 	}
 	return forms
 }
 
-// incompleteTrailingUTF8Bytes returns 1..3 when b ends with a truncated multi-byte
-// UTF-8 sequence (e.g., 2 bytes of a 3-byte CJK rune or 1..3 bytes of a 4-byte emoji),
-// or 0 if b ends on a complete rune boundary or invalid non-prefix bytes.
+// incompleteTrailingUTF8Bytes returns 1..3 when b is not valid UTF-8 and ends with a legal
+// RFC 3629 truncated multi-byte UTF-8 prefix sequence whose preceding bytes are valid UTF-8,
+// or 0 otherwise (enforcing overlong and surrogate second-byte bounds: 0xC2..0xDF, 0xE0 second
+// >= 0xA0, 0xED second <= 0x9F, 0xF0 second >= 0x90, 0xF4 second <= 0x8F).
 func incompleteTrailingUTF8Bytes(b []byte) int {
 	n := len(b)
 	if n == 0 || utf8.Valid(b) {
@@ -779,14 +917,15 @@ func incompleteTrailingUTF8Bytes(b []byte) int {
 		maxBack = n
 	}
 	for back := 1; back <= maxBack; back++ {
-		lead := b[n-back]
+		leadIdx := n - back
+		lead := b[leadIdx]
 		var need int
 		switch {
-		case lead&0xE0 == 0xC0 && lead >= 0xC2:
+		case lead >= 0xC2 && lead <= 0xDF:
 			need = 2
-		case lead&0xF0 == 0xE0:
+		case lead >= 0xE0 && lead <= 0xEF:
 			need = 3
-		case lead&0xF8 == 0xF0 && lead <= 0xF4:
+		case lead >= 0xF0 && lead <= 0xF4:
 			need = 4
 		default:
 			if lead&0xC0 == 0x80 {
@@ -794,20 +933,36 @@ func incompleteTrailingUTF8Bytes(b []byte) int {
 			}
 			return 0
 		}
-		if back < need && utf8.Valid(b[:n-back]) {
-			// Verify all trailing bytes after lead are valid UTF-8 continuation bytes (10xxxxxx).
-			allCont := true
-			for k := n - back + 1; k < n; k++ {
-				if b[k]&0xC0 != 0x80 {
-					allCont = false
-					break
-				}
-			}
-			if allCont {
-				return back
+		if back >= need || !utf8.Valid(b[:leadIdx]) {
+			return 0
+		}
+		for k := leadIdx + 1; k < n; k++ {
+			if b[k]&0xC0 != 0x80 {
+				return 0
 			}
 		}
-		return 0
+		if back >= 2 {
+			second := b[leadIdx+1]
+			switch lead {
+			case 0xE0:
+				if second < 0xA0 {
+					return 0
+				}
+			case 0xED:
+				if second > 0x9F {
+					return 0
+				}
+			case 0xF0:
+				if second < 0x90 {
+					return 0
+				}
+			case 0xF4:
+				if second > 0x8F {
+					return 0
+				}
+			}
+		}
+		return back
 	}
 	return 0
 }
@@ -852,58 +1007,119 @@ func estimateMatchedPrefixTokens(ids []uint32, spec *BillingTemplateSpecV1, targ
 	return count
 }
 
+// PromptTokensUpperBoundInput configures deterministic prompt_tokens upper-bound verification
+// (C6 §3.2 C6-03 & D5 Issue 5: missing input byte count -> RULE_UNCOVERED; VLM image quota).
+type PromptTokensUpperBoundInput struct {
+	ReportedPromptTokens   uint64
+	HasCanonicalPromptBytes bool
+	CanonicalPromptBytes   uint64
+	TemplateOverheadTokens uint64
+	ImageCount             uint64
+	MaxTokensPerImage      uint64
+	MaxContextTokens       uint64
+}
+
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported
 // prompt_tokens (C6 §3.2 C6-03).
 type PromptTokensCheckResult struct {
-	Verified             bool
-	VerifiedPromptTokens uint64
-	UpperBound           uint64
-	Status               uint32
-	AnomalyClass         uint32
-	Reason               string
+	Verified              bool
+	VerifiedPromptTokens  uint64
+	UpperBound            uint64
+	MultimodalExtraTokens uint64
+	Status                uint32
+	AnomalyClass          uint32
+	Reason                string
 }
 
-// CheckPromptTokensUpperBound validates engine-reported prompt_tokens against a deterministic
-// byte-level upper bound without requiring full server-side prompt retokenization.
+func satAddU64(a, b uint64) uint64 {
+	if a > math.MaxUint64-b {
+		return math.MaxUint64
+	}
+	return a + b
+}
+
+func satMulU64(a, b uint64) uint64 {
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > math.MaxUint64/b {
+		return math.MaxUint64
+	}
+	return a * b
+}
+
+// CheckPromptTokensUpperBoundWithOptions validates engine-reported prompt_tokens against a
+// deterministic byte + multimodal upper bound. When HasCanonicalPromptBytes is false (e.g.,
+// missing input byte observation after restart), it returns PENDING + RULE_UNCOVERED rather
+// than accusing an honest miner with a 64-token bound.
+func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) PromptTokensCheckResult {
+	if !in.HasCanonicalPromptBytes {
+		return PromptTokensCheckResult{
+			Verified:     false,
+			Status:       BillingCheckStatusPending,
+			AnomalyClass: BillingAnomalyRuleUncovered,
+			Reason:       "missing_observed_input_bytes",
+		}
+	}
+	overhead := in.TemplateOverheadTokens
+	if overhead == 0 {
+		overhead = DefaultPromptTemplateOverheadTokens
+	}
+	var multimodalExtra uint64
+	if in.ImageCount > 0 {
+		perImg := in.MaxTokensPerImage
+		if perImg == 0 {
+			perImg = DefaultMaxTokensPerImage
+		}
+		multimodalExtra = satMulU64(in.ImageCount, perImg)
+	}
+	upper := satAddU64(satAddU64(in.CanonicalPromptBytes, overhead), multimodalExtra)
+	if in.MaxContextTokens > 0 && upper > in.MaxContextTokens {
+		upper = in.MaxContextTokens
+	}
+	if (in.CanonicalPromptBytes > 0 || in.ImageCount > 0) && in.ReportedPromptTokens == 0 {
+		return PromptTokensCheckResult{
+			Verified:              false,
+			UpperBound:            upper,
+			MultimodalExtraTokens: multimodalExtra,
+			Status:                BillingCheckStatusPending,
+			AnomalyClass:          BillingAnomalySuspectedMismatch,
+			Reason:                "zero_prompt_tokens_for_nonempty_input",
+		}
+	}
+	if in.ReportedPromptTokens > upper {
+		return PromptTokensCheckResult{
+			Verified:              false,
+			UpperBound:            upper,
+			MultimodalExtraTokens: multimodalExtra,
+			Status:                BillingCheckStatusPending,
+			AnomalyClass:          BillingAnomalySuspectedMismatch,
+			Reason:                "prompt_tokens_exceeds_byte_upper_bound",
+		}
+	}
+	return PromptTokensCheckResult{
+		Verified:              true,
+		VerifiedPromptTokens:  in.ReportedPromptTokens,
+		UpperBound:            upper,
+		MultimodalExtraTokens: multimodalExtra,
+		Status:                BillingCheckStatusVerified,
+		AnomalyClass:          BillingAnomalyUnspecified,
+	}
+}
+
+// CheckPromptTokensUpperBound validates engine-reported prompt_tokens when canonicalPromptBytes
+// was observed (HasCanonicalPromptBytes: true, ImageCount: 0).
 func CheckPromptTokensUpperBound(
 	reportedPromptTokens uint64,
 	canonicalPromptBytes uint64,
 	templateOverheadTokens uint64,
 	maxContextTokens uint64,
 ) PromptTokensCheckResult {
-	if templateOverheadTokens == 0 {
-		templateOverheadTokens = DefaultPromptTemplateOverheadTokens
-	}
-	if canonicalPromptBytes > 0 && reportedPromptTokens == 0 {
-		return PromptTokensCheckResult{
-			Verified:     false,
-			UpperBound:   canonicalPromptBytes + templateOverheadTokens,
-			Status:       BillingCheckStatusPending,
-			AnomalyClass: BillingAnomalySuspectedMismatch,
-			Reason:       "zero_prompt_tokens_for_nonempty_input",
-		}
-	}
-	upper := canonicalPromptBytes + templateOverheadTokens
-	if upper < canonicalPromptBytes { // overflow guard
-		upper = ^uint64(0)
-	}
-	if maxContextTokens > 0 && upper > maxContextTokens {
-		upper = maxContextTokens
-	}
-	if reportedPromptTokens > upper {
-		return PromptTokensCheckResult{
-			Verified:     false,
-			UpperBound:   upper,
-			Status:       BillingCheckStatusPending,
-			AnomalyClass: BillingAnomalySuspectedMismatch,
-			Reason:       "prompt_tokens_exceeds_byte_upper_bound",
-		}
-	}
-	return PromptTokensCheckResult{
-		Verified:             true,
-		VerifiedPromptTokens: reportedPromptTokens,
-		UpperBound:           upper,
-		Status:               BillingCheckStatusVerified,
-		AnomalyClass:         BillingAnomalyUnspecified,
-	}
+	return CheckPromptTokensUpperBoundWithOptions(PromptTokensUpperBoundInput{
+		ReportedPromptTokens:    reportedPromptTokens,
+		HasCanonicalPromptBytes: true,
+		CanonicalPromptBytes:    canonicalPromptBytes,
+		TemplateOverheadTokens:  templateOverheadTokens,
+		MaxContextTokens:        maxContextTokens,
+	})
 }

@@ -11,16 +11,38 @@ import (
 )
 
 // Audio duration scan and billing check constants (dev/C6/DESIGN.md §2.3, §3.2, N-12).
+// Note: All audio billing duration values (DurationMS, MinerReportedMS, AttestedBillingUnits,
+// and audio receipt generated_token_count) are expressed strictly in milliseconds (ms).
 const (
+	// MinAudioDurationToleranceBps (10 bps = 0.1%) is the minimum allowed governance/config tolerance (VerificationParamsV1:126).
+	MinAudioDurationToleranceBps uint64 = 10
 	// RecommendedAudioDurationToleranceBps (200 bps = 2.0%) is the default relative tolerance
 	// between miner-reported audio duration and Nexus's zero-DSP container/frame scan.
 	RecommendedAudioDurationToleranceBps uint64 = 200
+	// MaxAudioDurationToleranceBps (2000 bps = 20.0%) is the maximum allowed governance/config tolerance (VerificationParamsV1:126).
+	MaxAudioDurationToleranceBps uint64 = 2000
 	// MinAudioDurationToleranceMS (500 ms) is the absolute tolerance floor for short clips.
 	MinAudioDurationToleranceMS uint64 = 500
 	// AudioHeadTailRangeBytes (64 KiB) is the HTTP Range window size used for head/tail
 	// container metadata probing on large audio files (> 8 MiB ASR input / > 2 MiB TTS output).
 	AudioHeadTailRangeBytes = 64 << 10
 )
+
+// ClampAudioDurationToleranceBps normalizes an audio duration tolerance basis-point setting
+// to C6's valid range [10, 2000] bps, substituting RecommendedAudioDurationToleranceBps (200)
+// when bps == 0.
+func ClampAudioDurationToleranceBps(bps uint64) uint64 {
+	if bps == 0 {
+		return RecommendedAudioDurationToleranceBps
+	}
+	if bps < MinAudioDurationToleranceBps {
+		return MinAudioDurationToleranceBps
+	}
+	if bps > MaxAudioDurationToleranceBps {
+		return MaxAudioDurationToleranceBps
+	}
+	return bps
+}
 
 var (
 	// ErrAudioDurationCapExceeded is returned by ScanAudioDurationWithCap as soon as cumulative
@@ -1400,10 +1422,7 @@ func CheckAudioDurationBilling(in AudioBillingVerifyInput) (AudioBillingVerifyRe
 	if ruleVersion == 0 {
 		ruleVersion = DefaultBillingRuleVersion
 	}
-	tolBps := in.ToleranceBps
-	if tolBps == 0 {
-		tolBps = RecommendedAudioDurationToleranceBps
-	}
+	tolBps := ClampAudioDurationToleranceBps(in.ToleranceBps)
 
 	if !in.Scan.Recognized || in.Scan.Reason == "mp4_moov_not_in_window" || in.Scan.Reason == "webm_duration_element_absent" {
 		return AudioBillingVerifyResult{
