@@ -334,6 +334,16 @@ message V1DeadlineRetryState {
   uint32 failures = 3;
 }
 
+// MinerV1GateState bounds how long a gray review or gray watch of one Worker
+// keeps its bond in (key worker): until gate_until_height = the Worker's last
+// V1 dispatch record height + probe_root_ttl_blocks +
+// max_audit_lifecycle_blocks. By then no probe of the Worker can be revealed
+// any more; the chain judges the Worker's reviews and watches at that height.
+message MinerV1GateState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 gate_until_height = 2;
+}
+
 // V1BatchPruneState schedules the removal of one ended V1 batch and its
 // period rows (key (due_height, worker, period)).
 message V1BatchPruneState {
@@ -419,6 +429,7 @@ message V1ConsequenceGenesisState {
   repeated V1PenaltySummaryPruneState penalty_summary_prunes = 16 [(gogoproto.nullable) = false];
   repeated V1DeadlineRetryState deadline_retries = 17 [(gogoproto.nullable) = false];
   repeated V1BatchPruneState batch_prunes = 18 [(gogoproto.nullable) = false];
+  repeated MinerV1GateState miner_v1_gates = 19 [(gogoproto.nullable) = false];
   // V1 protocol, C3: the Verifier panel state, nested here so that C3 needs no
   // new task.v1.GenesisState field number. Numbers from 100 on are C3's; C2
   // keeps the numbers below.
