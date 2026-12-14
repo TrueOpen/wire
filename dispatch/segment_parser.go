@@ -722,13 +722,29 @@ type ProfileTemplateSpecEntry struct {
 type LoadedBillingTemplateSpecs struct {
 	Profiles []ProfileTemplateSpecEntry
 	Default  *BillingTemplateSpecV1
+	// Skipped lists the spec files (or profiles inside them) that were not loaded, with why. A bad
+	// spec file never stops the Builder: its profiles simply have no spec (RULE_UNCOVERED).
+	Skipped []SkippedBillingTemplateSpec
 }
+
+// SkippedBillingTemplateSpec is one spec file, or one profile of a spec file, the loader skipped.
+type SkippedBillingTemplateSpec struct {
+	Path string
+	// ModelID is the skipped profile's model id ("" when the whole file was skipped).
+	ModelID string
+	Reason  string
+}
+
+// BillingTemplateSpecFileSuffix is the file name suffix LoadBillingTemplateSpecsFromDir loads; any
+// other file in the spec directory (tokenizer.json files, README, SOURCES.tsv) is ignored.
+const BillingTemplateSpecFileSuffix = ".spec.json"
 
 type billingTemplateSpecFileJSON struct {
 	ModelID                   string                        `json:"model_id,omitempty"`
 	ProfileVersion            uint32                        `json:"profile_version,omitempty"`
 	IsDefault                 bool                          `json:"default,omitempty"`
 	TokenizerJSONPath         string                        `json:"tokenizer_json_path,omitempty"`
+	TokenizerConfigPath       string                        `json:"tokenizer_config_path,omitempty"`
 	VocabB64                  []string                      `json:"vocab_b64,omitempty"`
 	VocabHex                  []string                      `json:"vocab_hex,omitempty"`
 	VocabUTF8                 []string                      `json:"vocab_utf8,omitempty"`
@@ -746,12 +762,20 @@ type billingTemplateSpecFileJSON struct {
 	ToolCallCloseTag          string                        `json:"tool_call_close_tag,omitempty"`
 	UncoveredToolCallTemplate bool                          `json:"uncovered_tool_call_template,omitempty"`
 	MaxTokensPerImage         uint64                        `json:"max_tokens_per_image,omitempty"`
+	PromptOverheadTokens      uint64                        `json:"prompt_template_overhead_tokens,omitempty"`
+	ImageTokenAlgorithm       string                        `json:"image_token_algorithm,omitempty"`
+	ImageFixedTokens          uint64                        `json:"image_fixed_tokens,omitempty"`
+	ImageMaxTiles             uint64                        `json:"image_max_tiles,omitempty"`
+	ImageTokensPerTile        uint64                        `json:"image_tokens_per_tile,omitempty"`
 	RuleVersion               uint32                        `json:"rule_version,omitempty"`
 	Profiles                  []billingTemplateSpecFileJSON `json:"profiles,omitempty"`
 }
 
-// LoadBillingTemplateSpecsFromDir reads all *.spec.json / *billing_template_spec*.json / *.json
-// template specification files in dir (skipping raw tokenizer.json files referenced by specs).
+// LoadBillingTemplateSpecsFromDir reads the *.spec.json template specification files directly in
+// dir (subdirectories and every other file are ignored). Only an unreadable dir is an error: a spec
+// file that does not parse, or a profile whose vocabulary cannot be built, is skipped and listed in
+// Skipped. A profile without model_id is skipped too unless it is marked "default": true; only an
+// explicit default becomes the Builder-wide fallback spec.
 func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, error) {
 	cleanDir := strings.TrimSpace(dir)
 	if cleanDir == "" {
@@ -767,8 +791,7 @@ func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, er
 			continue
 		}
 		name := ent.Name()
-		lower := strings.ToLower(name)
-		if !strings.HasSuffix(lower, ".json") || lower == "tokenizer.json" || strings.HasSuffix(lower, ".tokenizer.json") {
+		if !strings.HasSuffix(strings.ToLower(name), BillingTemplateSpecFileSuffix) {
 			continue
 		}
 		names = append(names, name)
@@ -776,36 +799,47 @@ func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, er
 	sort.Strings(names)
 
 	var out LoadedBillingTemplateSpecs
+	skip := func(path, modelID, reason string) {
+		out.Skipped = append(out.Skipped, SkippedBillingTemplateSpec{Path: path, ModelID: modelID, Reason: reason})
+	}
 	for _, name := range names {
 		fullPath := filepath.Join(cleanDir, name)
 		raw, rErr := os.ReadFile(fullPath)
 		if rErr != nil {
-			return LoadedBillingTemplateSpecs{}, fmt.Errorf("read %s: %w", fullPath, rErr)
+			skip(fullPath, "", "read: "+rErr.Error())
+			continue
 		}
 		var doc billingTemplateSpecFileJSON
 		if uErr := json.Unmarshal(raw, &doc); uErr != nil {
-			return LoadedBillingTemplateSpecs{}, fmt.Errorf("parse %s: %w", fullPath, uErr)
+			skip(fullPath, "", "parse: "+uErr.Error())
+			continue
 		}
 		items := doc.Profiles
 		if len(items) == 0 {
 			items = []billingTemplateSpecFileJSON{doc}
 		}
 		for _, item := range items {
+			modelID := strings.TrimSpace(item.ModelID)
+			if modelID == "" && !item.IsDefault {
+				skip(fullPath, "", `profile has no model_id and is not marked "default": true`)
+				continue
+			}
 			spec, sErr := buildTemplateSpecFromJSON(cleanDir, item)
 			if sErr != nil {
-				return LoadedBillingTemplateSpecs{}, fmt.Errorf("build spec in %s: %w", fullPath, sErr)
+				skip(fullPath, modelID, "build: "+sErr.Error())
+				continue
 			}
-			if item.IsDefault || strings.TrimSpace(item.ModelID) == "" {
+			if item.IsDefault {
 				cp := spec
 				out.Default = &cp
 			}
-			if strings.TrimSpace(item.ModelID) != "" {
+			if modelID != "" {
 				ver := item.ProfileVersion
 				if ver == 0 {
 					ver = 1
 				}
 				out.Profiles = append(out.Profiles, ProfileTemplateSpecEntry{
-					ModelID:        strings.TrimSpace(item.ModelID),
+					ModelID:        modelID,
 					ProfileVersion: ver,
 					Spec:           spec,
 				})
@@ -827,7 +861,18 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 		if !filepath.IsAbs(tokPath) {
 			tokPath = filepath.Join(baseDir, tokPath)
 		}
-		loaded, specials, err := LoadHFTokenizerJSON(tokPath)
+		cfgPath := strings.TrimSpace(item.TokenizerConfigPath)
+		if cfgPath != "" && !filepath.IsAbs(cfgPath) {
+			cfgPath = filepath.Join(baseDir, cfgPath)
+		}
+		var loaded [][]byte
+		var specials map[uint32]bool
+		var err error
+		if cfgPath != "" {
+			loaded, specials, err = LoadHFTokenizerJSONWithConfig(tokPath, cfgPath)
+		} else {
+			loaded, specials, err = LoadHFTokenizerJSON(tokPath)
+		}
 		if err != nil {
 			return BillingTemplateSpecV1{}, err
 		}
@@ -907,6 +952,11 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 		ToolCallCloseTag:          []byte(item.ToolCallCloseTag),
 		UncoveredToolCallTemplate: item.UncoveredToolCallTemplate,
 		MaxTokensPerImage:         item.MaxTokensPerImage,
+		PromptOverheadTokens:      item.PromptOverheadTokens,
+		ImageTokenAlgorithm:       strings.TrimSpace(item.ImageTokenAlgorithm),
+		ImageFixedTokens:          item.ImageFixedTokens,
+		ImageMaxTiles:             item.ImageMaxTiles,
+		ImageTokensPerTile:        item.ImageTokensPerTile,
 		RuleVersion:               ruleVer,
 	}, nil
 }
@@ -920,7 +970,57 @@ func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
 
 // LoadHFTokenizerJSON is LoadVocabFromHFTokenizerJSON that also returns the ids of the added
 // tokens flagged special, which a detokenizer may render or skip (BillingTemplateSpecV1.SpecialAddedTokens).
+// When the tokenizer_config.json that belongs to path exists (SiblingTokenizerConfigPath), its
+// added_tokens_decoder is merged in as LoadHFTokenizerJSONWithConfig does.
 func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
+	cfgPath := SiblingTokenizerConfigPath(path)
+	if _, err := os.Stat(cfgPath); err != nil {
+		cfgPath = ""
+	}
+	return LoadHFTokenizerJSONWithConfig(path, cfgPath)
+}
+
+// SiblingTokenizerConfigPath is the tokenizer_config.json that accompanies a tokenizer.json:
+// dir/tokenizer_config.json for dir/tokenizer.json, and dir/NAME.tokenizer_config.json for
+// dir/NAME.tokenizer.json (the spec directory's naming).
+func SiblingTokenizerConfigPath(tokenizerJSONPath string) string {
+	dir, base := filepath.Split(tokenizerJSONPath)
+	lower := strings.ToLower(base)
+	switch {
+	case lower == "tokenizer.json":
+		return filepath.Join(dir, "tokenizer_config.json")
+	case strings.HasSuffix(lower, ".tokenizer.json"):
+		return filepath.Join(dir, base[:len(base)-len(".tokenizer.json")]+".tokenizer_config.json")
+	}
+	return filepath.Join(dir, "tokenizer_config.json")
+}
+
+// hfAddedTokenConfig is one tokenizer_config.json added_tokens_decoder entry.
+type hfAddedTokenConfig struct {
+	Content string `json:"content"`
+	Special bool   `json:"special"`
+}
+
+// LoadHFTokenizerJSONWithConfig is LoadHFTokenizerJSON with an explicit tokenizer_config.json
+// (configPath "" for none). Transformers also registers the config's added_tokens_decoder entries;
+// some repositories list added tokens only there (e.g. RedHatAI/Qwen3.5-9B-FP8-dynamic's seven
+// audio tokens 248070-248076). An entry for an id the tokenizer.json does not define adds that
+// token; an entry flagged special marks its id special. Contents tokenizer.json defines are kept.
+func LoadHFTokenizerJSONWithConfig(path, configPath string) ([][]byte, map[uint32]bool, error) {
+	var cfgAdded map[string]hfAddedTokenConfig
+	if strings.TrimSpace(configPath) != "" {
+		rawCfg, err := os.ReadFile(configPath)
+		if err != nil {
+			return nil, nil, fmt.Errorf("read tokenizer_config.json %q: %w", configPath, err)
+		}
+		var cfgDoc struct {
+			AddedTokensDecoder map[string]hfAddedTokenConfig `json:"added_tokens_decoder"`
+		}
+		if err := json.Unmarshal(rawCfg, &cfgDoc); err != nil {
+			return nil, nil, fmt.Errorf("parse tokenizer_config.json %q: %w", configPath, err)
+		}
+		cfgAdded = cfgDoc.AddedTokensDecoder
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read tokenizer.json %q: %w", path, err)
@@ -965,6 +1065,18 @@ func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 			hasAny = true
 		}
 	}
+	cfgIDs := make(map[uint32]hfAddedTokenConfig, len(cfgAdded))
+	for key, at := range cfgAdded {
+		id, perr := strconv.ParseUint(strings.TrimSpace(key), 10, 32)
+		if perr != nil || id > MaxTokenIDCountV1 {
+			return nil, nil, fmt.Errorf("tokenizer_config.json %q: invalid added_tokens_decoder id %q", configPath, key)
+		}
+		cfgIDs[uint32(id)] = at
+		if !hasAny || uint32(id) > maxID {
+			maxID = uint32(id)
+			hasAny = true
+		}
+	}
 	if !hasAny || maxID > MaxTokenIDCountV1 {
 		return nil, nil, fmt.Errorf("tokenizer.json %q has invalid max token id %d", path, maxID)
 	}
@@ -996,13 +1108,37 @@ func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 		}
 	}
 	specials := make(map[uint32]bool)
+	defined := make(map[uint32]bool, len(doc.Model.Vocab)+len(doc.AddedTokens))
+	for _, id := range doc.Model.Vocab {
+		defined[id] = true
+	}
 	for _, at := range doc.AddedTokens {
-		vocab[at.ID] = []byte(at.Content)
+		vocab[at.ID] = addedTokenBytes(at.Content, at.Special, isByteLevel)
+		defined[at.ID] = true
 		if at.Special {
 			specials[at.ID] = true
 		}
 	}
+	for id, at := range cfgIDs {
+		if !defined[id] {
+			vocab[id] = addedTokenBytes(at.Content, at.Special, isByteLevel)
+		}
+		if at.Special {
+			specials[id] = true
+		}
+	}
 	return vocab, specials, nil
+}
+
+// addedTokenBytes is what a detokenizer emits for an added token. Added tokens are stored as their
+// literal text, but on a SentencePiece (non-ByteLevel) vocabulary the decoder's U+2581 -> space step
+// also applies to the non-special ones: Gemma's "▁▁" (id 139) indentation tokens decode to two
+// spaces. Special tokens are rendered verbatim.
+func addedTokenBytes(content string, special, isByteLevel bool) []byte {
+	if !isByteLevel && !special {
+		return []byte(strings.ReplaceAll(content, "▁", " "))
+	}
+	return []byte(content)
 }
 
 // decodeSentencePieceToken is a SentencePiece piece's bytes: a "<0xHH>" byte-fallback token is
