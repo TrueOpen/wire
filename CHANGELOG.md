@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
+
+- `MsgReportDataUnavailable` on a V1 task: reason required, panel seat or
+  covering reference Verifier, one report per (task, reporter, stage, locked
+  material); new `V1DataUnavailableReportState`, `V1DataUnavailableStageV1`
+  and `EventV1DataUnavailableReported` (`task/v1/v1_wiring.proto`).
+- `MsgResolveMaterialDispute` needs an open `BUILDER_UNAVAILABLE` report of
+  `reporter_verifier` and the holding Task Builder.
+- `REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID = 7`.
+- Manual outage rows per declarer (`V1ManualOutageDeclarationState`);
+  `EventManualInfraOutageUpdated` 8-9, `EventManualInfraOutageExpired` 2-3,
+  `MsgSetInfraOutageResponse.declarer_expires_height = 4`,
+  `QueryV1OutageClockResponse.declarations = 5`.
+- `task.v1.GenesisState.v1_wiring = 120` (`V1WiringGenesisState`).
+
 ### ADR-0047 v4.0 domain-tag V2 bumps, MediaCAS TVP2 / CASAuthV2, and validation guards (`dispatch`)
 
 Breaking preimage/output generation bumps and validation guards across ADR-0047

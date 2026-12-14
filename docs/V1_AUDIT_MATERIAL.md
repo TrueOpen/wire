@@ -61,6 +61,46 @@ object refuses a download with `FAILED_PRECONDITION` naming the holder rather
 than ruling it unavailable. An empty value (a lock written before the field
 existed) means any selected Task Builder.
 
+## Reporting the material unusable
+
+A Verifier that cannot use the locked material reports it with
+`MsgReportDataUnavailable` (V1 rules in `msg_verification.proto`;
+`verify_round = 1`, empty bitmap, `evidence_kind` UNSPECIFIED):
+
+- In the panel stage the signer is the current service address of a seat
+  occupant that has not committed, before its commit deadline. In the
+  reference stage it is a reference Verifier covering the task's model and
+  environment class, before the reference deadline.
+- `BUILDER_UNAVAILABLE`: the envelope could not be fetched from the holder,
+  its SHA-256 differs from the locked hash, or it does not decrypt or unpack.
+  The chain records the report (`V1DataUnavailableReportState`, one per task,
+  reporter, stage and locked material; a repeat while it is open is a NOOP,
+  a new report after a ruling replaces it) and emits
+  `EventV1DataUnavailableReported`; the holder re-checks and rules with
+  `MsgResolveMaterialDispute`. The chain accepts a ruling only from
+  `holder_builder` and only on an open `BUILDER_UNAVAILABLE` report of
+  `reporter_verifier` in the current stage on the current locked material.
+  A seat whose commit deadline passes while its report is open is vacated
+  without a miss; the miss is charged if the ruling is
+  `OBJECT_VALID_FALSE_REPORT`. Without a ruling the panel and reference
+  windows run as usual and the worst case is `UNVERIFIED_TIMEOUT`.
+- `WORKER_EVIDENCE_INVALID`: the material unpacks and matches the chain, but
+  the Worker's evidence in it is inconsistent. In the panel stage the task
+  goes to the reference group at once (`REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID`);
+  no re-check by the Task Builder. If the reference group then concludes
+  `PASS`, a non-reference reporter is charged one miss. In the reference stage
+  the report is only recorded.
+
+## Manual outage declarations
+
+`MsgSetInfraOutage` keeps one row per declarer
+(`V1ManualOutageDeclarationState`: the Task Builder's operator address, or the
+x/gov authority). The manual outage is in force while any row has not expired.
+A Task Builder's lift removes only its own row; an x/gov lift removes every
+row. `QueryV1OutageClockResponse.declarations` lists the rows; a Task Builder
+in an outage checks its own row and renews by `declarer_expires_height` of the
+response.
+
 ## Signed messages
 
 `task.v1.SignedMaterialReceiptV1` (`TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1`) and the
