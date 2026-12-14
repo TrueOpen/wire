@@ -176,6 +176,9 @@ func TestVerifyRegistryGenerationRules(t *testing.T) {
 		mutate func(*registry)
 	}{
 		{"accepts a reviewed V2 linked to its registered V1", nil},
+		{"rejects an empty local: review", func(value *registry) {
+			value.Domains[1].RegistrationReview = "local:   "
+		}},
 		{"rejects a V2 with no public review", func(value *registry) {
 			value.Domains[1].RegistrationReview = ""
 		}},
@@ -269,14 +272,17 @@ func TestVerifyRegistryAcceptsUnregisteredPredecessor(t *testing.T) {
 		t.Fatal("unregistered predecessor accepted without a reason")
 	}
 
-	// Pre-PR registration of a V2 whose V1 predecessor was never registered may
-	// omit registration_review rather than inventing a pull request number, as
-	// long as the supersession reason is documented.
-	value.Domains[0].RegistrationReview = ""
-	value.Domains[0].Supersedes.Reason = "replaced before V1 was ever registered"
-	writeRegistryJSON(t, registryPath, value)
+	localVal := testDomainRegistry()
+	localVal.Domains[0].Domain = "TRUEOPEN_A_V2"
+	localVal.Domains[0].RegistrationReview = "local:feat/v1-D5-billing-check-inline-media"
+	localVal.Domains[0].Supersedes = &supersession{
+		Domain:     "TRUEOPEN_A_V1",
+		Registered: false,
+		Reason:     "draft V1 retired during pre-registration design review",
+	}
+	writeRegistryJSON(t, registryPath, localVal)
 	if err := verify(registryPath, framingPath); err != nil {
-		t.Fatalf("unregistered predecessor without PR link rejected: %v", err)
+		t.Fatalf("local:<branch> registration_review rejected: %v", err)
 	}
 }
 
