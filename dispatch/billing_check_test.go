@@ -508,7 +508,7 @@ func TestLoadBillingTemplateSpecsFromDirAndHFTokenizer(t *testing.T) {
 		"max_tokens_per_image": 3072,
 		"rule_version": 1
 	}`
-	if err := os.WriteFile(filepath.Join(dir, "qwen3.billing_template_spec.v1.json"), []byte(specJSON), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "qwen3.spec.json"), []byte(specJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := LoadBillingTemplateSpecsFromDir(dir)

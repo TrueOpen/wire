@@ -233,11 +233,12 @@ func TestAudioDurationNotReportedIsRuleUncovered(t *testing.T) {
 
 // Round 2 (audit 3): real tokenizer.json files, trimmed to the tokens the cases use (decoder,
 // pre-tokenizer and added tokens unchanged): Llama 2 SentencePiece with ByteFallback and Qwen2.5
-// ByteLevel. testdata/billing_tokenizers/*.cases.json holds each text's ids and the Hugging Face
+// ByteLevel; round 4 adds Gemma 2 (SentencePiece whose non-special added tokens "▁▁".."▁▁▁▁▁▁▁▁"
+// are indentation runs). testdata/billing_tokenizers/*.cases.json holds each text's ids and the Hugging Face
 // tokenizers library's own decode (version recorded in the file), i.e. what an honest engine
 // streams. Every case must verify; none may be accused.
 func TestRealTokenizerHonestDecodes(t *testing.T) {
-	for _, name := range []string{"llama_sentencepiece_bytefallback", "qwen25_bytelevel"} {
+	for _, name := range []string{"llama_sentencepiece_bytefallback", "qwen25_bytelevel", "gemma2_sentencepiece_added"} {
 		vocab, specials, err := LoadHFTokenizerJSON("testdata/billing_tokenizers/" + name + ".tokenizer.json")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
