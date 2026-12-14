@@ -1,7 +1,10 @@
 package dispatch
 
 import (
+	"bytes"
 	"encoding/hex"
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -183,5 +186,92 @@ func TestVerifyTextTokenBillingToolCallsGoldenVector1(t *testing.T) {
 	}
 	if got := hex.EncodeToString(res.CanonicalContentSHA256[:]); got != GoldenVector1CanonicalContentSHA256Hex {
 		t.Fatalf("canonical content %s, want golden %s", got, GoldenVector1CanonicalContentSHA256Hex)
+	}
+}
+
+// Round 2 (audit 2): the input upper bound accuses only with a spec, counts each image at the
+// patch_tokens its request states (the model ceiling otherwise), and gives up on video/audio.
+func TestPromptUpperBoundHonestMultimodalAndSpecless(t *testing.T) {
+	base := PromptTokensUpperBoundInput{ReportedPromptTokens: 20_000, HasTemplateSpec: true, HasCanonicalPromptBytes: true, CanonicalPromptBytes: 300}
+	if r := CheckPromptTokensUpperBoundWithOptions(base); r.AnomalyClass != BillingAnomalySuspectedMismatch {
+		t.Fatalf("text-only 20000 tokens on 300 bytes: %+v", r)
+	}
+	noSpec := base
+	noSpec.HasTemplateSpec = false
+	if r := CheckPromptTokensUpperBoundWithOptions(noSpec); r.AnomalyClass != BillingAnomalyRuleUncovered || r.Reason != "missing_billing_template_spec" {
+		t.Fatalf("no spec: %+v", r)
+	}
+	// A 16-megapixel image referenced by CAS: tiny JSON, ~20k patch tokens stated by the gateway.
+	bigImage := base
+	bigImage.ImagePatchTokens = 20_480
+	if r := CheckPromptTokensUpperBoundWithOptions(bigImage); !r.Verified || r.MultimodalExtraTokens != 20_480 {
+		t.Fatalf("stated patch tokens: %+v", r)
+	}
+	ceiling := base
+	ceiling.ImagesWithoutPatchTokens = 1
+	ceiling.MaxTokensPerImage = 32_768
+	if r := CheckPromptTokensUpperBoundWithOptions(ceiling); !r.Verified {
+		t.Fatalf("image without patch_tokens at the model ceiling: %+v", r)
+	}
+	media := base
+	media.UncountedMedia = true
+	if r := CheckPromptTokensUpperBoundWithOptions(media); r.AnomalyClass != BillingAnomalyRuleUncovered || r.Reason != "multimodal_media_not_counted" {
+		t.Fatalf("video/audio input: %+v", r)
+	}
+}
+
+// Round 2 (audit 1): a Worker that reported no duration is never accused.
+func TestAudioDurationNotReportedIsRuleUncovered(t *testing.T) {
+	r, err := CheckAudioDurationBilling(AudioBillingVerifyInput{
+		ChainID: GoldenVectorChainID, TaskID: GoldenVectorTaskID11(), MinerReportedMS: 0,
+		Scan: AudioScanResult{Recognized: true, DurationMS: 18_000}, ToleranceBps: 200,
+	})
+	if err != nil || r.Status != BillingCheckStatusPending || r.AnomalyClass != BillingAnomalyRuleUncovered || r.AttestedBillingDigest != ([32]byte{}) {
+		t.Fatalf("unreported duration: %+v %v", r, err)
+	}
+}
+
+// Round 2 (audit 3): real tokenizer.json files, trimmed to the tokens the cases use (decoder,
+// pre-tokenizer and added tokens unchanged): Llama 2 SentencePiece with ByteFallback and Qwen2.5
+// ByteLevel. testdata/billing_tokenizers/*.cases.json holds each text's ids and the Hugging Face
+// tokenizers library's own decode (version recorded in the file), i.e. what an honest engine
+// streams. Every case must verify; none may be accused.
+func TestRealTokenizerHonestDecodes(t *testing.T) {
+	for _, name := range []string{"llama_sentencepiece_bytefallback", "qwen25_bytelevel"} {
+		vocab, specials, err := LoadHFTokenizerJSON("testdata/billing_tokenizers/" + name + ".tokenizer.json")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		raw, err := os.ReadFile("testdata/billing_tokenizers/" + name + ".cases.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Cases []struct {
+				Text     string   `json:"text"`
+				IDs      []uint32 `json:"ids"`
+				HFDecode string   `json:"hf_decode"`
+			} `json:"cases"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil || len(doc.Cases) == 0 {
+			t.Fatalf("%s cases: %v", name, err)
+		}
+		spec := &BillingTemplateSpecV1{
+			VocabRawBytes: vocab, SpecialAddedTokens: specials,
+			ReasoningOpenTag: []byte("<think>"), ReasoningCloseTag: []byte("</think>"),
+		}
+		for _, c := range doc.Cases {
+			var joined []byte
+			for _, id := range c.IDs {
+				joined = append(joined, vocab[id]...)
+			}
+			if bytes.Contains(joined, []byte("▁")) {
+				t.Fatalf("%s %q: SentencePiece space marker left in decoded bytes %q", name, c.Text, joined)
+			}
+			res := verifyRaw(t, spec, c.IDs, c.HFDecode)
+			if res.Status != BillingCheckStatusVerified {
+				t.Fatalf("%s %q: status=%d class=%d reason=%q (decoded %q, hf %q)", name, c.Text, res.Status, res.AnomalyClass, res.Reason, joined, c.HFDecode)
+			}
+		}
 	}
 }

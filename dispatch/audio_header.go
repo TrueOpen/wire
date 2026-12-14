@@ -1424,6 +1424,18 @@ func CheckAudioDurationBilling(in AudioBillingVerifyInput) (AudioBillingVerifyRe
 	}
 	tolBps := ClampAudioDurationToleranceBps(in.ToleranceBps)
 
+	// A Worker that reported no duration (an older Cortex, or its cap switch off) cannot be
+	// compared with anything: rule uncovered, never a mismatch against the whole file length.
+	if in.MinerReportedMS == 0 {
+		return AudioBillingVerifyResult{
+			Status:            BillingCheckStatusPending,
+			AnomalyClass:      BillingAnomalyRuleUncovered,
+			ScannedDurationMS: in.Scan.DurationMS,
+			RuleVersion:       ruleVersion,
+			Reason:            "miner_audio_duration_not_reported",
+		}, nil
+	}
+
 	if !in.Scan.Recognized || in.Scan.Reason == "mp4_moov_not_in_window" || in.Scan.Reason == "webm_duration_element_absent" {
 		return AudioBillingVerifyResult{
 			Status:               BillingCheckStatusPending,

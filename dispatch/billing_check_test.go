@@ -448,6 +448,7 @@ func TestVerifyTextTokenBillingBoundaryAndTemplateRules(t *testing.T) {
 func TestCheckPromptTokensUpperBoundMissingBytesAndMultimodalVLM(t *testing.T) {
 	// 1. Missing input byte observation (e.g. after Nexus restart) MUST classify as RULE_UNCOVERED, NEVER SUSPECTED_MISMATCH!
 	missing := CheckPromptTokensUpperBoundWithOptions(PromptTokensUpperBoundInput{
+		HasTemplateSpec:         true,
 		ReportedPromptTokens:    320,
 		HasCanonicalPromptBytes: false,
 	})
@@ -462,6 +463,7 @@ func TestCheckPromptTokensUpperBoundMissingBytesAndMultimodalVLM(t *testing.T) {
 	}
 	withVLM := CheckPromptTokensUpperBoundWithOptions(PromptTokensUpperBoundInput{
 		ReportedPromptTokens:    3200,
+		HasTemplateSpec:         true,
 		HasCanonicalPromptBytes: true,
 		CanonicalPromptBytes:    80,
 		TemplateOverheadTokens:  64,

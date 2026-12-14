@@ -1100,6 +1100,17 @@ type PromptTokensUpperBoundInput struct {
 	ImageCount              uint64
 	MaxTokensPerImage       uint64
 	MaxContextTokens        uint64
+	// HasTemplateSpec is false when the Builder holds no vocabulary/template spec for the
+	// profile: the bound cannot be trusted, so the result is RULE_UNCOVERED.
+	HasTemplateSpec bool
+	// ImagePatchTokens is the sum of the patch_tokens the request states for its images; each of
+	// the ImageCount images counted here carries its own count. ImagesWithoutPatchTokens are added
+	// at MaxTokensPerImage (the model's per-image ceiling) each.
+	ImagePatchTokens         uint64
+	ImagesWithoutPatchTokens uint64
+	// UncountedMedia is true when the input references video or audio whose token count the
+	// Builder cannot bound: RULE_UNCOVERED.
+	UncountedMedia bool
 }
 
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported
@@ -1136,6 +1147,20 @@ func satMulU64(a, b uint64) uint64 {
 // missing input byte observation after restart), it returns PENDING + RULE_UNCOVERED rather
 // than accusing an honest miner with a 64-token bound.
 func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) PromptTokensCheckResult {
+	if !in.HasTemplateSpec {
+		return PromptTokensCheckResult{
+			Status:       BillingCheckStatusPending,
+			AnomalyClass: BillingAnomalyRuleUncovered,
+			Reason:       "missing_billing_template_spec",
+		}
+	}
+	if in.UncountedMedia {
+		return PromptTokensCheckResult{
+			Status:       BillingCheckStatusPending,
+			AnomalyClass: BillingAnomalyRuleUncovered,
+			Reason:       "multimodal_media_not_counted",
+		}
+	}
 	if !in.HasCanonicalPromptBytes {
 		return PromptTokensCheckResult{
 			Verified:     false,
@@ -1148,19 +1173,17 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 	if overhead == 0 {
 		overhead = DefaultPromptTemplateOverheadTokens
 	}
-	var multimodalExtra uint64
-	if in.ImageCount > 0 {
-		perImg := in.MaxTokensPerImage
-		if perImg == 0 {
-			perImg = DefaultMaxTokensPerImage
-		}
-		multimodalExtra = satMulU64(in.ImageCount, perImg)
+	perImg := in.MaxTokensPerImage
+	if perImg == 0 {
+		perImg = DefaultMaxTokensPerImage
 	}
+	multimodalExtra := satAddU64(satMulU64(in.ImageCount, perImg),
+		satAddU64(in.ImagePatchTokens, satMulU64(in.ImagesWithoutPatchTokens, perImg)))
 	upper := satAddU64(satAddU64(in.CanonicalPromptBytes, overhead), multimodalExtra)
 	if in.MaxContextTokens > 0 && upper > in.MaxContextTokens {
 		upper = in.MaxContextTokens
 	}
-	if (in.CanonicalPromptBytes > 0 || in.ImageCount > 0) && in.ReportedPromptTokens == 0 {
+	if (in.CanonicalPromptBytes > 0 || in.ImageCount > 0 || in.ImagePatchTokens > 0 || in.ImagesWithoutPatchTokens > 0) && in.ReportedPromptTokens == 0 {
 		return PromptTokensCheckResult{
 			Verified:              false,
 			UpperBound:            upper,
@@ -1200,6 +1223,7 @@ func CheckPromptTokensUpperBound(
 ) PromptTokensCheckResult {
 	return CheckPromptTokensUpperBoundWithOptions(PromptTokensUpperBoundInput{
 		ReportedPromptTokens:    reportedPromptTokens,
+		HasTemplateSpec:         true,
 		HasCanonicalPromptBytes: true,
 		CanonicalPromptBytes:    canonicalPromptBytes,
 		TemplateOverheadTokens:  templateOverheadTokens,
