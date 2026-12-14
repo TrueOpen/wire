@@ -969,9 +969,14 @@ func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 		return nil, nil, fmt.Errorf("tokenizer.json %q has invalid max token id %d", path, maxID)
 	}
 
+	// ByteLevel (GPT-2 style) maps every byte to a printable rune and is undone with the GPT-2
+	// table. ByteFallback is different: it belongs to SentencePiece vocabularies (Llama 2,
+	// Mistral, Gemma), whose pieces are UTF-8 text with U+2581 for a space and whose only byte
+	// tokens are the "<0xHH>" fallbacks; treating it as ByteLevel would leave U+2581 as three
+	// bytes. The two are decided separately.
 	isByteLevel := strings.EqualFold(doc.Decoder.Type, "ByteLevel") || strings.EqualFold(doc.PreTokenizer.Type, "ByteLevel")
 	for _, d := range doc.Decoder.Decoders {
-		if strings.EqualFold(d.Type, "ByteLevel") || strings.EqualFold(d.Type, "ByteFallback") {
+		if strings.EqualFold(d.Type, "ByteLevel") {
 			isByteLevel = true
 		}
 	}
@@ -987,7 +992,7 @@ func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 		if isByteLevel {
 			vocab[id] = decodeByteLevelToken(tok, gpt2Map)
 		} else {
-			vocab[id] = []byte(strings.ReplaceAll(tok, "▁", " "))
+			vocab[id] = decodeSentencePieceToken(tok)
 		}
 	}
 	specials := make(map[uint32]bool)
@@ -998,6 +1003,17 @@ func LoadHFTokenizerJSON(path string) ([][]byte, map[uint32]bool, error) {
 		}
 	}
 	return vocab, specials, nil
+}
+
+// decodeSentencePieceToken is a SentencePiece piece's bytes: a "<0xHH>" byte-fallback token is
+// that one raw byte; any other piece is its UTF-8 text with U+2581 (the space marker) as " ".
+func decodeSentencePieceToken(tok string) []byte {
+	if len(tok) == 6 && strings.HasPrefix(tok, "<0x") && strings.HasSuffix(tok, ">") {
+		if v, err := strconv.ParseUint(tok[3:5], 16, 8); err == nil {
+			return []byte{byte(v)}
+		}
+	}
+	return []byte(strings.ReplaceAll(tok, "\u2581", " "))
 }
 
 func buildGPT2RuneToByteMap() map[rune]byte {
