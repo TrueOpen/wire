@@ -42,6 +42,24 @@ layout follows from the envelope length alone.
    A Verifier that downloads the material compares the envelope hash with the
    chain's locked hash and then runs the same checks against the chain's input
    hash, output hash and evidence commitments before it uses the material.
+   For a text task the Verifier takes the output from the token ids the
+   evidence roots commit to, never from `output.bin`: `output.bin` is the
+   streamed text the Worker delivered, and the chain's output digest of a
+   streamed task is the stream root, not a hash of those bytes.
+
+## Where the material is held
+
+`MaterialLockState.holder_builder` (field 19) is the operator address of the
+Task Builder that holds the locked object: the submitter's Task Builder of the
+`MsgBatchAttestMaterialReceipts` item that locked it, or the
+`builder_operator_address` of the self-rescued `SignedMaterialReceiptV1`. A
+later lock (the re-upload) replaces it; a NOOP replay leaves it. Verifiers
+send `AuditDownloadRequestV1` to this Task Builder only (its ingress from the
+Hub's service descriptor), and only this Task Builder may submit
+`MsgResolveMaterialDispute` for the task. A Task Builder that does not hold the
+object refuses a download with `FAILED_PRECONDITION` naming the holder rather
+than ruling it unavailable. An empty value (a lock written before the field
+existed) means any selected Task Builder.
 
 ## Signed messages
 
