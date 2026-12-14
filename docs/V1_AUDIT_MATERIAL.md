@@ -89,16 +89,18 @@ A Verifier that cannot use the locked material reports it with
   goes to the reference group at once (`REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID`);
   no re-check by the Task Builder. If the reference group then concludes
   `PASS`, a non-reference reporter is charged one miss. In the reference stage
-  the report is only recorded. Only an excuse that already held when the
-  report was made (backlog pause, lost coverage, infrastructure ruling, a
-  paused outage clock) spares a false one, besides an outage extension used
-  by the audit or an infrastructure ruling; the reporter keeps its in-flight
-  slot until the reference group concludes.
+  the report is only recorded. A false one is spared only by an
+  infrastructure ruling, an outage clock already paused when it was made, or
+  an outage extension used by the audit; a backlog pause is no excuse. The
+  reporter keeps its in-flight slot until the task concludes.
 - A seat's accepted commit withdraws its own open report. A ruling that the
   material is corrupt freezes the panel until the re-upload is locked; the
-  seats then get a fresh commit window. A ruling in the reference stage may
-  answer a panel-stage report whose miss was deferred. Each holder's
-  false-report rulings and reports left unruled at the conclusion are counted
+  seats then get a fresh commit window. The open reports on a recalled material are void.
+  A ruling in the reference stage may answer a panel-stage report whose miss
+  was deferred. Each holder's
+  false-report rulings and reports left unruled at the conclusion (on the
+  final material, made at least `builder_silent_outage_threshold_blocks`
+  before it) are counted
   (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
   `holder_builder` no ruling is accepted.
 
