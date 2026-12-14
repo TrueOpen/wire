@@ -1,0 +1,302 @@
+{
+ "added_tokens": [
+  {
+   "content": "<|endoftext|>",
+   "id": 151643,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|im_start|>",
+   "id": 151644,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|im_end|>",
+   "id": 151645,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|object_ref_start|>",
+   "id": 151646,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|object_ref_end|>",
+   "id": 151647,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|box_start|>",
+   "id": 151648,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|box_end|>",
+   "id": 151649,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|quad_start|>",
+   "id": 151650,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|quad_end|>",
+   "id": 151651,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|vision_start|>",
+   "id": 151652,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|vision_end|>",
+   "id": 151653,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|vision_pad|>",
+   "id": 151654,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|image_pad|>",
+   "id": 151655,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<|video_pad|>",
+   "id": 151656,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": true
+  },
+  {
+   "content": "<tool_call>",
+   "id": 151657,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "</tool_call>",
+   "id": 151658,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|fim_prefix|>",
+   "id": 151659,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|fim_middle|>",
+   "id": 151660,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|fim_suffix|>",
+   "id": 151661,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|fim_pad|>",
+   "id": 151662,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|repo_name|>",
+   "id": 151663,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  },
+  {
+   "content": "<|file_sep|>",
+   "id": 151664,
+   "lstrip": false,
+   "normalized": false,
+   "rstrip": false,
+   "single_word": false,
+   "special": false
+  }
+ ],
+ "decoder": {
+  "add_prefix_space": false,
+  "trim_offsets": false,
+  "type": "ByteLevel",
+  "use_regex": false
+ },
+ "model": {
+  "type": "BPE",
+  "vocab": {
+   "!": 0,
+   "(a": 2877,
+   "):Ċ": 982,
+   ",": 11,
+   ".": 13,
+   ".Ċ": 624,
+   "2": 17,
+   "4": 19,
+   "6": 21,
+   "7": 22,
+   ":": 25,
+   "</": 522,
+   "<th": 13708,
+   ">Ċ": 397,
+   ">ĊĊ": 1339,
+   "Emoji": 92731,
+   "Hello": 9707,
+   "Let": 10061,
+   "abs": 3435,
+   "ade": 1021,
+   "def": 750,
+   "ink": 766,
+   "new": 931,
+   "think": 26865,
+   "ve": 586,
+   "ãĢĤ": 1773,
+   "ä¸ĸçķĮ": 99489,
+   "ä»Ĭå¤©": 100644,
+   "ä½łå¥½": 108386,
+   "å¤©æ°Ķ": 104307,
+   "å¾Īå¥½": 101243,
+   "ï¼Į": 3837,
+   "ðŁĶ¥": 144670,
+   "ĉt": 3244,
+   "Ċ": 198,
+   "Ġ": 220,
+   "Ġ*": 353,
+   "Ġ+": 488,
+   "ĠThe": 576,
+   "Ġa": 264,
+   "Ġadd": 912,
+   "Ġand": 323,
+   "Ġanswer": 4226,
+   "Ġb": 293,
+   "ĠcafÃ©": 51950,
+   "Ġcompute": 12564,
+   "ĠfaÃ§": 94872,
+   "Ġis": 374,
+   "Ġleading": 6388,
+   "Ġlines": 5128,
+   "Ġme": 752,
+   "ĠnaÃ¯": 94880,
+   "Ġreturn": 470,
+   "Ġspaces": 12621,
+   "Ġtest": 1273,
+   "Ġworld": 1879,
+   "ĠðŁ": 11162,
+   "ĠĠ": 256,
+   "ĠĠĠ": 262,
+   "Ģ": 222,
+   "ļ": 248
+  }
+ },
+ "normalizer": {
+  "type": "NFC"
+ },
+ "post_processor": {
+  "add_prefix_space": false,
+  "trim_offsets": false,
+  "type": "ByteLevel",
+  "use_regex": false
+ },
+ "pre_tokenizer": {
+  "pretokenizers": [
+   {
+    "behavior": "Isolated",
+    "invert": false,
+    "pattern": {
+     "Regex": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+    },
+    "type": "Split"
+   },
+   {
+    "add_prefix_space": false,
+    "trim_offsets": false,
+    "type": "ByteLevel",
+    "use_regex": false
+   }
+  ],
+  "type": "Sequence"
+ }
+}
