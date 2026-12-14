@@ -601,6 +601,14 @@ type BillingTemplateSpecV1 struct {
 	UncoveredToolCallTemplate bool
 	// MaxTokensPerImage overrides DefaultMaxTokensPerImage (4096) for VLM multimodal input bounds.
 	MaxTokensPerImage uint64
+	// ImageTokenAlgorithm declares how this model turns one image into prompt tokens (D5 round 3
+	// new 3): ImageTokensMaxPatchOrCeiling (the default, also when empty), ImageTokensFixed
+	// (ImageFixedTokens per image, e.g. LLaVA 576), ImageTokensTiles (ImageMaxTiles x
+	// ImageTokensPerTile per image, e.g. InternVL) or ImageTokensPatch (the request's patch_tokens).
+	ImageTokenAlgorithm string
+	ImageFixedTokens    uint64
+	ImageMaxTiles       uint64
+	ImageTokensPerTile  uint64
 	// RuleVersion enters TRUEOPEN_BILLING_ATTEST_V2 (defaults to DefaultBillingRuleVersion when 0; must be > 0).
 	RuleVersion uint32
 }
@@ -1103,14 +1111,61 @@ type PromptTokensUpperBoundInput struct {
 	// HasTemplateSpec is false when the Builder holds no vocabulary/template spec for the
 	// profile: the bound cannot be trusted, so the result is RULE_UNCOVERED.
 	HasTemplateSpec bool
-	// ImagePatchTokens is the sum of the patch_tokens the request states for its images; each of
-	// the ImageCount images counted here carries its own count. ImagesWithoutPatchTokens are added
-	// at MaxTokensPerImage (the model's per-image ceiling) each.
-	ImagePatchTokens         uint64
-	ImagesWithoutPatchTokens uint64
+	// Images holds one entry per image in the request: the patch_tokens the request states for it,
+	// or 0 when it states none. Each image is allowed ImageTokenAllowance(Spec, entry).
+	Images []uint64
+	// Spec supplies the model's image token algorithm and per-image ceiling (nil: defaults).
+	Spec *BillingTemplateSpecV1
 	// UncountedMedia is true when the input references video or audio whose token count the
 	// Builder cannot bound: RULE_UNCOVERED.
 	UncountedMedia bool
+}
+
+// Image token algorithms a BillingTemplateSpecV1 may declare.
+const (
+	ImageTokensMaxPatchOrCeiling = "max_patch_or_ceiling"
+	ImageTokensFixed             = "fixed"
+	ImageTokensTiles             = "tiles"
+	ImageTokensPatch             = "patch"
+)
+
+// ImageTokenAllowance is the prompt tokens one image may account for under spec's declared image
+// token algorithm; statedPatchTokens is the request's patch_tokens for it (0 when unstated). The
+// default (no or unknown algorithm) is max(patch_tokens, per-image ceiling), the ceiling being the
+// spec's MaxTokensPerImage or DefaultMaxTokensPerImage: a model counting more tokens per image
+// than the gateway's Qwen-style patch formula (LLaVA's fixed 576, InternVL's tiles) is never
+// read as over-reporting.
+func ImageTokenAllowance(spec *BillingTemplateSpecV1, statedPatchTokens uint64) uint64 {
+	ceiling := DefaultMaxTokensPerImage
+	algo := ""
+	if spec != nil {
+		if spec.MaxTokensPerImage > 0 {
+			ceiling = spec.MaxTokensPerImage
+		}
+		algo = strings.ToLower(strings.TrimSpace(spec.ImageTokenAlgorithm))
+	}
+	switch algo {
+	case ImageTokensFixed:
+		if spec.ImageFixedTokens > 0 {
+			return spec.ImageFixedTokens
+		}
+		return ceiling
+	case ImageTokensTiles:
+		if spec.ImageMaxTiles > 0 && spec.ImageTokensPerTile > 0 {
+			return satMulU64(spec.ImageMaxTiles, spec.ImageTokensPerTile)
+		}
+		return ceiling
+	case ImageTokensPatch:
+		if statedPatchTokens > 0 {
+			return statedPatchTokens
+		}
+		return ceiling
+	default:
+		if statedPatchTokens > ceiling {
+			return statedPatchTokens
+		}
+		return ceiling
+	}
 }
 
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported
@@ -1177,13 +1232,15 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 	if perImg == 0 {
 		perImg = DefaultMaxTokensPerImage
 	}
-	multimodalExtra := satAddU64(satMulU64(in.ImageCount, perImg),
-		satAddU64(in.ImagePatchTokens, satMulU64(in.ImagesWithoutPatchTokens, perImg)))
+	multimodalExtra := satMulU64(in.ImageCount, perImg)
+	for _, stated := range in.Images {
+		multimodalExtra = satAddU64(multimodalExtra, ImageTokenAllowance(in.Spec, stated))
+	}
 	upper := satAddU64(satAddU64(in.CanonicalPromptBytes, overhead), multimodalExtra)
 	if in.MaxContextTokens > 0 && upper > in.MaxContextTokens {
 		upper = in.MaxContextTokens
 	}
-	if (in.CanonicalPromptBytes > 0 || in.ImageCount > 0 || in.ImagePatchTokens > 0 || in.ImagesWithoutPatchTokens > 0) && in.ReportedPromptTokens == 0 {
+	if (in.CanonicalPromptBytes > 0 || in.ImageCount > 0 || len(in.Images) > 0) && in.ReportedPromptTokens == 0 {
 		return PromptTokensCheckResult{
 			Verified:              false,
 			UpperBound:            upper,
