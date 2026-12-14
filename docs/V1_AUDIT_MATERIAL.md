@@ -1,0 +1,71 @@
+# V1 audit material (C4)
+
+The encrypted material a Worker uploads for a sampled V1 task, the receipt a
+Task Builder signs for it, and the signed requests of the material plane.
+Go reference: package `auditmaterial`; vectors: `testdata/v1/task/audit_material_v1.json`
+(this page's constructions) and `testdata/v1/task/dispatch_v1.json` (the five
+signed messages).
+
+## Per-object key and fingerprint
+
+A fresh `K_obj` (32 bytes) and `IV_0` (12 bytes) per task and phase.
+
+    key_fingerprint = SHA256(ascii("TRUEOPEN_C4_AUDIT_KEY_FP_V1") || chain_id || task_id || K_obj || IV_0)
+
+Plain concatenation, not `H_FIELDS_V1`: it is unambiguous because `chain_id`
+(UTF-8) is the only variable-length part and everything after it has a fixed
+length (32 + 32 + 12 bytes). The domain registry cannot list it (its framings
+are `H_V1`, `H_FIELDS_V1` and the Merkle/MMR roots), so this page is its
+registration. The fingerprint is signed in `SignedMaterialReceiptV1.audit_key_fingerprint`
+and stored on chain in `MaterialLockState.key_fingerprint`; the chain only compares it.
+
+## Envelope
+
+The plaintext (a zstd-compressed tar stream, see `auditmaterial.Pack`) is cut
+into chunks of 4 MiB (the last chunk may be shorter; an empty plaintext is one
+empty chunk). Chunk `i` is sealed with AES-256-GCM:
+
+    chunk_nonce(i) = IV_0 with its last four bytes XORed with uint32_be(i)
+    chunk_aad(i)   = ascii("TRUEOPEN_C4_AEAD_V1") || chain_id || task_id || uint32_be(i)
+
+The envelope is the concatenation of the sealed chunks (each 16 bytes longer
+than its plaintext). Its SHA-256 is the bundle hash the chain locks. The chunk
+layout follows from the envelope length alone.
+
+## The five checks
+
+1. envelope length and SHA-256 equal the declared (or locked) values, and every
+   chunk authenticates; 2. the container unpacks and `input.bin` equals the order
+   input; 3. `output.bin` equals the receipt output (media outputs) or the
+   output reference checks; 4. text / ASR evidence roots recompute to the
+   receipt's required evidence commitments; 5. step-sample evidence recomputes.
+   A Verifier that downloads the material compares the envelope hash with the
+   chain's locked hash and then runs the same checks against the chain's input
+   hash, output hash and evidence commitments before it uses the material.
+   For a text task the Verifier takes the output from the token ids the
+   evidence roots commit to, never from `output.bin`: `output.bin` is the
+   streamed text the Worker delivered, and the chain's output digest of a
+   streamed task is the stream root, not a hash of those bytes.
+
+## Where the material is held
+
+`MaterialLockState.holder_builder` (field 19) is the operator address of the
+Task Builder that holds the locked object: the submitter's Task Builder of the
+`MsgBatchAttestMaterialReceipts` item that locked it, or the
+`builder_operator_address` of the self-rescued `SignedMaterialReceiptV1`. A
+later lock (the re-upload) replaces it; a NOOP replay leaves it. Verifiers
+send `AuditDownloadRequestV1` to this Task Builder only (its ingress from the
+Hub's service descriptor), and only this Task Builder may submit
+`MsgResolveMaterialDispute` for the task. A Task Builder that does not hold the
+object refuses a download with `FAILED_PRECONDITION` naming the holder rather
+than ruling it unavailable. An empty value (a lock written before the field
+existed) means any selected Task Builder.
+
+## Signed messages
+
+`task.v1.SignedMaterialReceiptV1` (`TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1`) and the
+four requests `nexus.v1.AuditUploadTicketRequestV1`,
+`nexus.v1.AuditUploadConfirmRequestV1`, `nexus.v1.AuditDownloadRequestV1`,
+`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`) are signed over
+the canonical projection of every field but the signature, in field-number
+order (`dispatch.SigningDigest`).

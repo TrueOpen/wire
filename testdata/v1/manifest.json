@@ -180,8 +180,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 155604,
-      "sha256": "8dcac46625034a40d555d699f3ddb266fe789406e1a2c9e304b556b0e6b974ff"
+      "bytes": 170586,
+      "sha256": "e552ec7dc5c75749a19108afb54e46ce4ff57935afcb0b4879eb9966a3f3eb5f"
     },
     {
       "path": "task/node_inventory_v1.json",
@@ -524,6 +524,13 @@
       "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
       "bytes": 40643,
       "sha256": "29de6479d43dfdfb8593d9feb756feb5c57878828af213dba6fb9bec5463deaf"
+    },
+    {
+      "path": "task/audit_material_v1.json",
+      "origin": "wire",
+      "contract_section": "V1 audit material (C4): key fingerprint, chunk AAD and nonce, AES-256-GCM envelope; docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 2572,
+      "sha256": "8017fca7519a1a7fc7a94ea3d2c2fca3fe77d9315b9924726f974598f4eea1a1"
     }
   ]
 }

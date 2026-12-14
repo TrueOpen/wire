@@ -54,6 +54,46 @@ fast-track and multimodal MediaCAS primitives (see
   (`alg=0x02`) constants/helpers, `IVC4` / `ASR1` RFC 6962 Merkle helpers, and
   deterministic cross-language golden vectors.
 
+### Inline offer input (`nexus.v1.DispatchOfferV1`, `dispatch`)
+
+- Add `DispatchOfferV1.inline_input` (3, bytes): a Builder may send the input of
+  a `TEXT_GENERATION` or `CHAT` order with the offer, so the Worker starts
+  without the post-accept input request and response. Field 4 and the name
+  `inline_input_media_type` are reserved (an unreleased draft used them). No
+  signing preimage changes; an offer without the field is byte for byte the
+  offer of earlier releases.
+- **A decoder built before this release refuses an offer that carries the
+  field** (strict decode, unknown field 3): its stream ends and the ticket times
+  out against the Worker. The field is therefore negotiated per stream and off
+  by default. A Cortex declares it on the `DispatchStream` call with the HTTP
+  request header `Trueopen-Dispatch-Inline-Input-Max-Bytes: <bytes>`
+  (`dispatch.InlineInputCapabilityHeader`, `ParseInlineInputCapability`,
+  `FormatInlineInputCapability`); a Builder sends `inline_input` only on a
+  stream that declared it and never above the declared count. A Builder that
+  does not know the header ignores it.
+- **Upgrade order and switches.** wire first; then every Cortex (setting
+  `dispatch.inline_input_max_bytes`, default 0 = declare nothing); the Builder
+  last (`dispatch.inline_input_max_bytes`, default 0 = send nothing;
+  recommended 262144). Turning either side to 0 turns the feature off. No step
+  breaks a peer that was not upgraded: an un-upgraded Cortex declares nothing
+  and gets the earlier offer bytes; an un-upgraded Builder ignores the header.
+- Bounds: `dispatch.MaxInlineInputBytes` = 524288 (protocol ceiling, enforced by
+  the strict decoder), `dispatch.RecommendedInlineInputMaxBytes` = 262144. The
+  frame bound is unchanged (`MaxMessageBytes`); an inline offer fits it.
+  `dispatch.InlineInputTaskType` names the order types that may carry it and
+  `dispatch.VerifyInlineOfferInput` checks the bytes against `input_hash` and
+  `input_size_bytes`.
+- **Who sees a prompt changes.** With inline input, the plaintext of a text
+  order reaches every declared Worker the order is offered to (normally the
+  first candidate; after an accept timeout or a reject, the next one too), not
+  only the Worker whose accept the Builder took. Image, video, speech and
+  multimodal inputs are never sent inline.
+- A Builder answers a late accept of an inline ticket with a `DispatchRevokeV1`
+  (`reason` `RBF`, the registry's only value) so the Worker stops the inference
+  it started and returns the slot. `DispatchRevokeV1` and its registry are
+  unchanged.
+- See `docs/PHASE1_CONTRACT.md`, "Inline offer input".
+
 ### Worker bond against the order (`hub.v1`)
 
 - Add `ServiceParamsV1.worker_bond_order_value_multiple` (29). With k > 0 a
