@@ -663,6 +663,13 @@ message MsgSubmitReferenceVerdict {
   uint64 verified_billing_units = 7;
   // Digest of the reference group's evidence package, kept off chain.
   bytes evidence_digest = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // The reference Verifier recomputed the canonical billing digest from the
+  // material and found that it does not match the Task Builder's attested
+  // digest (CHAINFIX1, C6 clue). When false, every non-reference seat that
+  // revealed a digest clue (BILLING_CHECK_VERDICT_V1_DIGEST_CLUE_REFER_ARB) is
+  // charged one miss and not paid, unless an infrastructure fault or a paused
+  // outage clock excuses it. May be true only on a SUSPECTED_MISMATCH task.
+  bool digest_mismatch_confirmed = 9;
 }
 
 // MsgSubmitReferenceVerdictResponse reports the conclusion.
