@@ -531,6 +531,41 @@
       "contract_section": "V1 audit material (C4): key fingerprint, chunk AAD and nonce, AES-256-GCM envelope; docs/V1_AUDIT_MATERIAL.md",
       "bytes": 2572,
       "sha256": "8017fca7519a1a7fc7a94ea3d2c2fca3fe77d9315b9924726f974598f4eea1a1"
+    },
+    {
+      "path": "task/v1_panel_reveal_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 panel reveal vectors computed by the Task Keeper: value root, schema_version 4 result signing digest and result commitment (C3, off-chain wiring package C)",
+      "bytes": 12084,
+      "sha256": "da6a2c14d4717655804651bdad5d4f17ec8ab85b87dde9d24dc3dab52b3f20ba"
+    },
+    {
+      "path": "task/v1_verifier_billing_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 Verifier billing verdict, prompt token and audio duration tolerance vectors (C6 N-11, off-chain wiring package C)",
+      "bytes": 5778,
+      "sha256": "3cfb258d3a15a5ba5abeeda3fa076da3084542724ea4a6c3c53b94ca59eda024"
+    },
+    {
+      "path": "task/v1_step_sample_positions_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 step-sampled recompute position draw (TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1, plain SHA-256), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 2027,
+      "sha256": "62e93b55a089b553c5ddb78b9ebcde94481959979336f3aee7ddb9017b2c5951"
+    },
+    {
+      "path": "task/v1_material_text_evidence_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 audit material checks, items 2 and 4 of a text bundle (Verifier and holding Task Builder answer alike), docs/V1_AUDIT_MATERIAL.md \"The five checks\"",
+      "bytes": 54044,
+      "sha256": "d1a9705d1751477b3f65e0bb54e65d545ee9a5dc301de4a91039384d98954d94"
+    },
+    {
+      "path": "task/v1_chat_template_render_v1.json",
+      "origin": "wire",
+      "contract_section": "Real chat template renders (Qwen3, Llama 3.1, Llama 3.2) on two dates; a time-dependent template must not be registered and rendered bytes never convict in the V1 billing check (dispatch.ChatTemplateTimeDependent), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 4295,
+      "sha256": "c47351a245c44a58cec61b2c3130c73f4fd7265e50c404a932798b68395b7af2"
     }
   ]
 }

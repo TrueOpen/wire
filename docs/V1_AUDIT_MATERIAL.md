@@ -46,6 +46,15 @@ layout follows from the envelope length alone.
    evidence roots commit to, never from `output.bin`: `output.bin` is the
    streamed text the Worker delivered, and the chain's output digest of a
    streamed task is the stream root, not a hash of those bytes.
+   A Verifier's billing check re-renders input.bin with the profile's chat
+   template; a rendering that differs from the Worker's committed input ids
+   is sent to the reference group, never judged a mismatch, and a profile
+   must not register a template that reads the clock
+   (`dispatch.ChatTemplateTimeDependent`; real Qwen3 and Llama 3.x renders
+   in `testdata/v1/task/v1_chat_template_render_v1.json`).
+   Vectors of items 2 and 4 on a text bundle, which a Verifier and the
+   holding Task Builder must answer alike:
+   `testdata/v1/task/v1_material_text_evidence_v1.json`.
 
 ## Where the material is held
 
@@ -103,6 +112,40 @@ A Verifier that cannot use the locked material reports it with
   before it) are counted
   (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
   `holder_builder` no ruling is accepted.
+
+## Step-sampled recompute (V1 panel)
+
+A V1 panel judges an image, video or speech generation task by step slots
+(`ModelAuditConfigState.step_slot_thresholds`). Every Verifier of the task
+(the seats and the reference Verifiers) checks the **same** raw positions,
+drawn from the panel's `step_seed`, a random value the chain records when the
+material is locked (that is, after the Worker generated and uploaded it), so
+the Worker cannot know them in advance and the panel's deviation and
+wrong-vote rules compare like with like:
+
+```
+d  = SHA-256(ascii("TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1") || step_seed || task_id)
+p0 = uint64_be(d[0:8]),  p1 = uint64_be(d[8:16])
+```
+
+- `step_seed` is 32 non-zero bytes read from the panel (`V1AuditMaterialViewV1.panel`);
+  `task_id` is 32 bytes. It is a plain SHA-256 over the concatenation, not an
+  `H_FIELDS_V1` frame.
+- The raw positions map to steps as in `ANCHOR_DIFFUSION_STEP_SAMPLING_V1`
+  (`half = steps/2`, `s0 = p0 mod half`, `s1 = half + p1 mod (steps - half)`).
+  A speech checker does not map them to steps.
+- The step checker judges the positions on the bundle's `input.bin`,
+  `output.bin` and `anchor-opening.ivo`. Its verdicts become the reveal's
+  primary metric slots (`proof_verdict.primary_metrics_fp_1e6`,
+  `metric_summary` empty): slot `i` takes position `i` (any further slot the
+  last position), `0` for an explicit PASS and `1000000` otherwise when the
+  checker's overall verdict is REJECT; when the overall verdict is REJECT and
+  no slot came out at `1000000`, every slot is `1000000`. A model's
+  `step_slot_thresholds` are set with `pass_max < 1000000 <= hard_reject_min`.
+- No step-sampled profile takes V1 audits before the chain records
+  `step_seed`.
+- Vectors: `testdata/v1/task/v1_step_sample_positions_v1.json`; shared code
+  `dispatch.V1StepSamplePositions`.
 
 ## Manual outage declarations
 

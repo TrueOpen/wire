@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### V1 off-chain wiring, package C: the Verifier's shared rules (`dispatch`, testdata)
+
+- `dispatch.V1PanelValueRoot` (`TRUEOPEN_V1_PANEL_RESULT_V1`, from the metric
+  summary digest) and the V1 Verifier billing rules moved from node
+  `x/task/types/v1_billing.go`: `EvaluateV1VerifierBillingCheck`,
+  `InputTokensWithinV1AuditTolerance`, `AudioDurationWithinHeaderTolerance`
+  (`dispatch/v1_panel_verifier.go`). No proto, domain or field changes.
+- New vectors, computed by the Task Keeper: `task/v1_panel_reveal_v1.json`
+  (value root, schema_version 4 result signing digest framing fields 21 and
+  22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
+  The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
+- `dispatch.ChatTemplateTimeDependent` and real chat template render vectors
+  (Qwen3, Llama 3.1, Llama 3.2 on two dates), `task/v1_chat_template_render_v1.json`:
+  a template that reads the clock must not be registered, and rendered bytes
+  never convict in the V1 billing check.
+- Shared vectors of the V1 audit material checks on a text bundle (items 2
+  and 4: input, token and value evidence against the receipt's commitments),
+  `task/v1_material_text_evidence_v1.json`, so a Verifier and the holding
+  Task Builder reach the same pass/fail and item.
+- Step-sampled recompute of a V1 panel (`docs/V1_AUDIT_MATERIAL.md`): every
+  Verifier of a task checks the same raw positions, drawn with the plain
+  SHA-256 prefix `TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1` over the panel's
+  `step_seed` (recorded on chain at the material lock) and the task id
+  (`dispatch.V1StepSamplePositions`, vectors
+  `task/v1_step_sample_positions_v1.json`); PASS/REJECT map to slot values
+  0 / 1000000, an overall REJECT never maps to all zero.
 ### CHAINFIX1: operator environment class query and the panel step seed (`task.v1`)
 
 - `hub.v1.MsgWithdrawModelSupport` (1-3) / `MsgWithdrawModelSupportResponse`
@@ -38,8 +64,10 @@
   index.
 - `V1PanelAssignmentState` 31-33 (`step_seed`, `step_seed_height`,
   `step_seed_degraded`): the seed of the step-sampled positions shared by
-  every Verifier and reference Verifier of a task, drawn once at the first
-  material lock and kept across re-uploads.
+  every Verifier and reference Verifier of a step-sampled task, drawn after
+  the first material lock from the first two distinct proposers' beacons
+  (the audit draw's rule, anchored at the lock), kept across re-uploads. The
+  panel waits for it with its material locked.
 
 ### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
 
