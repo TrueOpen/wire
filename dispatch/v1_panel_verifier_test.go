@@ -199,28 +199,30 @@ func TestV1StepSamplePositionsVectors(t *testing.T) {
 	}
 	var file struct {
 		Vectors []struct {
-			Name     string `json:"name"`
-			Seed     string `json:"height_seed_hex"`
-			Task     string `json:"task_id_hex"`
-			Verifier string `json:"verifier_operator_address"`
-			P0       uint64 `json:"p0,string"`
-			P1       uint64 `json:"p1,string"`
+			Name string `json:"name"`
+			Seed string `json:"step_seed_hex"`
+			Task string `json:"task_id_hex"`
+			P0   uint64 `json:"p0,string"`
+			P1   uint64 `json:"p1,string"`
 		} `json:"vectors"`
 	}
 	if err := json.Unmarshal(raw, &file); err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Vectors) < 5 {
+	if len(file.Vectors) < 4 {
 		t.Fatal("too few vectors")
 	}
 	for _, v := range file.Vectors {
 		seed, _ := hex.DecodeString(v.Seed)
-		got, err := V1StepSamplePositions(seed, decodeHex32(t, v.Task), v.Verifier)
-		if err != nil || got != [2]uint64{v.P0, v.P1} {
+		got, err := V1StepSamplePositions(seed, decodeHex32(t, v.Task))
+		if err != nil || got != [V1StepSamplePositionsCount]uint64{v.P0, v.P1} {
 			t.Fatalf("%s: %v %v, vector %d %d", v.Name, got, err, v.P0, v.P1)
 		}
 	}
-	if _, err := V1StepSamplePositions(make([]byte, 31), [32]byte{}, file.Vectors[0].Verifier); err == nil {
+	if _, err := V1StepSamplePositions(make([]byte, 31), [32]byte{1}); err == nil {
 		t.Fatal("a short seed must be refused")
+	}
+	if _, err := V1StepSamplePositions(make([]byte, 32), [32]byte{1}); err == nil {
+		t.Fatal("a zero seed must be refused")
 	}
 }

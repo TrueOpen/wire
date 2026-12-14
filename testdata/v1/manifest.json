@@ -550,8 +550,8 @@
       "path": "task/v1_step_sample_positions_v1.json",
       "origin": "wire",
       "contract_section": "Public V1 step-sampled recompute position draw (TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1, plain SHA-256), docs/V1_AUDIT_MATERIAL.md",
-      "bytes": 3106,
-      "sha256": "a73bfbf65bd3bf179b5b4288c26202c5ebaed07ded54b3188c0d45e463fa6c77"
+      "bytes": 2027,
+      "sha256": "62e93b55a089b553c5ddb78b9ebcde94481959979336f3aee7ddb9017b2c5951"
     }
   ]
 }

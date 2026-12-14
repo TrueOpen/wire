@@ -107,31 +107,34 @@ A Verifier that cannot use the locked material reports it with
 ## Step-sampled recompute (V1 panel)
 
 A V1 panel judges an image, video or speech generation task by step slots
-(`ModelAuditConfigState.step_slot_thresholds`). There is no on-chain draw of
-the steps a Verifier checks: each Verifier (a seat or a reference Verifier)
-draws its own two raw positions, after the material is locked, from the draw
-seed of the task's anchor height, which the Worker cannot know when it
-generates:
+(`ModelAuditConfigState.step_slot_thresholds`). Every Verifier of the task
+(the seats and the reference Verifiers) checks the **same** raw positions,
+drawn from the panel's `step_seed`, a random value the chain records when the
+material is locked (that is, after the Worker generated and uploaded it), so
+the Worker cannot know them in advance and the panel's deviation and
+wrong-vote rules compare like with like:
 
 ```
-d  = SHA-256(ascii("TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1") || height_seed || task_id || verifier_raw20)
+d  = SHA-256(ascii("TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1") || step_seed || task_id)
 p0 = uint64_be(d[0:8]),  p1 = uint64_be(d[8:16])
 ```
 
-- `height_seed` is `DrawHeightSeedState.height_seed` (32 bytes) of
-  `V1AuditMaterialViewV1.anchor_height` (`Query/V1DrawHeightSeed`);
-  `task_id` is 32 bytes; `verifier_raw20` is the Verifier's operator address
-  decoded to its 20 raw bytes. It is a plain SHA-256 over the concatenation,
-  not an `H_FIELDS_V1` frame.
+- `step_seed` is 32 non-zero bytes read from the panel (`V1AuditMaterialViewV1.panel`);
+  `task_id` is 32 bytes. It is a plain SHA-256 over the concatenation, not an
+  `H_FIELDS_V1` frame.
 - The raw positions map to steps as in `ANCHOR_DIFFUSION_STEP_SAMPLING_V1`
   (`half = steps/2`, `s0 = p0 mod half`, `s1 = half + p1 mod (steps - half)`).
   A speech checker does not map them to steps.
-- The step checker judges the two positions on the bundle's `input.bin`,
-  `output.bin` and `anchor-opening.ivo`. Its per-position verdict becomes
-  the reveal's primary metric slots (`proof_verdict.primary_metrics_fp_1e6`,
-  `metric_summary` empty): `0` for PASS, `1000000` for REJECT. Slot `i` takes
-  position `i`; any further slot takes the last position. A model's
+- The step checker judges the positions on the bundle's `input.bin`,
+  `output.bin` and `anchor-opening.ivo`. Its verdicts become the reveal's
+  primary metric slots (`proof_verdict.primary_metrics_fp_1e6`,
+  `metric_summary` empty): slot `i` takes position `i` (any further slot the
+  last position), `0` for an explicit PASS and `1000000` otherwise when the
+  checker's overall verdict is REJECT; when the overall verdict is REJECT and
+  no slot came out at `1000000`, every slot is `1000000`. A model's
   `step_slot_thresholds` are set with `pass_max < 1000000 <= hard_reject_min`.
+- No step-sampled profile takes V1 audits before the chain records
+  `step_seed`.
 - Vectors: `testdata/v1/task/v1_step_sample_positions_v1.json`; shared code
   `dispatch.V1StepSamplePositions`.
 

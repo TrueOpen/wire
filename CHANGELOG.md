@@ -13,12 +13,13 @@
   (value root, schema_version 4 result signing digest framing fields 21 and
   22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
   The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
-- Step-sampled recompute of a V1 panel (`docs/V1_AUDIT_MATERIAL.md`): each
-  Verifier draws its two raw positions with the plain SHA-256 prefix
-  `TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1` over the anchor height's draw seed,
-  the task id and its raw20 address (`dispatch.V1StepSamplePositions`,
-  vectors `task/v1_step_sample_positions_v1.json`); per-position PASS/REJECT
-  maps to slot values 0 / 1000000.
+- Step-sampled recompute of a V1 panel (`docs/V1_AUDIT_MATERIAL.md`): every
+  Verifier of a task checks the same raw positions, drawn with the plain
+  SHA-256 prefix `TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1` over the panel's
+  `step_seed` (recorded on chain at the material lock) and the task id
+  (`dispatch.V1StepSamplePositions`, vectors
+  `task/v1_step_sample_positions_v1.json`); PASS/REJECT map to slot values
+  0 / 1000000, an overall REJECT never maps to all zero.
 
 ### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
 
