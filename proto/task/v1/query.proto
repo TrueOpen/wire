@@ -241,6 +241,12 @@ service Query {
   rpc V1OutageClock(QueryV1OutageClockRequest) returns (QueryV1OutageClockResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/v1_outage_clock";
   }
+
+  // V1MaterialHolderStats returns a holding Task Builder's false-report
+  // rulings and unruled material reports (wiring package B).
+  rpc V1MaterialHolderStats(QueryV1MaterialHolderStatsRequest) returns (QueryV1MaterialHolderStatsResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/v1_material_holder_stats/{holder_builder}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or
