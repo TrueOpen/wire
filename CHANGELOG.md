@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### CHAINFIX1: operator environment class query and the panel step seed (`task.v1`)
+
+- Query `OperatorEnvClass` (`GET /TrueOpen/task/v1/operator_env_class/{operator_address}`,
+  optional `model_id`): `QueryOperatorEnvClassRequest` 1-2,
+  `QueryOperatorEnvClassResponse` 1-4 (`declared`, `state`, `height`,
+  `allowed_for_model`). The chain keeps one class per operator.
+- Query `V1DispatchPauses` (`GET /TrueOpen/task/v1/v1_dispatch_pauses`,
+  optional `model_id`): `QueryV1DispatchPausesRequest` 1,
+  `V1DispatchPauseEntryV1` 1-5, `QueryV1DispatchPausesResponse` 1-3. Lists
+  the (model, environment class) dispatch pauses in force with reason and
+  start height, for a dispatcher's start-up reconciliation.
+- Queries for the Verifier (package C): `V1VerifierTasks`
+  (`QueryV1VerifierTasksRequest` 1-2, `V1VerifierTaskEntryV1` 1-4,
+  `QueryV1VerifierTasksResponse` 1-3), `V1PanelVote`
+  (`QueryV1PanelVoteRequest` 1-2, `QueryV1PanelVoteResponse` 1-2) and
+  `V1TaskBillingInputs` (`QueryV1TaskBillingInputsRequest` 1,
+  `QueryV1TaskBillingInputsResponse` 1-4).
+- Under the V1 protocol a SPEECH_TRANSCRIPTION or MULTIMODAL task is refused
+  at dispatch (`DISPATCH_REJECT_CODE_V1_MODEL_V1_AUDIT_UNSUPPORTED`), and a
+  model whose profiles accept one cannot set `v1_audit_material_supported`.
+- `MsgSubmitReferenceVerdict.digest_mismatch_confirmed = 9` and
+  `V1PanelVoteState.outage_paused_at_reveal = 19`: a reference verdict states
+  whether the attested billing digest really mismatches; when it does not, a
+  non-reference seat that revealed a digest clue is charged one miss. A digest
+  clue is revealable only on a SUSPECTED_MISMATCH task with an attested
+  digest.
+- `V1PanelAssignmentState` 31-33 (`step_seed`, `step_seed_height`,
+  `step_seed_degraded`): the seed of the step-sampled positions shared by
+  every Verifier and reference Verifier of a task, drawn once at the first
+  material lock and kept across re-uploads.
+
 ### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
 
 - `MsgReportDataUnavailable` on a V1 task: reason required, panel seat or
