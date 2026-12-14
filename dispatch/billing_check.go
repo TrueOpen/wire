@@ -1127,25 +1127,21 @@ type PromptTokensUpperBoundInput struct {
 	UncountedMedia bool
 	// ToolsPresent is true when the request carries tool definitions or tool-call history (tools,
 	// functions, assistant tool_calls, tool-role messages). Chat templates render these with a
-	// preamble and per-argument markup whose token cost has no fixed bound, so prompt_tokens above
-	// the bound are RULE_UNCOVERED, not an accusation -- up to the tool hard bound (ToolJSONBytes).
+	// preamble and per-argument markup whose token cost the byte bound does not cover, so the input
+	// side is checked against the looser tool hard bound instead (ToolJSONBytes).
 	ToolsPresent bool
 	// ToolJSONBytes is the raw byte length of the tool-related JSON in the order input (tool and
 	// function definitions, assistant tool_calls / function_call, tool-, function- and ipython-role
 	// messages, Responses function_call(_output) items); for an input the Builder only scanned for
-	// markers it is the whole input's byte length. With ToolsPresent, prompt_tokens above the bound
-	// but within the tool hard bound (bound + ToolJSONBytes + ToolHardBoundPreambleTokens) are
-	// RULE_UNCOVERED; above it they are SUSPECTED_MISMATCH (PromptOverToolHardBoundReason). The
+	// markers it is the whole input's byte length. With ToolsPresent, prompt_tokens within the tool
+	// hard bound (bound + ToolJSONBytes + ToolHardBoundPreambleTokens) verify the input side; above
+	// it they are SUSPECTED_MISMATCH (PromptOverToolHardBoundReason). The
 	// hard bound is deliberately loose: the payload bytes already count the tool JSON once, so it
 	// allows the tool JSON a second time (re-serialized definitions, per-argument markup) plus a
 	// fixed tool preamble on top of the profile's template allowance. It caps over-reporting on
 	// tool requests; it is not a tight bound.
 	ToolJSONBytes uint64
 }
-
-// PromptOverBoundWithToolsReason is the RULE_UNCOVERED reason for prompt_tokens above the bound of
-// a request carrying tool definitions or tool-call history, within the tool hard bound.
-const PromptOverBoundWithToolsReason = "prompt_tokens_over_bound_with_tools"
 
 // PromptOverToolHardBoundReason is the SUSPECTED_MISMATCH reason for prompt_tokens of a request
 // carrying tools above the tool hard bound: the upper bound plus the tool JSON's byte length plus
@@ -1228,7 +1224,7 @@ type PromptTokensCheckResult struct {
 	VerifiedPromptTokens uint64
 	UpperBound           uint64
 	// ToolHardBound is UpperBound + ToolJSONBytes + ToolHardBoundPreambleTokens, set when a request
-	// with tools exceeded UpperBound.
+	// with tools exceeded UpperBound (verified within it, suspected above it).
 	ToolHardBound         uint64
 	MultimodalExtraTokens uint64
 	Status                uint32
@@ -1304,8 +1300,11 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 		}
 	}
 	if in.ReportedPromptTokens > upper && in.ToolsPresent {
-		// D5 round 5 (new 4): tool rendering has no fixed bound, but it is loosely bounded by the
-		// tool JSON itself and a fixed tool preamble. Over that the report is still an accusation.
+		// D5 round 5 (new 4): tool rendering is loosely bounded by the tool JSON itself and a fixed
+		// tool preamble. Over that the report is an accusation. Within it the input side verifies
+		// (round 5, second revision): under V1 RULE_UNCOVERED means billing pending and a mandatory
+		// audit, tool requests are common, and prompt tokens are not priced, so over-reporting
+		// inside the hard bound has no fund effect and must not consume audit capacity.
 		hard := satAddU64(satAddU64(upper, in.ToolJSONBytes), ToolHardBoundPreambleTokens)
 		if in.ReportedPromptTokens > hard {
 			return PromptTokensCheckResult{
@@ -1319,13 +1318,13 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 			}
 		}
 		return PromptTokensCheckResult{
-			Verified:              false,
+			Verified:              true,
+			VerifiedPromptTokens:  in.ReportedPromptTokens,
 			UpperBound:            upper,
 			ToolHardBound:         hard,
 			MultimodalExtraTokens: multimodalExtra,
-			Status:                BillingCheckStatusPending,
-			AnomalyClass:          BillingAnomalyRuleUncovered,
-			Reason:                PromptOverBoundWithToolsReason,
+			Status:                BillingCheckStatusVerified,
+			AnomalyClass:          BillingAnomalyUnspecified,
 		}
 	}
 	if in.ReportedPromptTokens > upper {

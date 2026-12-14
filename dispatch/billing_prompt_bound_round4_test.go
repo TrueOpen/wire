@@ -39,10 +39,11 @@ func TestPromptTemplateOverheadFromSpec(t *testing.T) {
 	}
 }
 
-// Round 4 (TOKSPEC 1): over the bound, a request with tool definitions or tool-call history is
-// RULE_UNCOVERED (the template's tool rendering has no fixed bound); without tools it is still
-// suspected. Within the bound tools change nothing.
-func TestPromptOverBoundWithToolsIsRuleUncovered(t *testing.T) {
+// Round 4 (TOKSPEC 1), as revised in round 5: over the byte bound, a request with tool definitions
+// or tool-call history is checked against the tool hard bound and verifies within it (the template's
+// tool rendering is not covered by the byte bound); without tools it is still suspected. Within the
+// byte bound tools change nothing.
+func TestPromptOverBoundWithToolsVerifiesWithinHardBound(t *testing.T) {
 	base := PromptTokensUpperBoundInput{
 		HasCanonicalPromptBytes: true, CanonicalPromptBytes: 200, TemplateOverheadTokens: 64, HasTemplateSpec: true,
 	}
@@ -51,7 +52,7 @@ func TestPromptOverBoundWithToolsIsRuleUncovered(t *testing.T) {
 	over.ToolsPresent = true
 	over.ToolJSONBytes = 150 // round 5: within upper + tool JSON bytes
 	r := CheckPromptTokensUpperBoundWithOptions(over)
-	if r.Verified || r.Status != BillingCheckStatusPending || r.AnomalyClass != BillingAnomalyRuleUncovered || r.Reason != PromptOverBoundWithToolsReason {
+	if !r.Verified || r.VerifiedPromptTokens != 200+64+126 || r.Status != BillingCheckStatusVerified || r.AnomalyClass != BillingAnomalyUnspecified || r.Reason != "" {
 		t.Fatalf("over bound with tools: %+v", r)
 	}
 	over.ToolsPresent = false
