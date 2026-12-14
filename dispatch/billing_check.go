@@ -1134,11 +1134,12 @@ type PromptTokensUpperBoundInput struct {
 	// function definitions, assistant tool_calls / function_call, tool-, function- and ipython-role
 	// messages, Responses function_call(_output) items); for an input the Builder only scanned for
 	// markers it is the whole input's byte length. With ToolsPresent, prompt_tokens above the bound
-	// but within bound + ToolJSONBytes are RULE_UNCOVERED; above that they are SUSPECTED_MISMATCH
-	// (PromptOverToolHardBoundReason). The hard bound is deliberately loose: the payload bytes
-	// already count the tool JSON once, so it allows the tool JSON a second time on top of the
-	// profile's template allowance (the template's tool preamble, re-serialized definitions and
-	// per-argument markup). It caps over-reporting on tool requests; it is not a tight bound.
+	// but within the tool hard bound (bound + ToolJSONBytes + ToolHardBoundPreambleTokens) are
+	// RULE_UNCOVERED; above it they are SUSPECTED_MISMATCH (PromptOverToolHardBoundReason). The
+	// hard bound is deliberately loose: the payload bytes already count the tool JSON once, so it
+	// allows the tool JSON a second time (re-serialized definitions, per-argument markup) plus a
+	// fixed tool preamble on top of the profile's template allowance. It caps over-reporting on
+	// tool requests; it is not a tight bound.
 	ToolJSONBytes uint64
 }
 
@@ -1147,8 +1148,17 @@ type PromptTokensUpperBoundInput struct {
 const PromptOverBoundWithToolsReason = "prompt_tokens_over_bound_with_tools"
 
 // PromptOverToolHardBoundReason is the SUSPECTED_MISMATCH reason for prompt_tokens of a request
-// carrying tools above the tool hard bound: the upper bound plus the tool JSON's byte length.
+// carrying tools above the tool hard bound: the upper bound plus the tool JSON's byte length plus
+// ToolHardBoundPreambleTokens.
 const PromptOverToolHardBoundReason = "prompt_tokens_exceeds_tool_hard_bound"
+
+// ToolHardBoundPreambleTokens is the fixed part of the tool hard bound: the tool-use instructions a
+// chat template inserts once when tools are present, independent of the tool JSON's size. Measured
+// (D5 round 5, Hugging Face chat templates): one parameterless tool `{"type":"function",
+// "function":{"name":"f"}}` (45 bytes) puts Qwen3.8-27B 167 tokens and Qwen3.5 129 tokens over the
+// payload bytes, more than upper + tool JSON bytes allows when the template allowance is the 64
+// default. 256 covers that with room; it only loosens the cap on over-reporting, which is unpriced.
+const ToolHardBoundPreambleTokens = 256
 
 // EffectivePromptTemplateOverheadTokens is the template allowance of the prompt-token upper bound:
 // the Builder-configured value (DefaultPromptTemplateOverheadTokens when 0), raised to the
@@ -1217,7 +1227,8 @@ type PromptTokensCheckResult struct {
 	Verified             bool
 	VerifiedPromptTokens uint64
 	UpperBound           uint64
-	// ToolHardBound is UpperBound + ToolJSONBytes, set when a request with tools exceeded UpperBound.
+	// ToolHardBound is UpperBound + ToolJSONBytes + ToolHardBoundPreambleTokens, set when a request
+	// with tools exceeded UpperBound.
 	ToolHardBound         uint64
 	MultimodalExtraTokens uint64
 	Status                uint32
@@ -1294,8 +1305,8 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 	}
 	if in.ReportedPromptTokens > upper && in.ToolsPresent {
 		// D5 round 5 (new 4): tool rendering has no fixed bound, but it is loosely bounded by the
-		// tool JSON itself. Over upper + ToolJSONBytes the report is still an accusation.
-		hard := satAddU64(upper, in.ToolJSONBytes)
+		// tool JSON itself and a fixed tool preamble. Over that the report is still an accusation.
+		hard := satAddU64(satAddU64(upper, in.ToolJSONBytes), ToolHardBoundPreambleTokens)
 		if in.ReportedPromptTokens > hard {
 			return PromptTokensCheckResult{
 				Verified:              false,
