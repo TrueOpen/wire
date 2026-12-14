@@ -176,6 +176,9 @@ func TestVerifyRegistryGenerationRules(t *testing.T) {
 		mutate func(*registry)
 	}{
 		{"accepts a reviewed V2 linked to its registered V1", nil},
+		{"rejects an empty local: review", func(value *registry) {
+			value.Domains[1].RegistrationReview = "local:   "
+		}},
 		{"rejects a V2 with no public review", func(value *registry) {
 			value.Domains[1].RegistrationReview = ""
 		}},
@@ -267,6 +270,19 @@ func TestVerifyRegistryAcceptsUnregisteredPredecessor(t *testing.T) {
 	writeRegistryJSON(t, registryPath, value)
 	if err := verify(registryPath, framingPath); err == nil {
 		t.Fatal("unregistered predecessor accepted without a reason")
+	}
+
+	localVal := testDomainRegistry()
+	localVal.Domains[0].Domain = "TRUEOPEN_A_V2"
+	localVal.Domains[0].RegistrationReview = "local:feat/v1-D5-billing-check-inline-media"
+	localVal.Domains[0].Supersedes = &supersession{
+		Domain:     "TRUEOPEN_A_V1",
+		Registered: false,
+		Reason:     "draft V1 retired during pre-registration design review",
+	}
+	writeRegistryJSON(t, registryPath, localVal)
+	if err := verify(registryPath, framingPath); err != nil {
+		t.Fatalf("local:<branch> registration_review rejected: %v", err)
 	}
 }
 

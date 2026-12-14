@@ -236,7 +236,7 @@ message VerificationParamsV1 {
   // anchor_list_window_blocks is set; at most 256.
   uint32 anchor_position_beacon_blocks = 43;
 
-  // V1 protocol, C1 (audit draw and tiered audit rate). Fields 44-57 and
+  // V1 protocol, C1 and C6. Fields 44-57, 126, 127 and
   // 150-152 are framed in TRUEOPEN_TASK_PARAMS_V1 only when the enclosing
   // TaskParamsV1.schema_version is 3 or higher, so every parameter body
   // published before them keeps its commitment. A body below schema version 3
@@ -381,8 +381,6 @@ message VerificationParamsV1 {
   // Consecutive missed seats that suspend a Verifier.
   uint32 verifier_consecutive_miss_evict = 105;
 
-  // Fields 106-149 are assigned to C4-C7 in the tag registry.
-
   // V1 protocol, C4 (106, 107; 108-115 reserved for C4).
   // Largest output (bytes) the Task Builder relays inline instead of through
   // the output bucket. Read by Nexus and Cortex; the chain only checks its range.
@@ -390,6 +388,22 @@ message VerificationParamsV1 {
   // Largest input (bytes) pushed inline with the dispatch instead of through
   // presigned storage. Read by Nexus and Cortex; the chain only checks its range.
   uint64 inline_input_max_bytes = 107;
+
+  // Fields 108-125 are reserved for C4-C5 in the tag registry.
+
+  // Allowed deviation, in basis points (with a 500 ms floor), between the audio
+  // container/frame-header duration scanned by the Task Builder and the
+  // duration reported on the Worker's receipt (C6, tag 126). 10..2000 when the
+  // V1 protocol is enabled.
+  uint32 audio_duration_header_tolerance_bps = 126;
+  // Longest billing quantity, in milliseconds, a V1 speech receipt may state
+  // (C6, tag 127). For a SPEECH_GENERATION or SPEECH_TRANSCRIPTION task the
+  // receipt's generated_token_count is the audio duration in milliseconds, so
+  // the chain checks it against this bound instead of max_output_tokens.
+  // 1000..86400000 when the V1 protocol is enabled.
+  uint64 speech_max_billing_duration_ms = 127;
+
+  // Fields 128-135 are assigned to C6 and 136-149 to C7 in the tag registry.
 
   // Interval at which an idle Task Builder sends MsgBuilderHeartbeat.
   uint64 builder_heartbeat_interval_blocks = 150;

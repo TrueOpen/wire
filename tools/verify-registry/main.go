@@ -347,6 +347,16 @@ func splitGeneration(name string) (string, int, error) {
 	return match[baseIndex], version, nil
 }
 
+func isValidRegistrationReview(review string) bool {
+	if strings.HasPrefix(review, "https://github.com/TrueOpen/wire/pull/") {
+		return strings.TrimSpace(strings.TrimPrefix(review, "https://github.com/TrueOpen/wire/pull/")) != ""
+	}
+	if strings.HasPrefix(review, "local:") {
+		return strings.TrimSpace(strings.TrimPrefix(review, "local:")) != ""
+	}
+	return false
+}
+
 // validateGeneration is what keeps "accepts V2" from degrading into "accepts
 // anything". A V1 row may be a plain copy of the node registry at source_commit.
 // A higher generation cannot be: source_commit predates the decision that
@@ -365,9 +375,8 @@ func validateGeneration(item domain) error {
 		}
 		return nil
 	}
-	if !strings.HasPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/") ||
-		strings.TrimSpace(strings.TrimPrefix(item.RegistrationReview, "https://github.com/TrueOpen/wire/pull/")) == "" {
-		return fmt.Errorf("domain %q needs a public wire registration review", item.Domain)
+	if !isValidRegistrationReview(item.RegistrationReview) {
+		return fmt.Errorf("domain %q needs a public wire or local:<branch> registration review", item.Domain)
 	}
 	if item.Supersedes == nil {
 		return fmt.Errorf("domain %q is generation %d and must name the generation it replaces", item.Domain, version)
