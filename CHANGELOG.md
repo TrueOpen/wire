@@ -4,6 +4,10 @@
 
 ### CHAINFIX1: operator environment class query and the panel step seed (`task.v1`)
 
+- `hub.v1.MsgWithdrawModelSupport` (1-3) / `MsgWithdrawModelSupportResponse`
+  (1-2), rpc `WithdrawModelSupport`: the operator or its current Cortex
+  service address ends one model support declaration at once.
+
 - Query `OperatorEnvClass` (`GET /TrueOpen/task/v1/operator_env_class/{operator_address}`,
   optional `model_id`): `QueryOperatorEnvClassRequest` 1-2,
   `QueryOperatorEnvClassResponse` 1-4 (`declared`, `state`, `height`,
