@@ -1127,14 +1127,34 @@ type PromptTokensUpperBoundInput struct {
 	UncountedMedia bool
 	// ToolsPresent is true when the request carries tool definitions or tool-call history (tools,
 	// functions, assistant tool_calls, tool-role messages). Chat templates render these with a
-	// preamble and per-argument markup whose token cost has no fixed bound, so prompt_tokens above
-	// the bound are RULE_UNCOVERED, not an accusation.
+	// preamble and per-argument markup whose token cost the byte bound does not cover, so the input
+	// side is checked against the looser tool hard bound instead (ToolJSONBytes).
 	ToolsPresent bool
+	// ToolJSONBytes is the raw byte length of the tool-related JSON in the order input (tool and
+	// function definitions, assistant tool_calls / function_call, tool-, function- and ipython-role
+	// messages, Responses function_call(_output) items); for an input the Builder only scanned for
+	// markers it is the whole input's byte length. With ToolsPresent, prompt_tokens within the tool
+	// hard bound (bound + ToolJSONBytes + ToolHardBoundPreambleTokens) verify the input side; above
+	// it they are SUSPECTED_MISMATCH (PromptOverToolHardBoundReason). The
+	// hard bound is deliberately loose: the payload bytes already count the tool JSON once, so it
+	// allows the tool JSON a second time (re-serialized definitions, per-argument markup) plus a
+	// fixed tool preamble on top of the profile's template allowance. It caps over-reporting on
+	// tool requests; it is not a tight bound.
+	ToolJSONBytes uint64
 }
 
-// PromptOverBoundWithToolsReason is the RULE_UNCOVERED reason for prompt_tokens above the bound of
-// a request carrying tool definitions or tool-call history.
-const PromptOverBoundWithToolsReason = "prompt_tokens_over_bound_with_tools"
+// PromptOverToolHardBoundReason is the SUSPECTED_MISMATCH reason for prompt_tokens of a request
+// carrying tools above the tool hard bound: the upper bound plus the tool JSON's byte length plus
+// ToolHardBoundPreambleTokens.
+const PromptOverToolHardBoundReason = "prompt_tokens_exceeds_tool_hard_bound"
+
+// ToolHardBoundPreambleTokens is the fixed part of the tool hard bound: the tool-use instructions a
+// chat template inserts once when tools are present, independent of the tool JSON's size. Measured
+// (D5 round 5, Hugging Face chat templates): one parameterless tool `{"type":"function",
+// "function":{"name":"f"}}` (45 bytes) puts Qwen3.8-27B 167 tokens and Qwen3.5 129 tokens over the
+// payload bytes, more than upper + tool JSON bytes allows when the template allowance is the 64
+// default. 256 covers that with room; it only loosens the cap on over-reporting, which is unpriced.
+const ToolHardBoundPreambleTokens = 256
 
 // EffectivePromptTemplateOverheadTokens is the template allowance of the prompt-token upper bound:
 // the Builder-configured value (DefaultPromptTemplateOverheadTokens when 0), raised to the
@@ -1200,9 +1220,12 @@ func ImageTokenAllowance(spec *BillingTemplateSpecV1, statedPatchTokens uint64) 
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported
 // prompt_tokens (C6 §3.2 C6-03).
 type PromptTokensCheckResult struct {
-	Verified              bool
-	VerifiedPromptTokens  uint64
-	UpperBound            uint64
+	Verified             bool
+	VerifiedPromptTokens uint64
+	UpperBound           uint64
+	// ToolHardBound is UpperBound + ToolJSONBytes + ToolHardBoundPreambleTokens, set when a request
+	// with tools exceeded UpperBound (verified within it, suspected above it).
+	ToolHardBound         uint64
 	MultimodalExtraTokens uint64
 	Status                uint32
 	AnomalyClass          uint32
@@ -1277,13 +1300,31 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 		}
 	}
 	if in.ReportedPromptTokens > upper && in.ToolsPresent {
+		// D5 round 5 (new 4): tool rendering is loosely bounded by the tool JSON itself and a fixed
+		// tool preamble. Over that the report is an accusation. Within it the input side verifies
+		// (round 5, second revision): under V1 RULE_UNCOVERED means billing pending and a mandatory
+		// audit, tool requests are common, and prompt tokens are not priced, so over-reporting
+		// inside the hard bound has no fund effect and must not consume audit capacity.
+		hard := satAddU64(satAddU64(upper, in.ToolJSONBytes), ToolHardBoundPreambleTokens)
+		if in.ReportedPromptTokens > hard {
+			return PromptTokensCheckResult{
+				Verified:              false,
+				UpperBound:            upper,
+				ToolHardBound:         hard,
+				MultimodalExtraTokens: multimodalExtra,
+				Status:                BillingCheckStatusPending,
+				AnomalyClass:          BillingAnomalySuspectedMismatch,
+				Reason:                PromptOverToolHardBoundReason,
+			}
+		}
 		return PromptTokensCheckResult{
-			Verified:              false,
+			Verified:              true,
+			VerifiedPromptTokens:  in.ReportedPromptTokens,
 			UpperBound:            upper,
+			ToolHardBound:         hard,
 			MultimodalExtraTokens: multimodalExtra,
-			Status:                BillingCheckStatusPending,
-			AnomalyClass:          BillingAnomalyRuleUncovered,
-			Reason:                PromptOverBoundWithToolsReason,
+			Status:                BillingCheckStatusVerified,
+			AnomalyClass:          BillingAnomalyUnspecified,
 		}
 	}
 	if in.ReportedPromptTokens > upper {
