@@ -226,3 +226,38 @@ func TestV1StepSamplePositionsVectors(t *testing.T) {
 		t.Fatal("a zero seed must be refused")
 	}
 }
+
+// Real templates rendered on two dates: exactly those reading the clock
+// render differently.
+func TestChatTemplateRenderVectors(t *testing.T) {
+	raw, err := os.ReadFile("../testdata/v1/task/v1_chat_template_render_v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Vectors []struct {
+			Name          string   `json:"name"`
+			UsesStrftime  bool     `json:"uses_strftime_now"`
+			TimeDependent bool     `json:"time_dependent"`
+			Rendered      []string `json:"rendered"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil || len(file.Vectors) < 3 {
+		t.Fatalf("vectors: %v", err)
+	}
+	dependent := 0
+	for _, v := range file.Vectors {
+		if v.UsesStrftime != v.TimeDependent || (v.Rendered[0] != v.Rendered[1]) != v.TimeDependent {
+			t.Fatalf("%s: strftime_now %v, time dependent %v", v.Name, v.UsesStrftime, v.TimeDependent)
+		}
+		if v.TimeDependent {
+			dependent++
+		}
+	}
+	if dependent == 0 || dependent == len(file.Vectors) {
+		t.Fatal("the vectors must hold both kinds")
+	}
+	if !ChatTemplateTimeDependent("{{ strftime_now('%d %b %Y') }}") || ChatTemplateTimeDependent("{% set date_string = '26 Jul 2024' %}") {
+		t.Fatal("ChatTemplateTimeDependent")
+	}
+}

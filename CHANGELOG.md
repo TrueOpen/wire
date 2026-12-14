@@ -13,6 +13,10 @@
   (value root, schema_version 4 result signing digest framing fields 21 and
   22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
   The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
+- `dispatch.ChatTemplateTimeDependent` and real chat template render vectors
+  (Qwen3, Llama 3.1, Llama 3.2 on two dates), `task/v1_chat_template_render_v1.json`:
+  a template that reads the clock must not be registered, and rendered bytes
+  never convict in the V1 billing check.
 - Shared vectors of the V1 audit material checks on a text bundle (items 2
   and 4: input, token and value evidence against the receipt's commitments),
   `task/v1_material_text_evidence_v1.json`, so a Verifier and the holding

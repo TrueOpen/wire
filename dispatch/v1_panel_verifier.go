@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/bits"
+	"strings"
 )
 
 // V1 protocol, off-chain wiring package C: the pure rules a V1 panel Verifier
@@ -209,4 +210,14 @@ func V1StepSamplePositions(stepSeed []byte, taskID [32]byte) ([V1StepSamplePosit
 		out[i] = binary.BigEndian.Uint64(sum[8*i : 8*i+8])
 	}
 	return out, nil
+}
+
+// ChatTemplateTimeDependent reports whether a chat template reads the clock
+// (strftime_now, as transformers exposes it): the same order input then
+// renders differently on the Worker and on a Verifier, so a model profile
+// must not register such a template, and a V1 billing check never convicts
+// on rendered bytes (package C round 2, N4; vectors
+// task/v1_chat_template_render_v1.json).
+func ChatTemplateTimeDependent(template string) bool {
+	return strings.Contains(template, "strftime_now")
 }

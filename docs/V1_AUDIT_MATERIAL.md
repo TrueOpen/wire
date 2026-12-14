@@ -46,6 +46,12 @@ layout follows from the envelope length alone.
    evidence roots commit to, never from `output.bin`: `output.bin` is the
    streamed text the Worker delivered, and the chain's output digest of a
    streamed task is the stream root, not a hash of those bytes.
+   A Verifier's billing check re-renders input.bin with the profile's chat
+   template; a rendering that differs from the Worker's committed input ids
+   is sent to the reference group, never judged a mismatch, and a profile
+   must not register a template that reads the clock
+   (`dispatch.ChatTemplateTimeDependent`; real Qwen3 and Llama 3.x renders
+   in `testdata/v1/task/v1_chat_template_render_v1.json`).
    Vectors of items 2 and 4 on a text bundle, which a Verifier and the
    holding Task Builder must answer alike:
    `testdata/v1/task/v1_material_text_evidence_v1.json`.

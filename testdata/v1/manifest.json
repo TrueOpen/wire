@@ -559,6 +559,13 @@
       "contract_section": "Public V1 audit material checks, items 2 and 4 of a text bundle (Verifier and holding Task Builder answer alike), docs/V1_AUDIT_MATERIAL.md \"The five checks\"",
       "bytes": 54044,
       "sha256": "d1a9705d1751477b3f65e0bb54e65d545ee9a5dc301de4a91039384d98954d94"
+    },
+    {
+      "path": "task/v1_chat_template_render_v1.json",
+      "origin": "wire",
+      "contract_section": "Real chat template renders (Qwen3, Llama 3.1, Llama 3.2) on two dates; a time-dependent template must not be registered and rendered bytes never convict in the V1 billing check (dispatch.ChatTemplateTimeDependent), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 4295,
+      "sha256": "c47351a245c44a58cec61b2c3130c73f4fd7265e50c404a932798b68395b7af2"
     }
   ]
 }
