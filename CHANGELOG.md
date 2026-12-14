@@ -52,12 +52,16 @@
 - Under the V1 protocol a SPEECH_TRANSCRIPTION or MULTIMODAL task is refused
   at dispatch (`DISPATCH_REJECT_CODE_V1_MODEL_V1_AUDIT_UNSUPPORTED`), and a
   model whose profiles accept one cannot set `v1_audit_material_supported`.
-- `MsgSubmitReferenceVerdict.digest_mismatch_confirmed = 9` and
-  `V1PanelVoteState.outage_paused_at_reveal = 19`: a reference verdict states
-  whether the attested billing digest really mismatches; when it does not, a
-  non-reference seat that revealed a digest clue is charged one miss. A digest
-  clue is revealable only on a SUSPECTED_MISMATCH task with an attested
-  digest.
+- `MsgSubmitReferenceVerdict.digest_mismatch_finding = 9`
+  (`DigestMismatchFindingV1`: UNSPECIFIED 0, CONFIRMED 1, NOT_CONFIRMED 2) and
+  `V1PanelVoteState.outage_paused_at_reveal = 19`: only an explicit
+  NOT_CONFIRMED charges a non-reference seat that revealed a digest clue one
+  miss. A digest clue is revealable only on a SUSPECTED_MISMATCH task with an
+  attested digest.
+- `QueryV1VerifierTasksResponse.seats_truncated = 4`.
+- `TASK_REIMBURSEMENT_KIND_V1_MATERIAL_ATTEST = 9`: an applied item of
+  `MsgBatchAttestMaterialReceipts` reimburses the Task Builder's gas by item
+  index.
 - `V1PanelAssignmentState` 31-33 (`step_seed`, `step_seed_height`,
   `step_seed_degraded`): the seed of the step-sampled positions shared by
   every Verifier and reference Verifier of a task, drawn once at the first
