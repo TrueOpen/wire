@@ -579,9 +579,15 @@ few seconds covers the registered inputs (a 3,000,000-byte reference PNG is
 about 4 MB of JSON). `INVALID_TICKET` is the dispatch Builder's fault and is
 counted against no Worker, on chain or by a Builder, with one exception under
 the V1 protocol: the refusal of a probe order (`MsgReportProbeRefusal`, C5).
-The chain counts a Worker's `INVALID_TICKET` only when all of these hold, and
-then only `probe_refusal_threshold` of them inside
-`probe_refusal_window_blocks` make one late submission: the Worker signed the
+The chain counts a Worker's `INVALID_TICKET` only when all of these hold.
+Once `probe_refusal_threshold` counted refusals lie inside
+`probe_refusal_window_blocks`, that refusal and every further one inside the
+window each book one late submission in the 7-day late ledger (the first
+`anchor_timeout_free_count` entries are free, later ones slash
+`anchor_timeout_slash_bps` of the bond); at most 3 refusal slashes are taken
+inside one window, and every later refusal in it pauses the Worker's dispatch,
+without touching its bond, until the oldest of those slashes leaves the
+window. The conditions: the Worker signed the
 reject of a round 0, rank 0 ticket that the Builder signed for the order; the
 chain itself would have admitted the order at its issue height
 (`earliest_submit_height`): its signature and the owner's or session key's
@@ -592,8 +598,10 @@ expiry, the model profile and amounts, a session bound to that Builder whose
 change; the task has no dispatch record; the Worker had a standing handraise
 to that Builder covering the issue height, the order's model and a free slot;
 no infrastructure outage was in force; the probe was committed under a probe
-root before it was issued; and the report reaches the chain within
-`record_deadline_blocks` of the issue height. Every other `INVALID_TICKET`,
+root before it was issued; at the report height the order's BuilderSet is
+still in force and a session key that signed it does not expire before
+`earliest_submit_height + record_deadline_blocks`; and the report reaches the
+chain within `record_deadline_blocks` of the issue height. Every other `INVALID_TICKET`,
 and every `NO_CAPACITY`, `PROFILE_UNAVAILABLE`, `LIABILITY_EXHAUSTED` or
 `EXPIRED`, counts against no Worker. Once
 `input_refusal_limit` Workers (a Builder-local setting, 2 by default) that read
