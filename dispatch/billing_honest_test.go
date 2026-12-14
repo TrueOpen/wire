@@ -203,13 +203,13 @@ func TestPromptUpperBoundHonestMultimodalAndSpecless(t *testing.T) {
 	}
 	// A 16-megapixel image referenced by CAS: tiny JSON, ~20k patch tokens stated by the gateway.
 	bigImage := base
-	bigImage.ImagePatchTokens = 20_480
+	bigImage.Images = []uint64{20_480}
 	if r := CheckPromptTokensUpperBoundWithOptions(bigImage); !r.Verified || r.MultimodalExtraTokens != 20_480 {
 		t.Fatalf("stated patch tokens: %+v", r)
 	}
 	ceiling := base
-	ceiling.ImagesWithoutPatchTokens = 1
-	ceiling.MaxTokensPerImage = 32_768
+	ceiling.Images = []uint64{0}
+	ceiling.Spec = &BillingTemplateSpecV1{MaxTokensPerImage: 32_768}
 	if r := CheckPromptTokensUpperBoundWithOptions(ceiling); !r.Verified {
 		t.Fatalf("image without patch_tokens at the model ceiling: %+v", r)
 	}
@@ -273,5 +273,42 @@ func TestRealTokenizerHonestDecodes(t *testing.T) {
 				t.Fatalf("%s %q: status=%d class=%d reason=%q (decoded %q, hf %q)", name, c.Text, res.Status, res.AnomalyClass, res.Reason, joined, c.HFDecode)
 			}
 		}
+	}
+}
+
+// Round 3 (new 3): an image counts max(patch_tokens, ceiling) by default, and a spec may declare
+// its model's algorithm. An honest LLaVA small image (patch_tokens 16, real cost 576) and an
+// InternVL multi-tile image must not exceed the bound.
+func TestImageTokenAllowanceAlgorithms(t *testing.T) {
+	llavaDefault := &BillingTemplateSpecV1{MaxTokensPerImage: 576}
+	llavaFixed := &BillingTemplateSpecV1{ImageTokenAlgorithm: ImageTokensFixed, ImageFixedTokens: 576}
+	internvl := &BillingTemplateSpecV1{ImageTokenAlgorithm: ImageTokensTiles, ImageMaxTiles: 12, ImageTokensPerTile: 256}
+	qwen := &BillingTemplateSpecV1{ImageTokenAlgorithm: ImageTokensPatch}
+	for _, c := range []struct {
+		name   string
+		spec   *BillingTemplateSpecV1
+		stated uint64
+		want   uint64
+	}{
+		{"no_spec_unstated", nil, 0, DefaultMaxTokensPerImage},
+		{"no_spec_big_stated", nil, 20_480, 20_480},
+		{"default_small_patch_uses_ceiling", llavaDefault, 16, 576},
+		{"default_big_patch_wins", llavaDefault, 900, 900},
+		{"fixed", llavaFixed, 16, 576},
+		{"tiles", internvl, 16, 3_072},
+		{"patch_stated", qwen, 1_234, 1_234},
+		{"patch_unstated_falls_back", qwen, 0, DefaultMaxTokensPerImage},
+	} {
+		if got := ImageTokenAllowance(c.spec, c.stated); got != c.want {
+			t.Fatalf("%s: allowance %d, want %d", c.name, got, c.want)
+		}
+	}
+	// LLaVA: 600 prompt tokens on a 20-byte prompt with one small image is honest.
+	r := CheckPromptTokensUpperBoundWithOptions(PromptTokensUpperBoundInput{
+		ReportedPromptTokens: 600, HasTemplateSpec: true, HasCanonicalPromptBytes: true, CanonicalPromptBytes: 20,
+		Images: []uint64{16}, Spec: llavaDefault,
+	})
+	if !r.Verified {
+		t.Fatalf("honest LLaVA small image: %+v", r)
 	}
 }
