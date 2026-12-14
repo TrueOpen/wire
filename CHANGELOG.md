@@ -13,6 +13,10 @@
   (value root, schema_version 4 result signing digest framing fields 21 and
   22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
   The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
+- Shared vectors of the V1 audit material checks on a text bundle (items 2
+  and 4: input, token and value evidence against the receipt's commitments),
+  `task/v1_material_text_evidence_v1.json`, so a Verifier and the holding
+  Task Builder reach the same pass/fail and item.
 - Step-sampled recompute of a V1 panel (`docs/V1_AUDIT_MATERIAL.md`): every
   Verifier of a task checks the same raw positions, drawn with the plain
   SHA-256 prefix `TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1` over the panel's

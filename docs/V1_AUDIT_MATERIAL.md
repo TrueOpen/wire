@@ -46,6 +46,9 @@ layout follows from the envelope length alone.
    evidence roots commit to, never from `output.bin`: `output.bin` is the
    streamed text the Worker delivered, and the chain's output digest of a
    streamed task is the stream root, not a hash of those bytes.
+   Vectors of items 2 and 4 on a text bundle, which a Verifier and the
+   holding Task Builder must answer alike:
+   `testdata/v1/task/v1_material_text_evidence_v1.json`.
 
 ## Where the material is held
 

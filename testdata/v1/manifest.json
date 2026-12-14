@@ -552,6 +552,13 @@
       "contract_section": "Public V1 step-sampled recompute position draw (TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1, plain SHA-256), docs/V1_AUDIT_MATERIAL.md",
       "bytes": 2027,
       "sha256": "62e93b55a089b553c5ddb78b9ebcde94481959979336f3aee7ddb9017b2c5951"
+    },
+    {
+      "path": "task/v1_material_text_evidence_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 audit material checks, items 2 and 4 of a text bundle (Verifier and holding Task Builder answer alike), docs/V1_AUDIT_MATERIAL.md \"The five checks\"",
+      "bytes": 54044,
+      "sha256": "d1a9705d1751477b3f65e0bb54e65d545ee9a5dc301de4a91039384d98954d94"
     }
   ]
 }
