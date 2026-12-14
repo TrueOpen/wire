@@ -263,6 +263,18 @@ free; the vectors write it in checker canonical JSON.
 The receipt and the upload are those of base section 4.4, with `media_type`
 `audio/wav` for `SPEECH_GENERATION`. `generated_token_count` is the order's W.
 
+Under the V1 protocol (`VerificationParamsV1.v1_protocol_enabled`) the
+receipt of a `SPEECH_GENERATION` or `SPEECH_TRANSCRIPTION` task instead states
+the audio duration in milliseconds in `generated_token_count` (the delivered
+audio for generation, the input audio for transcription), the unit of the Task
+Builder billing check (`attested_billing_units`, unit kind 2). The chain
+requires it to be in `[1, speech_max_billing_duration_ms]` (VerificationParamsV1
+tag 127) and no longer compares it with `max_output_tokens`. Price, budget and
+timeout still follow W: a task settled at its full receipt duration is paid W
+units, and one settled at a smaller duration (the minimum of the receipt and the
+Task Builder or audit figure) is paid `floor(W x settled_ms / receipt_ms)`
+units. With the V1 protocol off nothing in this section changes.
+
 The delivered file is a canonical WAV: a 44-byte header followed by the
 samples, 16-bit signed little-endian PCM, interleaved, nothing else. With
 `C = speech.channels`, `R = speech.sample_rate`, `S` the number of sample

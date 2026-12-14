@@ -236,7 +236,7 @@ message VerificationParamsV1 {
   // anchor_list_window_blocks is set; at most 256.
   uint32 anchor_position_beacon_blocks = 43;
 
-  // V1 protocol, C1 and C6. Fields 44-57, 126 and
+  // V1 protocol, C1 and C6. Fields 44-57, 126, 127 and
   // 150-152 are framed in TRUEOPEN_TASK_PARAMS_V1 only when the enclosing
   // TaskParamsV1.schema_version is 3 or higher, so every parameter body
   // published before them keeps its commitment. A body below schema version 3
@@ -342,8 +342,14 @@ message VerificationParamsV1 {
   // duration reported on the Worker's receipt (C6, tag 126). 10..2000 when the
   // V1 protocol is enabled.
   uint32 audio_duration_header_tolerance_bps = 126;
+  // Longest billing quantity, in milliseconds, a V1 speech receipt may state
+  // (C6, tag 127). For a SPEECH_GENERATION or SPEECH_TRANSCRIPTION task the
+  // receipt's generated_token_count is the audio duration in milliseconds, so
+  // the chain checks it against this bound instead of max_output_tokens.
+  // 1000..86400000 when the V1 protocol is enabled.
+  uint64 speech_max_billing_duration_ms = 127;
 
-  // Fields 127-149 are assigned to C6-C7 in the tag registry.
+  // Fields 128-135 are assigned to C6 and 136-149 to C7 in the tag registry.
 
   // Interval at which an idle Task Builder sends MsgBuilderHeartbeat.
   uint64 builder_heartbeat_interval_blocks = 150;
