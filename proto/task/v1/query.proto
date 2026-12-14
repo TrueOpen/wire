@@ -230,6 +230,11 @@ service Query {
   rpc V1DrawHeightSeed(QueryV1DrawHeightSeedRequest) returns (QueryV1DrawHeightSeedResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/v1_draw_height_seed/{anchor_height}";
   }
+
+  // V1OutageClock returns the global V1 outage clock (C4).
+  rpc V1OutageClock(QueryV1OutageClockRequest) returns (QueryV1OutageClockResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/v1_outage_clock";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or
