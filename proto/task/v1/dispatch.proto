@@ -222,6 +222,10 @@ enum DispatchRejectCodeV1 {
   DISPATCH_REJECT_CODE_V1_THIRD_PARTY_VALIDATOR = 44;
   // The winner's environment class is not allowed for the model.
   DISPATCH_REJECT_CODE_V1_ENV_CLASS_NOT_ALLOWED = 45;
+  // V1 protocol (C4): with V1 on, the task's model is not registered as able
+  // to deliver V1 audit material (ModelAuditConfigState.v1_audit_material_supported),
+  // so no Worker could upload the material of a sampled task.
+  DISPATCH_REJECT_CODE_V1_MODEL_V1_AUDIT_UNSUPPORTED = 46;
 }
 // DispatchProfileV1 defines the canonical DispatchProfileV1 fields.
 message DispatchProfileV1 {
