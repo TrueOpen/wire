@@ -1451,11 +1451,12 @@ func CheckAudioDurationBilling(in AudioBillingVerifyInput) (AudioBillingVerifyRe
 		allowedDelta = MinAudioDurationToleranceMS
 	}
 
+	// Only over-reporting is a mismatch (D5 round 3, second revision): a Worker reporting less than
+	// the scan only bills itself less, and an honest under-measurement (an ASR duration taken from
+	// the transcript's last segment when the staged WAV was unreadable) must not be accused.
 	var diff uint64
 	if in.MinerReportedMS > in.Scan.DurationMS {
 		diff = in.MinerReportedMS - in.Scan.DurationMS
-	} else {
-		diff = in.Scan.DurationMS - in.MinerReportedMS
 	}
 
 	if in.Scan.HeaderSpoof || diff > allowedDelta {
