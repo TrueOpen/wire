@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### V1 off-chain wiring, package C: the Verifier's shared rules (`dispatch`, testdata)
+
+- `dispatch.V1PanelValueRoot` (`TRUEOPEN_V1_PANEL_RESULT_V1`, from the metric
+  summary digest) and the V1 Verifier billing rules moved from node
+  `x/task/types/v1_billing.go`: `EvaluateV1VerifierBillingCheck`,
+  `InputTokensWithinV1AuditTolerance`, `AudioDurationWithinHeaderTolerance`
+  (`dispatch/v1_panel_verifier.go`). No proto, domain or field changes.
+- New vectors, computed by the Task Keeper: `task/v1_panel_reveal_v1.json`
+  (value root, schema_version 4 result signing digest framing fields 21 and
+  22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
+  The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
+
 ### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
 
 - `MsgReportDataUnavailable` on a V1 task: reason required, panel seat or
