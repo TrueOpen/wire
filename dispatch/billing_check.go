@@ -601,6 +601,12 @@ type BillingTemplateSpecV1 struct {
 	UncoveredToolCallTemplate bool
 	// MaxTokensPerImage overrides DefaultMaxTokensPerImage (4096) for VLM multimodal input bounds.
 	MaxTokensPerImage uint64
+	// PromptOverheadTokens is this profile's chat-template allowance for the prompt-token upper
+	// bound (spec field prompt_template_overhead_tokens). When set it replaces
+	// DefaultPromptTemplateOverheadTokens; a larger Builder-configured allowance still wins. Qwen3.5
+	// and Qwen3.8 templates insert a reasoning-effort system prompt and a tool preamble that exceed
+	// the 64-token default.
+	PromptOverheadTokens uint64
 	// ImageTokenAlgorithm declares how this model turns one image into prompt tokens (D5 round 3
 	// new 3): ImageTokensMaxPatchOrCeiling (the default, also when empty), ImageTokensFixed
 	// (ImageFixedTokens per image, e.g. LLaVA 576), ImageTokensTiles (ImageMaxTiles x
@@ -1119,6 +1125,29 @@ type PromptTokensUpperBoundInput struct {
 	// UncountedMedia is true when the input references video or audio whose token count the
 	// Builder cannot bound: RULE_UNCOVERED.
 	UncountedMedia bool
+	// ToolsPresent is true when the request carries tool definitions or tool-call history (tools,
+	// functions, assistant tool_calls, tool-role messages). Chat templates render these with a
+	// preamble and per-argument markup whose token cost has no fixed bound, so prompt_tokens above
+	// the bound are RULE_UNCOVERED, not an accusation.
+	ToolsPresent bool
+}
+
+// PromptOverBoundWithToolsReason is the RULE_UNCOVERED reason for prompt_tokens above the bound of
+// a request carrying tool definitions or tool-call history.
+const PromptOverBoundWithToolsReason = "prompt_tokens_over_bound_with_tools"
+
+// EffectivePromptTemplateOverheadTokens is the template allowance of the prompt-token upper bound:
+// the Builder-configured value (DefaultPromptTemplateOverheadTokens when 0), raised to the
+// profile spec's PromptOverheadTokens when that is larger.
+func EffectivePromptTemplateOverheadTokens(configured uint64, spec *BillingTemplateSpecV1) uint64 {
+	overhead := configured
+	if overhead == 0 {
+		overhead = DefaultPromptTemplateOverheadTokens
+	}
+	if spec != nil && spec.PromptOverheadTokens > overhead {
+		overhead = spec.PromptOverheadTokens
+	}
+	return overhead
 }
 
 // Image token algorithms a BillingTemplateSpecV1 may declare.
@@ -1224,10 +1253,7 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 			Reason:       "missing_observed_input_bytes",
 		}
 	}
-	overhead := in.TemplateOverheadTokens
-	if overhead == 0 {
-		overhead = DefaultPromptTemplateOverheadTokens
-	}
+	overhead := EffectivePromptTemplateOverheadTokens(in.TemplateOverheadTokens, in.Spec)
 	perImg := in.MaxTokensPerImage
 	if perImg == 0 {
 		perImg = DefaultMaxTokensPerImage
@@ -1248,6 +1274,16 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 			Status:                BillingCheckStatusPending,
 			AnomalyClass:          BillingAnomalySuspectedMismatch,
 			Reason:                "zero_prompt_tokens_for_nonempty_input",
+		}
+	}
+	if in.ReportedPromptTokens > upper && in.ToolsPresent {
+		return PromptTokensCheckResult{
+			Verified:              false,
+			UpperBound:            upper,
+			MultimodalExtraTokens: multimodalExtra,
+			Status:                BillingCheckStatusPending,
+			AnomalyClass:          BillingAnomalyRuleUncovered,
+			Reason:                PromptOverBoundWithToolsReason,
 		}
 	}
 	if in.ReportedPromptTokens > upper {
