@@ -545,6 +545,13 @@
       "contract_section": "Public V1 Verifier billing verdict, prompt token and audio duration tolerance vectors (C6 N-11, off-chain wiring package C)",
       "bytes": 5778,
       "sha256": "3cfb258d3a15a5ba5abeeda3fa076da3084542724ea4a6c3c53b94ca59eda024"
+    },
+    {
+      "path": "task/v1_step_sample_positions_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 step-sampled recompute position draw (TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1, plain SHA-256), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 3106,
+      "sha256": "a73bfbf65bd3bf179b5b4288c26202c5ebaed07ded54b3188c0d45e463fa6c77"
     }
   ]
 }

@@ -190,3 +190,37 @@ func TestV1VerifierBillingVectors(t *testing.T) {
 		}
 	}
 }
+
+// The step position draw, against vectors computed independently (Python).
+func TestV1StepSamplePositionsVectors(t *testing.T) {
+	raw, err := os.ReadFile("../testdata/v1/task/v1_step_sample_positions_v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Vectors []struct {
+			Name     string `json:"name"`
+			Seed     string `json:"height_seed_hex"`
+			Task     string `json:"task_id_hex"`
+			Verifier string `json:"verifier_operator_address"`
+			P0       uint64 `json:"p0,string"`
+			P1       uint64 `json:"p1,string"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Vectors) < 5 {
+		t.Fatal("too few vectors")
+	}
+	for _, v := range file.Vectors {
+		seed, _ := hex.DecodeString(v.Seed)
+		got, err := V1StepSamplePositions(seed, decodeHex32(t, v.Task), v.Verifier)
+		if err != nil || got != [2]uint64{v.P0, v.P1} {
+			t.Fatalf("%s: %v %v, vector %d %d", v.Name, got, err, v.P0, v.P1)
+		}
+	}
+	if _, err := V1StepSamplePositions(make([]byte, 31), [32]byte{}, file.Vectors[0].Verifier); err == nil {
+		t.Fatal("a short seed must be refused")
+	}
+}

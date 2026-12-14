@@ -2,6 +2,8 @@ package dispatch
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math/bits"
@@ -167,4 +169,29 @@ func AudioDurationWithinHeaderTolerance(minerDurationMs, scannedDurationMs uint6
 	bpsAllow, _ := bits.Div64(hi, lo, 10_000)
 	allow := max(V1AudioDurationFloorMs, bpsAllow)
 	return minerDurationMs-scannedDurationMs <= allow, nil
+}
+
+// DomainV1StepSamplePositionsV1 prefixes the plain SHA-256 a V1 Verifier draws
+// its two raw step positions with (docs/V1_AUDIT_MATERIAL.md "Step-sampled
+// recompute"). It is not an H_FIELDS_V1 frame.
+const DomainV1StepSamplePositionsV1 = "TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1"
+
+// V1StepSamplePositions is
+// SHA-256(domain || height_seed || task_id || verifier_raw20) read as two
+// uint64_be values: the raw step positions one Verifier checks.
+func V1StepSamplePositions(heightSeed []byte, taskID [32]byte, verifierOperatorAddress string) ([2]uint64, error) {
+	if len(heightSeed) != 32 {
+		return [2]uint64{}, fmt.Errorf("height_seed must be 32 bytes")
+	}
+	verifier, err := AddressBytes(verifierOperatorAddress)
+	if err != nil {
+		return [2]uint64{}, err
+	}
+	h := sha256.New()
+	h.Write([]byte(DomainV1StepSamplePositionsV1))
+	h.Write(heightSeed)
+	h.Write(taskID[:])
+	h.Write(verifier)
+	sum := h.Sum(nil)
+	return [2]uint64{binary.BigEndian.Uint64(sum[0:8]), binary.BigEndian.Uint64(sum[8:16])}, nil
 }
