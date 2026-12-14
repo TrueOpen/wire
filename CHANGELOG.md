@@ -16,6 +16,14 @@
   `MsgSetInfraOutageResponse.declarer_expires_height = 4`,
   `QueryV1OutageClockResponse.declarations = 5`.
 - `task.v1.GenesisState.v1_wiring = 120` (`V1WiringGenesisState`).
+- **Semantic change, same field number**: `EventManualInfraOutageUpdated.expires_height`
+  (3) is now the declarer's own row, no longer the clock's aggregate expiry.
+  A subscriber that read it as "the manual outage ends here" must read
+  `MsgSetInfraOutageResponse.manual_outage_expires_height`, the clock, or
+  `QueryV1OutageClockResponse.declarations` instead.
+- Audit round 1: `V1DataUnavailableReportState` 12-13 (excuse and outage at
+  report time), `V1HolderDisputeStatsState`, `V1WiringGenesisState` 3,
+  `EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`.
 
 ### ADR-0047 v4.0 domain-tag V2 bumps, MediaCAS TVP2 / CASAuthV2, and validation guards (`dispatch`)
 

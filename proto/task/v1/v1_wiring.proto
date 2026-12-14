@@ -56,6 +56,21 @@ message V1DataUnavailableReportState {
   bool miss_deferred = 10;
   // MaterialLockState.holder_builder when the report was made.
   string holder_builder = 11 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The panel was already excused (backlog pause, lost coverage,
+  // infrastructure ruling) when the report was made. Only an excuse that
+  // predates a WORKER_EVIDENCE_INVALID report spares a false one its miss.
+  bool panel_excused_at_report = 12;
+  // The outage clock was paused when the report was made.
+  bool outage_paused_at_report = 13;
+}
+
+// V1HolderDisputeStatsState counts, per holding Task Builder, its
+// OBJECT_VALID_FALSE_REPORT rulings and the BUILDER_UNAVAILABLE reports it
+// left unruled until the audit concluded, for governance review.
+message V1HolderDisputeStatsState {
+  string holder_builder = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 false_report_rulings = 2;
+  uint64 unruled_reports = 3;
 }
 
 // V1ManualOutageDeclarationState is one declarer's manual outage
@@ -78,6 +93,7 @@ message V1ManualOutageDeclarationState {
 message V1WiringGenesisState {
   repeated V1DataUnavailableReportState data_unavailable_reports = 1 [(gogoproto.nullable) = false];
   repeated V1ManualOutageDeclarationState manual_outage_declarations = 2 [(gogoproto.nullable) = false];
+  repeated V1HolderDisputeStatsState holder_dispute_stats = 3 [(gogoproto.nullable) = false];
 }
 
 // EventV1DataUnavailableReported is emitted for every accepted
@@ -94,4 +110,17 @@ message EventV1DataUnavailableReported {
   // MaterialLockState.holder_builder: the only Task Builder that may rule.
   string holder_builder = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 material_locked_height = 7;
+}
+
+// EventV1HolderDisputeCounted is emitted when a holding Task Builder's
+// counts change: an OBJECT_VALID_FALSE_REPORT ruling (unruled false), or a
+// BUILDER_UNAVAILABLE report still unruled when the audit concluded
+// (unruled true). The totals are after the change.
+message EventV1HolderDisputeCounted {
+  string holder_builder = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reporter = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool unruled = 4;
+  uint64 false_report_rulings = 5;
+  uint64 unruled_reports = 6;
 }

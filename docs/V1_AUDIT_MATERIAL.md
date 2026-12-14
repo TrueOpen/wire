@@ -59,7 +59,7 @@ Hub's service descriptor), and only this Task Builder may submit
 `MsgResolveMaterialDispute` for the task. A Task Builder that does not hold the
 object refuses a download with `FAILED_PRECONDITION` naming the holder rather
 than ruling it unavailable. An empty value (a lock written before the field
-existed) means any selected Task Builder.
+existed) takes no ruling at all: the task runs out its windows.
 
 ## Reporting the material unusable
 
@@ -89,7 +89,18 @@ A Verifier that cannot use the locked material reports it with
   goes to the reference group at once (`REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID`);
   no re-check by the Task Builder. If the reference group then concludes
   `PASS`, a non-reference reporter is charged one miss. In the reference stage
-  the report is only recorded.
+  the report is only recorded. Only an excuse that already held when the
+  report was made (backlog pause, lost coverage, infrastructure ruling, a
+  paused outage clock) spares a false one, besides an outage extension used
+  by the audit or an infrastructure ruling; the reporter keeps its in-flight
+  slot until the reference group concludes.
+- A seat's accepted commit withdraws its own open report. A ruling that the
+  material is corrupt freezes the panel until the re-upload is locked; the
+  seats then get a fresh commit window. A ruling in the reference stage may
+  answer a panel-stage report whose miss was deferred. Each holder's
+  false-report rulings and reports left unruled at the conclusion are counted
+  (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
+  `holder_builder` no ruling is accepted.
 
 ## Manual outage declarations
 
@@ -97,7 +108,13 @@ A Verifier that cannot use the locked material reports it with
 (`V1ManualOutageDeclarationState`: the Task Builder's operator address, or the
 x/gov authority). The manual outage is in force while any row has not expired.
 A Task Builder's lift removes only its own row; an x/gov lift removes every
-row. `QueryV1OutageClockResponse.declarations` lists the rows; a Task Builder
+row. Operations note: rows never outnumber the active BuilderSet plus one, so
+when a new declarer would exceed that, the rows of declarers that left the
+active BuilderSet are evicted (`EventManualInfraOutageExpired.evicted`). An
+outage declared by a Task Builder that is then removed from the set may end
+early this way; while a removed Builder's own outage matters, declare it from
+x/gov instead. With the V1 protocol on, the Hub's `builder_set_cap` is at most
+255. `QueryV1OutageClockResponse.declarations` lists the rows; a Task Builder
 in an outage checks its own row and renews by `declarer_expires_height` of the
 response.
 

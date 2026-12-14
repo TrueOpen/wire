@@ -68,6 +68,17 @@ message QueryV1DrawHeightSeedResponse {
   DrawHeightSeedState seed = 1;
 }
 
+// QueryV1MaterialHolderStatsRequest names a Task Builder operator.
+message QueryV1MaterialHolderStatsRequest {
+  string holder_builder = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryV1MaterialHolderStatsResponse returns the holder's dispute counts;
+// zero counts for a Task Builder that never held a disputed material.
+message QueryV1MaterialHolderStatsResponse {
+  V1HolderDisputeStatsState stats = 1 [(gogoproto.nullable) = false];
+}
+
 // QueryV1OutageClockRequest has no fields: the outage clock is global.
 message QueryV1OutageClockRequest {}
 
