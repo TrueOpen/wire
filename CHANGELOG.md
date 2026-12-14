@@ -38,8 +38,10 @@
   index.
 - `V1PanelAssignmentState` 31-33 (`step_seed`, `step_seed_height`,
   `step_seed_degraded`): the seed of the step-sampled positions shared by
-  every Verifier and reference Verifier of a task, drawn once at the first
-  material lock and kept across re-uploads.
+  every Verifier and reference Verifier of a step-sampled task, drawn after
+  the first material lock from the first two distinct proposers' beacons
+  (the audit draw's rule, anchored at the lock), kept across re-uploads. The
+  panel waits for it with its material locked.
 
 ### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
 
