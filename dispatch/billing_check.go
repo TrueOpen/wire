@@ -1128,13 +1128,27 @@ type PromptTokensUpperBoundInput struct {
 	// ToolsPresent is true when the request carries tool definitions or tool-call history (tools,
 	// functions, assistant tool_calls, tool-role messages). Chat templates render these with a
 	// preamble and per-argument markup whose token cost has no fixed bound, so prompt_tokens above
-	// the bound are RULE_UNCOVERED, not an accusation.
+	// the bound are RULE_UNCOVERED, not an accusation -- up to the tool hard bound (ToolJSONBytes).
 	ToolsPresent bool
+	// ToolJSONBytes is the raw byte length of the tool-related JSON in the order input (tool and
+	// function definitions, assistant tool_calls / function_call, tool-, function- and ipython-role
+	// messages, Responses function_call(_output) items); for an input the Builder only scanned for
+	// markers it is the whole input's byte length. With ToolsPresent, prompt_tokens above the bound
+	// but within bound + ToolJSONBytes are RULE_UNCOVERED; above that they are SUSPECTED_MISMATCH
+	// (PromptOverToolHardBoundReason). The hard bound is deliberately loose: the payload bytes
+	// already count the tool JSON once, so it allows the tool JSON a second time on top of the
+	// profile's template allowance (the template's tool preamble, re-serialized definitions and
+	// per-argument markup). It caps over-reporting on tool requests; it is not a tight bound.
+	ToolJSONBytes uint64
 }
 
 // PromptOverBoundWithToolsReason is the RULE_UNCOVERED reason for prompt_tokens above the bound of
-// a request carrying tool definitions or tool-call history.
+// a request carrying tool definitions or tool-call history, within the tool hard bound.
 const PromptOverBoundWithToolsReason = "prompt_tokens_over_bound_with_tools"
+
+// PromptOverToolHardBoundReason is the SUSPECTED_MISMATCH reason for prompt_tokens of a request
+// carrying tools above the tool hard bound: the upper bound plus the tool JSON's byte length.
+const PromptOverToolHardBoundReason = "prompt_tokens_exceeds_tool_hard_bound"
 
 // EffectivePromptTemplateOverheadTokens is the template allowance of the prompt-token upper bound:
 // the Builder-configured value (DefaultPromptTemplateOverheadTokens when 0), raised to the
@@ -1200,9 +1214,11 @@ func ImageTokenAllowance(spec *BillingTemplateSpecV1, statedPatchTokens uint64) 
 // PromptTokensCheckResult captures the deterministic upper-bound check on engine-reported
 // prompt_tokens (C6 §3.2 C6-03).
 type PromptTokensCheckResult struct {
-	Verified              bool
-	VerifiedPromptTokens  uint64
-	UpperBound            uint64
+	Verified             bool
+	VerifiedPromptTokens uint64
+	UpperBound           uint64
+	// ToolHardBound is UpperBound + ToolJSONBytes, set when a request with tools exceeded UpperBound.
+	ToolHardBound         uint64
 	MultimodalExtraTokens uint64
 	Status                uint32
 	AnomalyClass          uint32
@@ -1277,9 +1293,24 @@ func CheckPromptTokensUpperBoundWithOptions(in PromptTokensUpperBoundInput) Prom
 		}
 	}
 	if in.ReportedPromptTokens > upper && in.ToolsPresent {
+		// D5 round 5 (new 4): tool rendering has no fixed bound, but it is loosely bounded by the
+		// tool JSON itself. Over upper + ToolJSONBytes the report is still an accusation.
+		hard := satAddU64(upper, in.ToolJSONBytes)
+		if in.ReportedPromptTokens > hard {
+			return PromptTokensCheckResult{
+				Verified:              false,
+				UpperBound:            upper,
+				ToolHardBound:         hard,
+				MultimodalExtraTokens: multimodalExtra,
+				Status:                BillingCheckStatusPending,
+				AnomalyClass:          BillingAnomalySuspectedMismatch,
+				Reason:                PromptOverToolHardBoundReason,
+			}
+		}
 		return PromptTokensCheckResult{
 			Verified:              false,
 			UpperBound:            upper,
+			ToolHardBound:         hard,
 			MultimodalExtraTokens: multimodalExtra,
 			Status:                BillingCheckStatusPending,
 			AnomalyClass:          BillingAnomalyRuleUncovered,

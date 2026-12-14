@@ -49,6 +49,7 @@ func TestPromptOverBoundWithToolsIsRuleUncovered(t *testing.T) {
 	over := base
 	over.ReportedPromptTokens = 200 + 64 + 126
 	over.ToolsPresent = true
+	over.ToolJSONBytes = 150 // round 5: within upper + tool JSON bytes
 	r := CheckPromptTokensUpperBoundWithOptions(over)
 	if r.Verified || r.Status != BillingCheckStatusPending || r.AnomalyClass != BillingAnomalyRuleUncovered || r.Reason != PromptOverBoundWithToolsReason {
 		t.Fatalf("over bound with tools: %+v", r)

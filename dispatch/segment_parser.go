@@ -2,13 +2,17 @@ package dispatch
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -745,6 +749,10 @@ type billingTemplateSpecFileJSON struct {
 	IsDefault                 bool                          `json:"default,omitempty"`
 	TokenizerJSONPath         string                        `json:"tokenizer_json_path,omitempty"`
 	TokenizerConfigPath       string                        `json:"tokenizer_config_path,omitempty"`
+	TokenizerSHA256           string                        `json:"tokenizer_sha256,omitempty"`
+	TokenizerConfigSHA256     string                        `json:"tokenizer_config_sha256,omitempty"`
+	HFRepo                    string                        `json:"hf_repo,omitempty"`
+	HFRevision                string                        `json:"hf_revision,omitempty"`
 	VocabB64                  []string                      `json:"vocab_b64,omitempty"`
 	VocabHex                  []string                      `json:"vocab_hex,omitempty"`
 	VocabUTF8                 []string                      `json:"vocab_utf8,omitempty"`
@@ -771,12 +779,31 @@ type billingTemplateSpecFileJSON struct {
 	Profiles                  []billingTemplateSpecFileJSON `json:"profiles,omitempty"`
 }
 
+// BillingSpecLoadOptions configures LoadBillingTemplateSpecsFromDirWithOptions.
+type BillingSpecLoadOptions struct {
+	// HFHubCacheDirs are Hugging Face hub cache directories (the layout huggingface_hub writes:
+	// <hub>/models--<owner>--<name>/snapshots/<revision>/<file>). A profile that pins its
+	// tokenizer by sha256 and names hf_repo + hf_revision is also looked up there when its file is
+	// not in the spec directory.
+	HFHubCacheDirs []string
+}
+
 // LoadBillingTemplateSpecsFromDir reads the *.spec.json template specification files directly in
 // dir (subdirectories and every other file are ignored). Only an unreadable dir is an error: a spec
 // file that does not parse, or a profile whose vocabulary cannot be built, is skipped and listed in
 // Skipped. A profile without model_id is skipped too unless it is marked "default": true; only an
 // explicit default becomes the Builder-wide fallback spec.
+//
+// A profile that sets tokenizer_sha256 (and tokenizer_config_sha256 for a tokenizer_config.json) is
+// loaded only from a file whose bytes hash to it: a missing file or a file with another hash skips
+// the profile. See LoadBillingTemplateSpecsFromDirWithOptions.
 func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, error) {
+	return LoadBillingTemplateSpecsFromDirWithOptions(dir, BillingSpecLoadOptions{})
+}
+
+// LoadBillingTemplateSpecsFromDirWithOptions is LoadBillingTemplateSpecsFromDir that also looks a
+// pinned tokenizer up in opts.HFHubCacheDirs.
+func LoadBillingTemplateSpecsFromDirWithOptions(dir string, opts BillingSpecLoadOptions) (LoadedBillingTemplateSpecs, error) {
 	cleanDir := strings.TrimSpace(dir)
 	if cleanDir == "" {
 		return LoadedBillingTemplateSpecs{}, nil
@@ -824,7 +851,7 @@ func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, er
 				skip(fullPath, "", `profile has no model_id and is not marked "default": true`)
 				continue
 			}
-			spec, sErr := buildTemplateSpecFromJSON(cleanDir, item)
+			spec, sErr := buildTemplateSpecFromJSON(cleanDir, item, opts)
 			if sErr != nil {
 				skip(fullPath, modelID, "build: "+sErr.Error())
 				continue
@@ -849,13 +876,24 @@ func LoadBillingTemplateSpecsFromDir(dir string) (LoadedBillingTemplateSpecs, er
 	return out, nil
 }
 
-func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON) (BillingTemplateSpecV1, error) {
+func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON, opts BillingSpecLoadOptions) (BillingTemplateSpecV1, error) {
 	var vocab [][]byte
 	specialAdded := make(map[uint32]bool, len(item.SpecialAddedTokens))
 	for _, id := range item.SpecialAddedTokens {
 		specialAdded[id] = true
 	}
 	switch {
+	case strings.TrimSpace(item.TokenizerSHA256) != "":
+		loaded, specials, err := loadPinnedTokenizer(baseDir, item, opts)
+		if err != nil {
+			return BillingTemplateSpecV1{}, err
+		}
+		vocab = loaded
+		for id := range specials {
+			specialAdded[id] = true
+		}
+	case strings.TrimSpace(item.TokenizerConfigSHA256) != "":
+		return BillingTemplateSpecV1{}, fmt.Errorf("tokenizer_config_sha256 is set but tokenizer_sha256 is not")
 	case strings.TrimSpace(item.TokenizerJSONPath) != "":
 		tokPath := strings.TrimSpace(item.TokenizerJSONPath)
 		if !filepath.IsAbs(tokPath) {
@@ -961,6 +999,132 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 	}, nil
 }
 
+// MaxBillingTokenizerFileBytes bounds a tokenizer.json or tokenizer_config.json read for a spec.
+// Real tokenizer.json files are 7-20 MiB.
+const MaxBillingTokenizerFileBytes = 64 << 20
+
+// hfRepoIDPattern is a Hugging Face "owner/name" repository id; hfRevisionPattern is a full commit
+// id, the only revision a hub snapshot directory is named by (same rules as Cortex's
+// modelmanifest).
+var (
+	hfRepoIDPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	hfRevisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
+
+// HFHubSnapshotPath is where a Hugging Face hub cache keeps file of repo at revision:
+// <hub>/models--<owner>--<name>/snapshots/<revision>/<file>. It returns "" when repo or revision
+// cannot name a snapshot (revision must be a 40-hex commit id).
+func HFHubSnapshotPath(hub, repo, revision, file string) string {
+	hub, repo, revision = strings.TrimSpace(hub), strings.TrimSpace(repo), strings.TrimSpace(revision)
+	if hub == "" || !hfRepoIDPattern.MatchString(repo) || strings.Contains(repo, "..") || !hfRevisionPattern.MatchString(revision) {
+		return ""
+	}
+	return filepath.Join(hub, "models--"+strings.ReplaceAll(repo, "/", "--"), "snapshots", revision, file)
+}
+
+func parsePinnedSHA256(field, value string) ([32]byte, error) {
+	var out [32]byte
+	clean := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(value), "sha256:"))
+	if len(clean) != 64 {
+		return out, fmt.Errorf("%s %q must be 64 hex characters", field, value)
+	}
+	if _, err := hex.Decode(out[:], []byte(clean)); err != nil {
+		return out, fmt.Errorf("%s %q must be 64 hex characters", field, value)
+	}
+	return out, nil
+}
+
+func readBoundedSpecFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	body, err := io.ReadAll(io.LimitReader(f, MaxBillingTokenizerFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > MaxBillingTokenizerFileBytes {
+		return nil, fmt.Errorf("file is above %d bytes", MaxBillingTokenizerFileBytes)
+	}
+	return body, nil
+}
+
+// readPinnedFile returns the bytes of the first candidate that hashes to want: localPath (when
+// set), then the hub snapshot of item's hf_repo@hf_revision in each opts.HFHubCacheDirs. The sha256
+// is the only thing that makes a copy trustworthy; a candidate with another hash is passed over.
+func readPinnedFile(label, localPath, hubFile string, want [32]byte, item billingTemplateSpecFileJSON, opts BillingSpecLoadOptions) ([]byte, string, error) {
+	var candidates []string
+	if localPath != "" {
+		candidates = append(candidates, localPath)
+	}
+	for _, hub := range opts.HFHubCacheDirs {
+		if p := HFHubSnapshotPath(hub, item.HFRepo, item.HFRevision, hubFile); p != "" {
+			candidates = append(candidates, p)
+		}
+	}
+	wantHex := hex.EncodeToString(want[:])
+	if len(candidates) == 0 {
+		return nil, "", fmt.Errorf("%s sha256:%s: no path and no hf hub cache snapshot (hf_repo %q, hf_revision %q) to read it from", label, wantHex, item.HFRepo, item.HFRevision)
+	}
+	failures := make([]string, 0, len(candidates))
+	for _, path := range candidates {
+		body, err := readBoundedSpecFile(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				failures = append(failures, path+": missing")
+			} else {
+				failures = append(failures, fmt.Sprintf("%s: %v", path, err))
+			}
+			continue
+		}
+		if got := sha256.Sum256(body); got != want {
+			failures = append(failures, fmt.Sprintf("%s: sha256 mismatch (file sha256:%s)", path, hex.EncodeToString(got[:])))
+			continue
+		}
+		return body, path, nil
+	}
+	return nil, "", fmt.Errorf("%s sha256:%s not obtained: %s", label, wantHex, strings.Join(failures, "; "))
+}
+
+// loadPinnedTokenizer loads a profile's tokenizer.json pinned by tokenizer_sha256 and, when the
+// profile names one (tokenizer_config_path and/or tokenizer_config_sha256), its tokenizer_config.json
+// pinned by tokenizer_config_sha256. A pinned profile never picks up an unpinned sibling
+// tokenizer_config.json: what it loads is exactly what the spec pins.
+func loadPinnedTokenizer(baseDir string, item billingTemplateSpecFileJSON, opts BillingSpecLoadOptions) ([][]byte, map[uint32]bool, error) {
+	want, err := parsePinnedSHA256("tokenizer_sha256", item.TokenizerSHA256)
+	if err != nil {
+		return nil, nil, err
+	}
+	tokPath := strings.TrimSpace(item.TokenizerJSONPath)
+	if tokPath != "" && !filepath.IsAbs(tokPath) {
+		tokPath = filepath.Join(baseDir, tokPath)
+	}
+	raw, rawPath, err := readPinnedFile("tokenizer.json", tokPath, "tokenizer.json", want, item, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+	var rawCfg []byte
+	cfgPath := strings.TrimSpace(item.TokenizerConfigPath)
+	cfgSHA := strings.TrimSpace(item.TokenizerConfigSHA256)
+	switch {
+	case cfgSHA != "":
+		wantCfg, err := parsePinnedSHA256("tokenizer_config_sha256", cfgSHA)
+		if err != nil {
+			return nil, nil, err
+		}
+		if cfgPath != "" && !filepath.IsAbs(cfgPath) {
+			cfgPath = filepath.Join(baseDir, cfgPath)
+		}
+		if rawCfg, cfgPath, err = readPinnedFile("tokenizer_config.json", cfgPath, "tokenizer_config.json", wantCfg, item, opts); err != nil {
+			return nil, nil, err
+		}
+	case cfgPath != "":
+		return nil, nil, fmt.Errorf("tokenizer_config_path %q has no tokenizer_config_sha256 while tokenizer_sha256 is set", cfgPath)
+	}
+	return parseHFTokenizerJSON(raw, rawPath, rawCfg, cfgPath)
+}
+
 // LoadVocabFromHFTokenizerJSON builds a deterministic token_id -> raw byte slice table
 // from a HuggingFace ByteLevel BPE / SentencePiece tokenizer.json file.
 func LoadVocabFromHFTokenizerJSON(path string) ([][]byte, error) {
@@ -1007,12 +1171,26 @@ type hfAddedTokenConfig struct {
 // audio tokens 248070-248076). An entry for an id the tokenizer.json does not define adds that
 // token; an entry flagged special marks its id special. Contents tokenizer.json defines are kept.
 func LoadHFTokenizerJSONWithConfig(path, configPath string) ([][]byte, map[uint32]bool, error) {
-	var cfgAdded map[string]hfAddedTokenConfig
+	var rawCfg []byte
 	if strings.TrimSpace(configPath) != "" {
-		rawCfg, err := os.ReadFile(configPath)
+		var err error
+		rawCfg, err = os.ReadFile(configPath)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read tokenizer_config.json %q: %w", configPath, err)
 		}
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read tokenizer.json %q: %w", path, err)
+	}
+	return parseHFTokenizerJSON(raw, path, rawCfg, configPath)
+}
+
+// parseHFTokenizerJSON is LoadHFTokenizerJSONWithConfig over bytes already read (rawCfg nil: no
+// tokenizer_config.json); path and configPath only name them in errors.
+func parseHFTokenizerJSON(raw []byte, path string, rawCfg []byte, configPath string) ([][]byte, map[uint32]bool, error) {
+	var cfgAdded map[string]hfAddedTokenConfig
+	if rawCfg != nil {
 		var cfgDoc struct {
 			AddedTokensDecoder map[string]hfAddedTokenConfig `json:"added_tokens_decoder"`
 		}
@@ -1020,10 +1198,6 @@ func LoadHFTokenizerJSONWithConfig(path, configPath string) ([][]byte, map[uint3
 			return nil, nil, fmt.Errorf("parse tokenizer_config.json %q: %w", configPath, err)
 		}
 		cfgAdded = cfgDoc.AddedTokensDecoder
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, nil, fmt.Errorf("read tokenizer.json %q: %w", path, err)
 	}
 	var doc struct {
 		Model struct {
