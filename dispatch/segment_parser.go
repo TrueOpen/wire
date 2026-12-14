@@ -746,6 +746,7 @@ type billingTemplateSpecFileJSON struct {
 	ToolCallCloseTag          string                        `json:"tool_call_close_tag,omitempty"`
 	UncoveredToolCallTemplate bool                          `json:"uncovered_tool_call_template,omitempty"`
 	MaxTokensPerImage         uint64                        `json:"max_tokens_per_image,omitempty"`
+	PromptOverheadTokens      uint64                        `json:"prompt_template_overhead_tokens,omitempty"`
 	ImageTokenAlgorithm       string                        `json:"image_token_algorithm,omitempty"`
 	ImageFixedTokens          uint64                        `json:"image_fixed_tokens,omitempty"`
 	ImageMaxTiles             uint64                        `json:"image_max_tiles,omitempty"`
@@ -911,6 +912,7 @@ func buildTemplateSpecFromJSON(baseDir string, item billingTemplateSpecFileJSON)
 		ToolCallCloseTag:          []byte(item.ToolCallCloseTag),
 		UncoveredToolCallTemplate: item.UncoveredToolCallTemplate,
 		MaxTokensPerImage:         item.MaxTokensPerImage,
+		PromptOverheadTokens:      item.PromptOverheadTokens,
 		ImageTokenAlgorithm:       strings.TrimSpace(item.ImageTokenAlgorithm),
 		ImageFixedTokens:          item.ImageFixedTokens,
 		ImageMaxTiles:             item.ImageMaxTiles,
