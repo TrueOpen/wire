@@ -312,3 +312,29 @@ func TestImageTokenAllowanceAlgorithms(t *testing.T) {
 		t.Fatalf("honest LLaVA small image: %+v", r)
 	}
 }
+
+// Round 3, second revision: the duration check flags only over-reporting. An honest ASR duration
+// taken from the transcript's last segment (shorter than the audio) is VERIFIED at the Worker's
+// lower number; a report above scan + tolerance is still a mismatch.
+func TestAudioDurationOnlyOverReportIsMismatch(t *testing.T) {
+	check := func(reported uint64) AudioBillingVerifyResult {
+		t.Helper()
+		r, err := CheckAudioDurationBilling(AudioBillingVerifyInput{
+			ChainID: GoldenVectorChainID, TaskID: GoldenVectorTaskID11(), MinerReportedMS: reported,
+			Scan: AudioScanResult{Recognized: true, DurationMS: 60_000}, ToleranceBps: 200,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := check(41_000); r.Status != BillingCheckStatusVerified || r.AttestedBillingUnits != 41_000 {
+		t.Fatalf("under-report: %+v", r)
+	}
+	if r := check(61_200); r.Status != BillingCheckStatusVerified {
+		t.Fatalf("over by exactly the tolerance: %+v", r)
+	}
+	if r := check(61_201); r.AnomalyClass != BillingAnomalySuspectedMismatch {
+		t.Fatalf("over the tolerance: %+v", r)
+	}
+}
