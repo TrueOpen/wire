@@ -21,6 +21,9 @@ import "task/v1/result.proto";
 import "task/v1/session.proto";
 import "task/v1/settlement.proto";
 import "task/v1/timeout_bucket.proto";
+import "task/v1/v1_audit.proto";
+import "task/v1/v1_consequence.proto";
+import "task/v1/v1_wiring.proto";
 import "task/v1/value_evidence.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -125,6 +128,30 @@ message GenesisState {
   // Balances in these accounts may only pay transaction fees and may not receive
   // subsequent transfers.
   repeated string isolated_owner_accounts = 104 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+
+  // V1 protocol, C1. All empty on a chain that never enabled the V1 protocol.
+  // The due indexes, the draw queue and the collecting-height index are
+  // rebuilt from these rows.
+  SettlementPeriodBaseState settlement_period_base = 105;
+  OutagePauseClockState outage_pause_clock = 106;
+  AuditPoolLedgerState audit_pool_ledger = 107;
+  repeated VerifierArrearsState verifier_arrears = 108 [(gogoproto.nullable) = false];
+  repeated TaskAuditMetaState task_audit_metas = 109 [(gogoproto.nullable) = false];
+  repeated DrawHeightSeedState draw_height_states = 110 [(gogoproto.nullable) = false];
+  repeated WorkerPeriodFloorState worker_period_floors = 111 [(gogoproto.nullable) = false];
+  repeated WorkerPeriodDispatchSeqState worker_period_dispatch_seqs = 112 [(gogoproto.nullable) = false];
+  repeated WorkerPeriodSlowUncheckedState worker_period_slow_unchecked_counts = 113 [(gogoproto.nullable) = false];
+  repeated BuilderPeriodOpsForceState builder_period_ops_force_counts = 114 [(gogoproto.nullable) = false];
+  repeated WorkerPeriodFenwickNodeState worker_period_fenwicks = 115 [(gogoproto.nullable) = false];
+  repeated WorkerPeriodPruneDueState worker_period_prune_dues = 116 [(gogoproto.nullable) = false];
+  repeated BuilderHeartbeatState builder_heartbeats = 117 [(gogoproto.nullable) = false];
+  // Arrears rows quarantined after failing repeatedly.
+  repeated VerifierArrearsState quarantined_verifier_arrears = 118 [(gogoproto.nullable) = false];
+  // V1 protocol, C2 (field number requested in dev/C2/IMPL_REPORT.md).
+  V1ConsequenceGenesisState v1_consequences = 119;
+  // V1 protocol, off-chain wiring package B: the material-unavailable
+  // reports of V1 tasks and the per-declarer manual outage rows.
+  V1WiringGenesisState v1_wiring = 120;
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

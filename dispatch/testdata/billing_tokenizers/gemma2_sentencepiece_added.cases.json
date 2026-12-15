@@ -1,0 +1,104 @@
+{
+ "source": "https://huggingface.co/unsloth/gemma-2-2b-it (tokenizer.json sha256 3f289bc05132635a8bc7aca7aa21255efd5e18f3710f43e3cdb96bcd41be4922), trimmed to the ids the cases use",
+ "tokenizers_version": "0.23.3",
+ "non_special_added_ids": [
+  4,
+  108,
+  139,
+  140,
+  141,
+  145
+ ],
+ "cases": [
+  {
+   "text": "def add(a, b):\n    return a + b\n",
+   "ids": [
+    1293,
+    1843,
+    235278,
+    235250,
+    235269,
+    518,
+    1245,
+    108,
+    141,
+    773,
+    476,
+    963,
+    518,
+    108
+   ],
+   "hf_decode": "def add(a, b):\n    return a + b\n"
+  },
+  {
+   "text": "if x:\n        y = 1\n  z = 2\n",
+   "ids": [
+    648,
+    1141,
+    235292,
+    108,
+    145,
+    235267,
+    589,
+    235248,
+    235274,
+    108,
+    139,
+    235306,
+    589,
+    235248,
+    235284,
+    108
+   ],
+   "hf_decode": "if x:\n        y = 1\n  z = 2\n"
+  },
+  {
+   "text": "Hello world! The answer is 42.",
+   "ids": [
+    4521,
+    2134,
+    235341,
+    714,
+    3448,
+    603,
+    235248,
+    235310,
+    235284,
+    235265
+   ],
+   "hf_decode": "Hello world! The answer is 42."
+  },
+  {
+   "text": "你好，世界。",
+   "ids": [
+    87139,
+    235365,
+    9979,
+    235362
+   ],
+   "hf_decode": "你好，世界。"
+  },
+  {
+   "text": "a  b   c    d",
+   "ids": [
+    235250,
+    139,
+    235268,
+    140,
+    235260,
+    141,
+    235258
+   ],
+   "hf_decode": "a  b   c    d"
+  },
+  {
+   "text": "Emoji 🚀 test",
+   "ids": [
+    104681,
+    167340,
+    2121
+   ],
+   "hf_decode": "Emoji 🚀 test"
+  }
+ ]
+}

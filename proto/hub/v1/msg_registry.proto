@@ -7,6 +7,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "hub/v1/common.proto";
 import "hub/v1/model_profile_state.proto";
+import "hub/v1/service_bond.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
@@ -160,6 +161,29 @@ message MsgDeclareModelSupportResponse {
   shared.v1.MutationStatusV1 status = 4;
 }
 
+// MsgWithdrawModelSupport ends an operator's support declaration of one model
+// at once (CHAINFIX1, package C round 3 R1): the row loses declared and
+// active support in the block that carries it, so the operator is not drawn
+// for the model from the next block on. Duties already taken (panel seats,
+// active tasks) are unaffected. The operator or its current Cortex service
+// address signs it, so a node can withdraw a model it can no longer judge
+// without its operator key.
+message MsgWithdrawModelSupport {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/hub/MsgWithdrawModelSupport";
+  // The operator, or the operator's current Cortex service address.
+  string submitter_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgWithdrawModelSupportResponse reports the support row version; NOOP when
+// the declaration was already withdrawn.
+message MsgWithdrawModelSupportResponse {
+  uint64 support_version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
 // ModelSupportConfirmation is one node-signed, duty-independent support
 // refresh submitted by a relayer.
 // ModelSupportConfirmationV1 defines the ModelSupportConfirmationV1 wire type.
@@ -194,3 +218,56 @@ message MsgBatchConfirmModelSupportResponse {
   bytes batch_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.MutationStatusV1 status = 4;
 }
+
+// MsgSetVerifierCapacity sets the operator's declared in-flight verification
+// cap (V1 protocol, C3): 1 <= value <= max_verifier_inflight_cap.
+message MsgSetVerifierCapacity {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/hub/MsgSetVerifierCapacity";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 max_concurrent_verifications = 2;
+}
+
+// MsgSetVerifierCapacityResponse is empty.
+message MsgSetVerifierCapacityResponse {}
+
+// MsgSetVerifierServicePause pauses or resumes a Verifier's draws (V1
+// protocol, C3). A resume needs verifier_pause_cooldown_blocks since the
+// pause.
+message MsgSetVerifierServicePause {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/hub/MsgSetVerifierServicePause";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool paused = 2;
+}
+
+// MsgSetVerifierServicePauseResponse is empty.
+message MsgSetVerifierServicePauseResponse {}
+
+// MsgReactivateVerifier returns a Verifier to the pool once its automatic
+// suspension has ended (V1 protocol, C3).
+message MsgReactivateVerifier {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/hub/MsgReactivateVerifier";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgReactivateVerifierResponse is empty.
+message MsgReactivateVerifierResponse {}
+
+// MsgSwitchServiceRoleLock sets the operator's one-way role (V1 protocol,
+// C3). It is refused while the operator has any open Worker or Verifier
+// obligation.
+message MsgSwitchServiceRoleLock {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/hub/MsgSwitchServiceRoleLock";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  ServiceRoleLockV1 new_role = 2;
+}
+
+// MsgSwitchServiceRoleLockResponse is empty.
+message MsgSwitchServiceRoleLockResponse {}

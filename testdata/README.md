@@ -105,6 +105,10 @@ carry `18446744073709551615` (u64 max) as a bare JSON number:
 - `hub/hub_domains_v1.json`, the `upper_work_units_inclusive` leaf of a
   timeout bucket entry.
 
+`task/v1_verifier_billing_v1.json` also carries u64 values above 2^53 as bare
+numbers (`miner_reported_input_tokens` / `verifier_input_tokens` near u64 max,
+`miner_duration_ms` u64 max and `scanned_duration_ms` 2^62).
+
 A reader whose default JSON number type is a double (JavaScript
 `JSON.parse`, Python with a float hook, Go decoding into `any` without
 `UseNumber`) silently turns that value into `18446744073709551616`, which

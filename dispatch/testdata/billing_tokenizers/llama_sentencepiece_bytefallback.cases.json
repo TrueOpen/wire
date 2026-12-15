@@ -1,0 +1,141 @@
+{
+ "source": "https://huggingface.co/hf-internal-testing/llama-tokenizer/resolve/main/tokenizer.json",
+ "tokenizers_version": "0.23.3",
+ "cases": [
+  {
+   "text": "Hello world! The answer is 42.",
+   "ids": [
+    15043,
+    3186,
+    29991,
+    450,
+    1234,
+    338,
+    29871,
+    29946,
+    29906,
+    29889
+   ],
+   "hf_decode": "Hello world! The answer is 42."
+  },
+  {
+   "text": "def add(a, b):\n    return a + b\n",
+   "ids": [
+    822,
+    788,
+    29898,
+    29874,
+    29892,
+    289,
+    1125,
+    13,
+    1678,
+    736,
+    263,
+    718,
+    289,
+    13
+   ],
+   "hf_decode": "def add(a, b):\n    return a + b\n"
+  },
+  {
+   "text": "你好，世界。今天天气很好。",
+   "ids": [
+    29871,
+    30919,
+    31076,
+    30214,
+    30793,
+    30967,
+    30267,
+    31482,
+    30408,
+    30408,
+    233,
+    179,
+    151,
+    232,
+    193,
+    139,
+    31076,
+    30267
+   ],
+   "hf_decode": "你好，世界。今天天气很好。"
+  },
+  {
+   "text": "Emoji test: 🚀🔥 and naïve café façade.",
+   "ids": [
+    2812,
+    29877,
+    2397,
+    1243,
+    29901,
+    29871,
+    243,
+    162,
+    157,
+    131,
+    243,
+    162,
+    151,
+    168,
+    322,
+    1055,
+    30085,
+    345,
+    274,
+    28059,
+    2258,
+    30019,
+    1943,
+    29889
+   ],
+   "hf_decode": "Emoji test: 🚀🔥 and naïve café façade."
+  },
+  {
+   "text": "  leading spaces and\ttabs\nnew lines  ",
+   "ids": [
+    259,
+    8236,
+    8162,
+    322,
+    12,
+    21175,
+    13,
+    1482,
+    3454,
+    259
+   ],
+   "hf_decode": "  leading spaces and\ttabs\nnew lines  "
+  },
+  {
+   "text": "<think>\nLet me compute 6 * 7.\n</think>\n\n42",
+   "ids": [
+    529,
+    386,
+    682,
+    29958,
+    13,
+    12024,
+    592,
+    10272,
+    29871,
+    29953,
+    334,
+    29871,
+    29955,
+    29889,
+    13,
+    829,
+    386,
+    682,
+    29958,
+    13,
+    13,
+    29946,
+    29906
+   ],
+   "hf_decode": "<think>\nLet me compute 6 * 7.\n</think>\n\n42"
+  }
+ ]
+}

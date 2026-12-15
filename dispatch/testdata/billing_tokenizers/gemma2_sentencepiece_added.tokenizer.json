@@ -1,0 +1,264 @@
+{
+ "version": "1.0",
+ "truncation": null,
+ "padding": null,
+ "added_tokens": [
+  {
+   "id": 0,
+   "content": "<pad>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 1,
+   "content": "<eos>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 2,
+   "content": "<bos>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 3,
+   "content": "<unk>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 4,
+   "content": "<mask>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  },
+  {
+   "id": 106,
+   "content": "<start_of_turn>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 107,
+   "content": "<end_of_turn>",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": true
+  },
+  {
+   "id": 108,
+   "content": "\n",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  },
+  {
+   "id": 139,
+   "content": "▁▁",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  },
+  {
+   "id": 140,
+   "content": "▁▁▁",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  },
+  {
+   "id": 141,
+   "content": "▁▁▁▁",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  },
+  {
+   "id": 145,
+   "content": "▁▁▁▁▁▁▁▁",
+   "single_word": false,
+   "lstrip": false,
+   "rstrip": false,
+   "normalized": false,
+   "special": false
+  }
+ ],
+ "normalizer": {
+  "type": "Replace",
+  "pattern": {
+   "String": " "
+  },
+  "content": "▁"
+ },
+ "pre_tokenizer": {
+  "type": "Split",
+  "pattern": {
+   "String": " "
+  },
+  "behavior": "MergedWithPrevious",
+  "invert": false
+ },
+ "post_processor": {
+  "type": "TemplateProcessing",
+  "single": [
+   {
+    "SpecialToken": {
+     "id": "<bos>",
+     "type_id": 0
+    }
+   },
+   {
+    "Sequence": {
+     "id": "A",
+     "type_id": 0
+    }
+   }
+  ],
+  "pair": [
+   {
+    "SpecialToken": {
+     "id": "<bos>",
+     "type_id": 0
+    }
+   },
+   {
+    "Sequence": {
+     "id": "A",
+     "type_id": 0
+    }
+   },
+   {
+    "SpecialToken": {
+     "id": "<bos>",
+     "type_id": 1
+    }
+   },
+   {
+    "Sequence": {
+     "id": "B",
+     "type_id": 1
+    }
+   }
+  ],
+  "special_tokens": {
+   "<bos>": {
+    "id": "<bos>",
+    "ids": [
+     2
+    ],
+    "tokens": [
+     "<bos>"
+    ]
+   }
+  }
+ },
+ "decoder": {
+  "type": "Sequence",
+  "decoders": [
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "▁"
+    },
+    "content": " "
+   },
+   {
+    "type": "ByteFallback"
+   },
+   {
+    "type": "Fuse"
+   }
+  ]
+ },
+ "model": {
+  "type": "BPE",
+  "dropout": null,
+  "unk_token": "<unk>",
+  "continuing_subword_prefix": null,
+  "end_of_word_suffix": null,
+  "fuse_unk": true,
+  "byte_fallback": true,
+  "ignore_merges": false,
+  "vocab": {
+   "<pad>": 0,
+   "<eos>": 1,
+   "<bos>": 2,
+   "<unk>": 3,
+   "<mask>": 4,
+   "<start_of_turn>": 106,
+   "<end_of_turn>": 107,
+   "\n": 108,
+   "▁▁": 139,
+   "▁▁▁": 140,
+   "▁▁▁▁": 141,
+   "▁▁▁▁▁▁▁▁": 145,
+   "▁a": 476,
+   "▁b": 518,
+   "▁=": 589,
+   "▁is": 603,
+   "if": 648,
+   "▁The": 714,
+   "return": 773,
+   "▁+": 963,
+   "▁x": 1141,
+   "):": 1245,
+   "def": 1293,
+   "▁add": 1843,
+   "▁test": 2121,
+   "▁world": 2134,
+   "▁answer": 3448,
+   "Hello": 4521,
+   "世界": 9979,
+   "你好": 87139,
+   "Emoji": 104681,
+   "▁🚀": 167340,
+   "▁": 235248,
+   "a": 235250,
+   "d": 235258,
+   "c": 235260,
+   ".": 235265,
+   "y": 235267,
+   "b": 235268,
+   ",": 235269,
+   "1": 235274,
+   "(": 235278,
+   "2": 235284,
+   ":": 235292,
+   "z": 235306,
+   "4": 235310,
+   "!": 235341,
+   "。": 235362,
+   "，": 235365
+  },
+  "merges": []
+ }
+}

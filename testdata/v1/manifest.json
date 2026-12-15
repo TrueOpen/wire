@@ -180,8 +180,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 155604,
-      "sha256": "8dcac46625034a40d555d699f3ddb266fe789406e1a2c9e304b556b0e6b974ff"
+      "bytes": 170586,
+      "sha256": "e552ec7dc5c75749a19108afb54e46ce4ff57935afcb0b4879eb9966a3f3eb5f"
     },
     {
       "path": "task/node_inventory_v1.json",
@@ -358,6 +358,13 @@
       "sha256": "6f63f81f8eb45defc1d86ab5afb95f5991fff495eded1b8e9eda081291ad466a"
     },
     {
+      "path": "task/v1_panel_result_v1.json",
+      "origin": "wire",
+      "contract_section": "V1 audit panel reveal value root TRUEOPEN_V1_PANEL_RESULT_V1 (C3): a logprob reveal and a step-sampled reveal",
+      "bytes": 4397,
+      "sha256": "69941437239f800ea38f44c84c13e2157ac783c4ba79f6e50c6a3b266b762cbf"
+    },
+    {
       "path": "task/value_evidence_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
@@ -505,11 +512,67 @@
       "sha256": "6b96a883bca040c2bf17a9df12abcfdc6f78c309916205010fd37cdcafefd665"
     },
     {
+      "path": "task/probe_commitment_v1.json",
+      "origin": "wire",
+      "contract_section": "Probe commitment leaf, node and batch set domains, the probe tree paths and the blinded empty root (C2 §6.3, C5 §3.1)",
+      "bytes": 15862,
+      "sha256": "1a9cf104684cfb80585932c8a7e3284d6ea94cae5c7ca4d935163e3ebd942162"
+    },
+    {
       "path": "shield/shield_pool_v1.json",
       "origin": "wire",
       "contract_section": "Shielded pool proof binding hashes, refund salt derivation, and BN254 Fr boundaries; docs/SHIELDED_POOL_CONTRACT_V1.md",
       "bytes": 40643,
       "sha256": "29de6479d43dfdfb8593d9feb756feb5c57878828af213dba6fb9bec5463deaf"
+    },
+    {
+      "path": "task/audit_material_v1.json",
+      "origin": "wire",
+      "contract_section": "V1 audit material (C4): key fingerprint, chunk AAD and nonce, AES-256-GCM envelope; docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 2572,
+      "sha256": "8017fca7519a1a7fc7a94ea3d2c2fca3fe77d9315b9924726f974598f4eea1a1"
+    },
+    {
+      "path": "task/v1_panel_reveal_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 panel reveal vectors computed by the Task Keeper: value root, schema_version 4 result signing digest and result commitment (C3, off-chain wiring package C)",
+      "bytes": 12084,
+      "sha256": "da6a2c14d4717655804651bdad5d4f17ec8ab85b87dde9d24dc3dab52b3f20ba"
+    },
+    {
+      "path": "task/v1_verifier_billing_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 Verifier billing verdict, prompt token and audio duration tolerance vectors (C6 N-11, off-chain wiring package C)",
+      "bytes": 5778,
+      "sha256": "3cfb258d3a15a5ba5abeeda3fa076da3084542724ea4a6c3c53b94ca59eda024"
+    },
+    {
+      "path": "task/v1_logprob_judge_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 logprob judge, docs/V1_LOGPROB_JUDGE.md: the V1 judgment (SummaryV3, I5 floor; unchanged) and the anomaly-budget judgment a profile selects by version (t(n) table, missing positions within the budget, capped mean, trimmed tails, summary range, registration check, Verifier gap)",
+      "bytes": 450098,
+      "sha256": "f1190ff73b2b30a3e6e7f5522ec3a6001d4975d6f9f44767e42655274c84fe10"
+    },
+    {
+      "path": "task/v1_step_sample_positions_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 step-sampled recompute position draw (TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1, plain SHA-256), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 2027,
+      "sha256": "62e93b55a089b553c5ddb78b9ebcde94481959979336f3aee7ddb9017b2c5951"
+    },
+    {
+      "path": "task/v1_material_text_evidence_v1.json",
+      "origin": "wire",
+      "contract_section": "Public V1 audit material checks, items 2 and 4 of a text bundle (Verifier and holding Task Builder answer alike), docs/V1_AUDIT_MATERIAL.md \"The five checks\"",
+      "bytes": 54044,
+      "sha256": "d1a9705d1751477b3f65e0bb54e65d545ee9a5dc301de4a91039384d98954d94"
+    },
+    {
+      "path": "task/v1_chat_template_render_v1.json",
+      "origin": "wire",
+      "contract_section": "Real chat template renders (Qwen3, Llama 3.1, Llama 3.2) on two dates; a time-dependent template must not be registered and rendered bytes never convict in the V1 billing check (dispatch.ChatTemplateTimeDependent), docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 4295,
+      "sha256": "c47351a245c44a58cec61b2c3130c73f4fd7265e50c404a932798b68395b7af2"
     }
   ]
 }

@@ -2,6 +2,230 @@
 
 ## Unreleased
 
+## v0.7.0
+
+V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,
+audit material, consequence, probe and wiring messages and their params,
+genesis and query fields), the shared Verifier rules in `dispatch`, the V1
+logprob judge with its anomaly-budget selectors, and the language-neutral
+vectors under `testdata/v1` that Node, Nexus, Cortex and the SDK assert.
+Protobuf changes are additive over v0.6.3. Every entry below landed between
+v0.6.3 and this release.
+
+### V1 logprob judge: selectors, missing positions, registration check (I8)
+
+- The anomaly-budget judgment now has its own selectors,
+  `PREFILL_GENERATED_TOKEN_METRICS_ANOMALY_BUDGET_V1` with
+  `PREFILL_METRIC_AGGREGATE_PROOF_ANOMALY_BUDGET_V1`; a profile naming the V1
+  pair is judged exactly as before I7 (SummaryV3, I5 floor).
+- Missing positions use the budget first: `t(n_all)` over
+  `n_all = finite + missing`, HARD_REJECT when `missing > t(n_all)`, the rest
+  `t(n_all) - missing` trimmed and discounted. A Verifier lacking a value the
+  Worker filled commits no sample. A zero-token output is PASS.
+- `t(n)` is a published 256-entry table for `n <= 255`, `floor(n / 5)` beyond.
+- The chain refuses an anomaly-budget summary out of range (mean above 1 nat,
+  a tail when the budget covers every finite position) and an anomaly-budget
+  profile whose averaged reject lines are unreachable.
+- Vectors `task/v1_logprob_judge_v1.json` schema v2: both judgments per case
+  (74 cases), `budget_table`, `range_cases`, `registration_cases`,
+  `compare_cases`, the I7 recommended thresholds.
+
+### V1 logprob judge: anomaly budget (I7)
+
+- `docs/V1_LOGPROB_JUDGE.md` and vectors `task/v1_logprob_judge_v1.json`
+  (budget `t(n)` for n = 0..300 and 9 larger values, 310 entries; 43
+  leaf-to-summary-to-verdict cases). An honest output's few "cliff" positions (several nats between the
+  Worker's decode and the Verifier's prefill, about 0.5% of positions on real
+  models) no longer hard-reject it: a V1 panel summary caps every position's
+  abs diff at 1 nat in the mean and takes p95, p99 and union JS p99 after
+  dropping the `t(n)` largest values; `JudgeV1Sample` (logprob mode) discounts
+  `t(n)` worst positions from the averaged metrics on its reject side only.
+  Also documents the I5 short-output floor (PASS side), which had no wire
+  text. No proto, domain or field changes; the legacy round summary and judge
+  are unchanged.
+
+### V1 off-chain wiring, package C: the Verifier's shared rules (`dispatch`, testdata)
+
+- `dispatch.V1PanelValueRoot` (`TRUEOPEN_V1_PANEL_RESULT_V1`, from the metric
+  summary digest) and the V1 Verifier billing rules moved from node
+  `x/task/types/v1_billing.go`: `EvaluateV1VerifierBillingCheck`,
+  `InputTokensWithinV1AuditTolerance`, `AudioDurationWithinHeaderTolerance`
+  (`dispatch/v1_panel_verifier.go`). No proto, domain or field changes.
+- New vectors, computed by the Task Keeper: `task/v1_panel_reveal_v1.json`
+  (value root, schema_version 4 result signing digest framing fields 21 and
+  22 after 18, result commitment) and `task/v1_verifier_billing_v1.json`.
+  The C3 vectors `task/v1_panel_result_v1.json` are asserted too.
+- `dispatch.ChatTemplateTimeDependent` and real chat template render vectors
+  (Qwen3, Llama 3.1, Llama 3.2 on two dates), `task/v1_chat_template_render_v1.json`:
+  a template that reads the clock must not be registered, and rendered bytes
+  never convict in the V1 billing check.
+- Shared vectors of the V1 audit material checks on a text bundle (items 2
+  and 4: input, token and value evidence against the receipt's commitments),
+  `task/v1_material_text_evidence_v1.json`, so a Verifier and the holding
+  Task Builder reach the same pass/fail and item.
+- Step-sampled recompute of a V1 panel (`docs/V1_AUDIT_MATERIAL.md`): every
+  Verifier of a task checks the same raw positions, drawn with the plain
+  SHA-256 prefix `TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1` over the panel's
+  `step_seed` (recorded on chain at the material lock) and the task id
+  (`dispatch.V1StepSamplePositions`, vectors
+  `task/v1_step_sample_positions_v1.json`); PASS/REJECT map to slot values
+  0 / 1000000, an overall REJECT never maps to all zero.
+### CHAINFIX1: operator environment class query and the panel step seed (`task.v1`)
+
+- `hub.v1.MsgWithdrawModelSupport` (1-3) / `MsgWithdrawModelSupportResponse`
+  (1-2), rpc `WithdrawModelSupport`: the operator or its current Cortex
+  service address ends one model support declaration at once.
+
+- Query `OperatorEnvClass` (`GET /TrueOpen/task/v1/operator_env_class/{operator_address}`,
+  optional `model_id`): `QueryOperatorEnvClassRequest` 1-2,
+  `QueryOperatorEnvClassResponse` 1-4 (`declared`, `state`, `height`,
+  `allowed_for_model`). The chain keeps one class per operator.
+- Query `V1DispatchPauses` (`GET /TrueOpen/task/v1/v1_dispatch_pauses`,
+  optional `model_id`): `QueryV1DispatchPausesRequest` 1,
+  `V1DispatchPauseEntryV1` 1-5, `QueryV1DispatchPausesResponse` 1-3. Lists
+  the (model, environment class) dispatch pauses in force with reason and
+  start height, for a dispatcher's start-up reconciliation.
+- Queries for the Verifier (package C): `V1VerifierTasks`
+  (`QueryV1VerifierTasksRequest` 1-2, `V1VerifierTaskEntryV1` 1-4,
+  `QueryV1VerifierTasksResponse` 1-3), `V1PanelVote`
+  (`QueryV1PanelVoteRequest` 1-2, `QueryV1PanelVoteResponse` 1-2) and
+  `V1TaskBillingInputs` (`QueryV1TaskBillingInputsRequest` 1,
+  `QueryV1TaskBillingInputsResponse` 1-4).
+- Under the V1 protocol a SPEECH_TRANSCRIPTION or MULTIMODAL task is refused
+  at dispatch (`DISPATCH_REJECT_CODE_V1_MODEL_V1_AUDIT_UNSUPPORTED`), and a
+  model whose profiles accept one cannot set `v1_audit_material_supported`.
+- `MsgSubmitReferenceVerdict.digest_mismatch_finding = 9`
+  (`DigestMismatchFindingV1`: UNSPECIFIED 0, CONFIRMED 1, NOT_CONFIRMED 2) and
+  `V1PanelVoteState.outage_paused_at_reveal = 19`: only an explicit
+  NOT_CONFIRMED charges a non-reference seat that revealed a digest clue one
+  miss. A digest clue is revealable only on a SUSPECTED_MISMATCH task with an
+  attested digest.
+- `QueryV1VerifierTasksResponse.seats_truncated = 4`.
+- `TASK_REIMBURSEMENT_KIND_V1_MATERIAL_ATTEST = 9`: an applied item of
+  `MsgBatchAttestMaterialReceipts` reimburses the Task Builder's gas by item
+  index.
+- `V1PanelAssignmentState` 31-33 (`step_seed`, `step_seed_height`,
+  `step_seed_degraded`): the seed of the step-sampled positions shared by
+  every Verifier and reference Verifier of a step-sampled task, drawn after
+  the first material lock from the first two distinct proposers' beacons
+  (the audit draw's rule, anchored at the lock), kept across re-uploads. The
+  panel waits for it with its material locked.
+
+### V1 off-chain wiring, package B: material-unavailable reports and per-declarer outages (`task.v1`)
+
+- `MsgReportDataUnavailable` on a V1 task: reason required, panel seat or
+  covering reference Verifier, one report per (task, reporter, stage, locked
+  material); new `V1DataUnavailableReportState`, `V1DataUnavailableStageV1`
+  and `EventV1DataUnavailableReported` (`task/v1/v1_wiring.proto`).
+- `MsgResolveMaterialDispute` needs an open `BUILDER_UNAVAILABLE` report of
+  `reporter_verifier` and the holding Task Builder.
+- `REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID = 7`.
+- Manual outage rows per declarer (`V1ManualOutageDeclarationState`);
+  `EventManualInfraOutageUpdated` 8-9, `EventManualInfraOutageExpired` 2-3,
+  `MsgSetInfraOutageResponse.declarer_expires_height = 4`,
+  `QueryV1OutageClockResponse.declarations = 5`.
+- `task.v1.GenesisState.v1_wiring = 120` (`V1WiringGenesisState`).
+- **Semantic change, same field number**: `EventManualInfraOutageUpdated.expires_height`
+  (3) is now the declarer's own row, no longer the clock's aggregate expiry.
+  A subscriber that read it as "the manual outage ends here" must read
+  `MsgSetInfraOutageResponse.manual_outage_expires_height`, the clock, or
+  `QueryV1OutageClockResponse.declarations` instead.
+- Audit round 1: `V1DataUnavailableReportState` 12-13 (excuse and outage at
+  report time), `V1HolderDisputeStatsState`, `V1WiringGenesisState` 3,
+  `EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`.
+
+### ADR-0047 v4.0 domain-tag V2 bumps, MediaCAS TVP2 / CASAuthV2, and validation guards (`dispatch`)
+
+Breaking preimage/output generation bumps and validation guards across ADR-0047
+fast-track and multimodal MediaCAS primitives (see
+`docs/MULTIMODAL_CAS_ASR_IVC4_V1.md` and
+`dispatch/testdata/multimodal_adr0047_vectors_v1.json`):
+
+- **KC-AEAD V2 domain tags (`R2-NW-02`, `W-6`, `S-7`)**: bump
+  `EncryptSegmentOpeningKCAEAD` and `DecryptSegmentOpeningKCAEAD` HKDF info
+  prefixes to `DomainKCAEADKeyV2 = "TRUEOPEN_KC_AEAD_KEY_V2"` and
+  `DomainKCAEADNonceV2 = "TRUEOPEN_KC_AEAD_NONCE_V2"`, binding `segmentDigest`
+  into key, 96-bit nonce, and associated data. Legacy `V1` constants are
+  retained only as deprecated identifiers.
+- **DLEQ fault proof V2 domain tag (`R2-NW-02`, `S-10`, `W-7`)**: bump
+  `computeDLEQChallenge255` (`ProveDLEQDecryptionFault` /
+  `VerifyDLEQDecryptionFault`) to `DomainDLEQProofV2 = "TRUEOPEN_DLEQ_FAULT_V2"`,
+  binding `secp256k1` generator `G`, `segmentDigest`, and `partyIdx` alongside
+  `(recipientPub, ephPub, sharedPt, A1, A2)`, and enforcing upfront
+  `SHA-256(Ciphertext) == CiphertextSHA256` verification.
+- **Disjoint 5-party draw (`W-6`)**: `DrawJointFiveParty` and
+  `DrawJointFivePartyDistinctOperators` exclude drawn Provers `{P1, P2}` from
+  the Verifier Panel pool `{V1, V2, V3}` in addition to excluding the Worker,
+  requiring at least 5 distinct eligible participants.
+- **2D-MST zero-work & unit-price rate-cap guards (`W-2`, `S-15`)**: reject
+  leaves/subtrees with `FeeMicro > 0 && AuditWorkTokens == 0`
+  (`ErrMSTZeroWorkPaidLeaf`), bind proof verification to externally committed
+  leaf counts (`VerifyMST2DCommittedProof`), and add 128-bit overflow-safe
+  `ValidateMST2DLeafRateCap` (`ErrMSTLeafExceedsUnitPriceCap`) enforcing
+  `FeeMicro <= maxUnitPriceMicroPerWorkToken * AuditWorkTokens`.
+- **H+2 verified stratified audit seed & draw (`W-3`)**: add
+  `DeriveEpochAuditSeed` and `DrawVerifiedEpochStratifiedWorkOffsets`,
+  internally enforcing `voucherCommitHeight > 0`,
+  `beaconHeight >= voucherCommitHeight + 2` (`MinAuditBeaconLeadBlocks`),
+  non-empty `chainID`, and non-zero `rawBeacon` without trusting a
+  caller-supplied `verified` flag.
+- **Consensus-compatible verification deadline scaling (`W-8`, `R2-NW-02`)**:
+  `ComputeScaledVerifyDeadlineBlocks` preserves `df59314` consensus behavior
+  for `baseBlocks == 0` (normalized to `1`) while computing exact `big.Int`
+  `ceil(3.5 * baseBlocks * workUnits / baselineWorkUnits)` bounded by
+  `MaxScaledVerifyDeadlineBlocks = 17_280` (never `math.MaxUint32`);
+  `ComputeScaledVerifyDeadlineBlocksChecked` strictly rejects `baseBlocks == 0`
+  with `ErrInvalidVerifyDeadlineWindow`.
+- **MediaCAS `CASAuthV2` & `TVP2` asymmetric streaming envelopes (`NX-S5`, `R2-NW-03`, `CX-F3`)**:
+  add `DomainCASParticipantAuthV2 = "TRUEOPEN_CAS_AUTH_V2"`
+  (`HeaderCASAuthVersion = "X-TrueOpen-Cas-Auth-Version"`, value `"2"`) binding
+  `chainID`, `targetHost`, HTTP `method`, HTTP `path`, `kind`,
+  `objectPlainSHA256`, `taskID`, `role`, 33-byte `recipientCompressedPub`, and
+  `unixSec` within `DefaultCASAuthMaxSkewSec = 300` (max `900`); export
+  canonical `TVP2` single-shot (`alg=0x01`) and 4 MiB chunked streaming
+  (`alg=0x02`) constants/helpers, `IVC4` / `ASR1` RFC 6962 Merkle helpers, and
+  deterministic cross-language golden vectors.
+
+### Inline offer input (`nexus.v1.DispatchOfferV1`, `dispatch`)
+
+- Add `DispatchOfferV1.inline_input` (3, bytes): a Builder may send the input of
+  a `TEXT_GENERATION` or `CHAT` order with the offer, so the Worker starts
+  without the post-accept input request and response. Field 4 and the name
+  `inline_input_media_type` are reserved (an unreleased draft used them). No
+  signing preimage changes; an offer without the field is byte for byte the
+  offer of earlier releases.
+- **A decoder built before this release refuses an offer that carries the
+  field** (strict decode, unknown field 3): its stream ends and the ticket times
+  out against the Worker. The field is therefore negotiated per stream and off
+  by default. A Cortex declares it on the `DispatchStream` call with the HTTP
+  request header `Trueopen-Dispatch-Inline-Input-Max-Bytes: <bytes>`
+  (`dispatch.InlineInputCapabilityHeader`, `ParseInlineInputCapability`,
+  `FormatInlineInputCapability`); a Builder sends `inline_input` only on a
+  stream that declared it and never above the declared count. A Builder that
+  does not know the header ignores it.
+- **Upgrade order and switches.** wire first; then every Cortex (setting
+  `dispatch.inline_input_max_bytes`, default 0 = declare nothing); the Builder
+  last (`dispatch.inline_input_max_bytes`, default 0 = send nothing;
+  recommended 262144). Turning either side to 0 turns the feature off. No step
+  breaks a peer that was not upgraded: an un-upgraded Cortex declares nothing
+  and gets the earlier offer bytes; an un-upgraded Builder ignores the header.
+- Bounds: `dispatch.MaxInlineInputBytes` = 524288 (protocol ceiling, enforced by
+  the strict decoder), `dispatch.RecommendedInlineInputMaxBytes` = 262144. The
+  frame bound is unchanged (`MaxMessageBytes`); an inline offer fits it.
+  `dispatch.InlineInputTaskType` names the order types that may carry it and
+  `dispatch.VerifyInlineOfferInput` checks the bytes against `input_hash` and
+  `input_size_bytes`.
+- **Who sees a prompt changes.** With inline input, the plaintext of a text
+  order reaches every declared Worker the order is offered to (normally the
+  first candidate; after an accept timeout or a reject, the next one too), not
+  only the Worker whose accept the Builder took. Image, video, speech and
+  multimodal inputs are never sent inline.
+- A Builder answers a late accept of an inline ticket with a `DispatchRevokeV1`
+  (`reason` `RBF`, the registry's only value) so the Worker stops the inference
+  it started and returns the slot. `DispatchRevokeV1` and its registry are
+  unchanged.
+- See `docs/PHASE1_CONTRACT.md`, "Inline offer input".
+
 ### Worker bond against the order (`hub.v1`)
 
 - Add `ServiceParamsV1.worker_bond_order_value_multiple` (29). With k > 0 a

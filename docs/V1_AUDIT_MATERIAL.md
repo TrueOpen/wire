@@ -1,0 +1,173 @@
+# V1 audit material (C4)
+
+The encrypted material a Worker uploads for a sampled V1 task, the receipt a
+Task Builder signs for it, and the signed requests of the material plane.
+Go reference: package `auditmaterial`; vectors: `testdata/v1/task/audit_material_v1.json`
+(this page's constructions) and `testdata/v1/task/dispatch_v1.json` (the five
+signed messages).
+
+## Per-object key and fingerprint
+
+A fresh `K_obj` (32 bytes) and `IV_0` (12 bytes) per task and phase.
+
+    key_fingerprint = SHA256(ascii("TRUEOPEN_C4_AUDIT_KEY_FP_V1") || chain_id || task_id || K_obj || IV_0)
+
+Plain concatenation, not `H_FIELDS_V1`: it is unambiguous because `chain_id`
+(UTF-8) is the only variable-length part and everything after it has a fixed
+length (32 + 32 + 12 bytes). The domain registry cannot list it (its framings
+are `H_V1`, `H_FIELDS_V1` and the Merkle/MMR roots), so this page is its
+registration. The fingerprint is signed in `SignedMaterialReceiptV1.audit_key_fingerprint`
+and stored on chain in `MaterialLockState.key_fingerprint`; the chain only compares it.
+
+## Envelope
+
+The plaintext (a zstd-compressed tar stream, see `auditmaterial.Pack`) is cut
+into chunks of 4 MiB (the last chunk may be shorter; an empty plaintext is one
+empty chunk). Chunk `i` is sealed with AES-256-GCM:
+
+    chunk_nonce(i) = IV_0 with its last four bytes XORed with uint32_be(i)
+    chunk_aad(i)   = ascii("TRUEOPEN_C4_AEAD_V1") || chain_id || task_id || uint32_be(i)
+
+The envelope is the concatenation of the sealed chunks (each 16 bytes longer
+than its plaintext). Its SHA-256 is the bundle hash the chain locks. The chunk
+layout follows from the envelope length alone.
+
+## The five checks
+
+1. envelope length and SHA-256 equal the declared (or locked) values, and every
+   chunk authenticates; 2. the container unpacks and `input.bin` equals the order
+   input; 3. `output.bin` equals the receipt output (media outputs) or the
+   output reference checks; 4. text / ASR evidence roots recompute to the
+   receipt's required evidence commitments; 5. step-sample evidence recomputes.
+   A Verifier that downloads the material compares the envelope hash with the
+   chain's locked hash and then runs the same checks against the chain's input
+   hash, output hash and evidence commitments before it uses the material.
+   For a text task the Verifier takes the output from the token ids the
+   evidence roots commit to, never from `output.bin`: `output.bin` is the
+   streamed text the Worker delivered, and the chain's output digest of a
+   streamed task is the stream root, not a hash of those bytes.
+   A Verifier's billing check re-renders input.bin with the profile's chat
+   template; a rendering that differs from the Worker's committed input ids
+   is sent to the reference group, never judged a mismatch, and a profile
+   must not register a template that reads the clock
+   (`dispatch.ChatTemplateTimeDependent`; real Qwen3 and Llama 3.x renders
+   in `testdata/v1/task/v1_chat_template_render_v1.json`).
+   Vectors of items 2 and 4 on a text bundle, which a Verifier and the
+   holding Task Builder must answer alike:
+   `testdata/v1/task/v1_material_text_evidence_v1.json`.
+
+## Where the material is held
+
+`MaterialLockState.holder_builder` (field 19) is the operator address of the
+Task Builder that holds the locked object: the submitter's Task Builder of the
+`MsgBatchAttestMaterialReceipts` item that locked it, or the
+`builder_operator_address` of the self-rescued `SignedMaterialReceiptV1`. A
+later lock (the re-upload) replaces it; a NOOP replay leaves it. Verifiers
+send `AuditDownloadRequestV1` to this Task Builder only (its ingress from the
+Hub's service descriptor), and only this Task Builder may submit
+`MsgResolveMaterialDispute` for the task. A Task Builder that does not hold the
+object refuses a download with `FAILED_PRECONDITION` naming the holder rather
+than ruling it unavailable. An empty value (a lock written before the field
+existed) takes no ruling at all: the task runs out its windows.
+
+## Reporting the material unusable
+
+A Verifier that cannot use the locked material reports it with
+`MsgReportDataUnavailable` (V1 rules in `msg_verification.proto`;
+`verify_round = 1`, empty bitmap, `evidence_kind` UNSPECIFIED):
+
+- In the panel stage the signer is the current service address of a seat
+  occupant that has not committed, before its commit deadline. In the
+  reference stage it is a reference Verifier covering the task's model and
+  environment class, before the reference deadline.
+- `BUILDER_UNAVAILABLE`: the envelope could not be fetched from the holder,
+  its SHA-256 differs from the locked hash, or it does not decrypt or unpack.
+  The chain records the report (`V1DataUnavailableReportState`, one per task,
+  reporter, stage and locked material; a repeat while it is open is a NOOP,
+  a new report after a ruling replaces it) and emits
+  `EventV1DataUnavailableReported`; the holder re-checks and rules with
+  `MsgResolveMaterialDispute`. The chain accepts a ruling only from
+  `holder_builder` and only on an open `BUILDER_UNAVAILABLE` report of
+  `reporter_verifier` in the current stage on the current locked material.
+  A seat whose commit deadline passes while its report is open is vacated
+  without a miss; the miss is charged if the ruling is
+  `OBJECT_VALID_FALSE_REPORT`. Without a ruling the panel and reference
+  windows run as usual and the worst case is `UNVERIFIED_TIMEOUT`.
+- `WORKER_EVIDENCE_INVALID`: the material unpacks and matches the chain, but
+  the Worker's evidence in it is inconsistent. In the panel stage the task
+  goes to the reference group at once (`REFERENCE_ARB_REASON_V1_WORKER_EVIDENCE_INVALID`);
+  no re-check by the Task Builder. If the reference group then concludes
+  `PASS`, a non-reference reporter is charged one miss. In the reference stage
+  the report is only recorded. A false one is spared only by an
+  infrastructure ruling, an outage clock already paused when it was made, or
+  an outage extension used by the audit; a backlog pause is no excuse. The
+  reporter keeps its in-flight slot until the task concludes.
+- A seat's accepted commit withdraws its own open report. A ruling that the
+  material is corrupt freezes the panel until the re-upload is locked; the
+  seats then get a fresh commit window. The open reports on a recalled material are void.
+  A ruling in the reference stage may answer a panel-stage report whose miss
+  was deferred. Each holder's
+  false-report rulings and reports left unruled at the conclusion (on the
+  final material, made at least `builder_silent_outage_threshold_blocks`
+  before it) are counted
+  (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
+  `holder_builder` no ruling is accepted.
+
+## Step-sampled recompute (V1 panel)
+
+A V1 panel judges an image, video or speech generation task by step slots
+(`ModelAuditConfigState.step_slot_thresholds`). Every Verifier of the task
+(the seats and the reference Verifiers) checks the **same** raw positions,
+drawn from the panel's `step_seed`, a random value the chain records when the
+material is locked (that is, after the Worker generated and uploaded it), so
+the Worker cannot know them in advance and the panel's deviation and
+wrong-vote rules compare like with like:
+
+```
+d  = SHA-256(ascii("TRUEOPEN_V1_STEP_SAMPLE_POSITIONS_V1") || step_seed || task_id)
+p0 = uint64_be(d[0:8]),  p1 = uint64_be(d[8:16])
+```
+
+- `step_seed` is 32 non-zero bytes read from the panel (`V1AuditMaterialViewV1.panel`);
+  `task_id` is 32 bytes. It is a plain SHA-256 over the concatenation, not an
+  `H_FIELDS_V1` frame.
+- The raw positions map to steps as in `ANCHOR_DIFFUSION_STEP_SAMPLING_V1`
+  (`half = steps/2`, `s0 = p0 mod half`, `s1 = half + p1 mod (steps - half)`).
+  A speech checker does not map them to steps.
+- The step checker judges the positions on the bundle's `input.bin`,
+  `output.bin` and `anchor-opening.ivo`. Its verdicts become the reveal's
+  primary metric slots (`proof_verdict.primary_metrics_fp_1e6`,
+  `metric_summary` empty): slot `i` takes position `i` (any further slot the
+  last position), `0` for an explicit PASS and `1000000` otherwise when the
+  checker's overall verdict is REJECT; when the overall verdict is REJECT and
+  no slot came out at `1000000`, every slot is `1000000`. A model's
+  `step_slot_thresholds` are set with `pass_max < 1000000 <= hard_reject_min`.
+- No step-sampled profile takes V1 audits before the chain records
+  `step_seed`.
+- Vectors: `testdata/v1/task/v1_step_sample_positions_v1.json`; shared code
+  `dispatch.V1StepSamplePositions`.
+
+## Manual outage declarations
+
+`MsgSetInfraOutage` keeps one row per declarer
+(`V1ManualOutageDeclarationState`: the Task Builder's operator address, or the
+x/gov authority). The manual outage is in force while any row has not expired.
+A Task Builder's lift removes only its own row; an x/gov lift removes every
+row. Operations note: rows never outnumber the active BuilderSet plus one, so
+when a new declarer would exceed that, the rows of declarers that left the
+active BuilderSet are evicted (`EventManualInfraOutageExpired.evicted`). An
+outage declared by a Task Builder that is then removed from the set may end
+early this way; while a removed Builder's own outage matters, declare it from
+x/gov instead. With the V1 protocol on, the Hub's `builder_set_cap` is at most
+255. `QueryV1OutageClockResponse.declarations` lists the rows; a Task Builder
+in an outage checks its own row and renews by `declarer_expires_height` of the
+response.
+
+## Signed messages
+
+`task.v1.SignedMaterialReceiptV1` (`TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1`) and the
+four requests `nexus.v1.AuditUploadTicketRequestV1`,
+`nexus.v1.AuditUploadConfirmRequestV1`, `nexus.v1.AuditDownloadRequestV1`,
+`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`) are signed over
+the canonical projection of every field but the signature, in field-number
+order (`dispatch.SigningDigest`).

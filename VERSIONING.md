@@ -27,3 +27,21 @@ releases are superseded, and every implementation must move to that release.
 
 After genesis the generation rule applies strictly: any change to a domain's
 preimage requires a new domain generation.
+
+## Coordinated Go consumer pins (`dispatch` V2 domain bumps)
+
+Whenever `wire/dispatch` changes a cryptographic preimage, KDF info prefix, or
+deterministic draw rule, the domain tag is bumped to a new generation and all
+Go consumers (`node`, `nexus`, `cortex`) must advance their `go.mod` pseudo-version
+pin in lockstep:
+
+- `TRUEOPEN_KC_AEAD_KEY_V2` / `TRUEOPEN_KC_AEAD_NONCE_V2`: supersedes legacy V1
+  KC-AEAD key/nonce derivation by binding `segmentDigest` into HKDF info.
+- `TRUEOPEN_DLEQ_FAULT_V2`: supersedes `TRUEOPEN_DLEQ_V1` by binding the
+  `secp256k1` generator `G`, `segmentDigest`, and `partyIdx` into the 255-bit
+  Fiat-Shamir challenge.
+- `TRUEOPEN_CAS_AUTH_V2`: adds chain, target host, HTTP method/path, and
+  33-byte recipient public key binding alongside `TRUEOPEN_CAS_AUTH_V1`.
+- `DrawJointFiveParty`: enforces disjoint `{P1, P2}` and `{V1, V2, V3}` slots
+  under `TRUEOPEN_JOINT_FIVE_PARTY_DRAW_V1`; consumers upgrading `wire` must
+  upgrade together before enabling ADR-0047 on-chain message gates.

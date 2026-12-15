@@ -1,0 +1,37 @@
+{
+  "chain_id": "trueopen-phase1-vector-1",
+  "chunk_aad_hex": {
+    "0": "545255454f50454e5f43345f414541445f5631747275656f70656e2d7068617365312d766563746f722d3114bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf00000000",
+    "1": "545255454f50454e5f43345f414541445f5631747275656f70656e2d7068617365312d766563746f722d3114bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf00000001",
+    "4294967295": "545255454f50454e5f43345f414541445f5631747275656f70656e2d7068617365312d766563746f722d3114bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccfffffffff"
+  },
+  "chunk_nonce_hex": {
+    "0": "a0a1a2a3a4a5a6a7a8a9aaab",
+    "1": "a0a1a2a3a4a5a6a7a8a9aaaa",
+    "4294967295": "a0a1a2a3a4a5a6a757565554"
+  },
+  "iv0_hex": "a0a1a2a3a4a5a6a7a8a9aaab",
+  "k_obj_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "key_fingerprint_hex": "b19fe428290b33a998fe5755065e6442dccfde3a29e8d3aab287d570d627a50b",
+  "key_fingerprint_preimage_hex": "545255454f50454e5f43345f41554449545f4b45595f46505f5631747275656f70656e2d7068617365312d766563746f722d3114bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20a0a1a2a3a4a5a6a7a8a9aaab",
+  "notes": [
+    "key_fingerprint = SHA256(ascii('TRUEOPEN_C4_AUDIT_KEY_FP_V1') || chain_id || task_id || K_obj(32) || IV_0(12)), plain concatenation; chain_id is the only variable-length part.",
+    "chunk_aad(i) = ascii('TRUEOPEN_C4_AEAD_V1') || chain_id || task_id || uint32_be(i)",
+    "chunk_nonce(i) = IV_0 with its last 4 bytes XORed with uint32_be(i)",
+    "envelope = concat over chunks of AES-256-GCM(K_obj, chunk_nonce(i), plaintext[i*4MiB:(i+1)*4MiB], chunk_aad(i)); an empty plaintext is one empty chunk",
+    "two_chunk_envelope: plaintext byte j = j mod 251, length 4 MiB + 3; only its SHA-256 is published"
+  ],
+  "schema": "trueopen-c4-audit-material-vectors-v1",
+  "single_chunk_envelope": {
+    "envelope_hex": "cda3480392c53f6a5f6d964b90f044ed23f7dd782c0d12ed4637f58b372dac5a43f779dd68733ec1d2515d2b14d4958d6c",
+    "plaintext_utf8": "trueopen c4 audit material vector"
+  },
+  "task_id_hex": "14bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf",
+  "two_chunk_envelope": {
+    "chunk1_hex": "b9ccfa22165f7109264582a84a74be4c107eab",
+    "envelope_bytes": 4194339,
+    "envelope_sha256_hex": "6a4f4f9f1927eec971309299c152df98e4fcfe0e3174aa4d0d20caa663450f68",
+    "plaintext_bytes": 4194307,
+    "plaintext_sha256_hex": "895f5c8bffde3e96961ff7f1ba6f5fe37eb2efb049cbf5f86a4305c0a1689c3d"
+  }
+}

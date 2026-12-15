@@ -22,6 +22,7 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/hkdf"
+	"golang.org/x/crypto/sha3"
 )
 
 // ADR-0047 v4.0 canonical protocol domains and parameters.
@@ -36,14 +37,25 @@ const (
 	DomainChainAccV1              = "TRUEOPEN_CHAIN_ACC_V1"
 	DomainGlobalMicrobatchV1      = "TRUEOPEN_GLOBAL_MICROBATCH_V1"
 	DomainStratifiedAuditDrawV1   = "TRUEOPEN_STRATIFIED_AUDIT_DRAW_V1"
+	DomainEpochAuditSeedV1        = "TRUEOPEN_EPOCH_AUDIT_SEED_V1"
 	DomainJointFivePartyDrawV1    = "TRUEOPEN_JOINT_FIVE_PARTY_DRAW_V1"
-	DomainKeyCommittingTagV1      = "TRUEOPEN_KC_V1"
-	DomainKeyCommittingAEADKeyV1  = "TRUEOPEN_KC_AEAD_KEY_V1"
-	DomainKeyCommittingAEADNonce  = "TRUEOPEN_KC_AEAD_NONCE_V1"
-	DomainKeyCommittingAD         = "TRUEOPEN_KC_AEAD_AD_V1"
-	DomainHPKEEphemeralV1         = "HPKE_EPH"
-	DomainHPKEWrapV1              = "TRUEOPEN_HPKE_WRAP_V1"
-	DomainDLEQProofV1             = "TRUEOPEN_DLEQ_V1"
+	DomainKeyCommittingTagV1 = "TRUEOPEN_KC_V1"
+	DomainKCAEADKeyV2        = "TRUEOPEN_KC_AEAD_KEY_V2"
+	DomainKCAEADNonceV2      = "TRUEOPEN_KC_AEAD_NONCE_V2"
+	DomainKeyCommittingAD    = "TRUEOPEN_KC_AEAD_AD_V1"
+	// Deprecated: DomainKCAEADKeyV1 did not bind segmentDigest prior to V2; use DomainKCAEADKeyV2.
+	DomainKCAEADKeyV1 = "TRUEOPEN_KC_AEAD_KEY_V1"
+	// Deprecated: DomainKCAEADNonceV1 did not bind segmentDigest prior to V2; use DomainKCAEADNonceV2.
+	DomainKCAEADNonceV1 = "TRUEOPEN_KC_AEAD_NONCE_V1"
+	// Deprecated: legacy alias for DomainKCAEADKeyV1; use DomainKCAEADKeyV2.
+	DomainKeyCommittingAEADKeyV1 = DomainKCAEADKeyV1
+	// Deprecated: legacy alias for DomainKCAEADNonceV1; use DomainKCAEADNonceV2.
+	DomainKeyCommittingAEADNonce = DomainKCAEADNonceV1
+	DomainHPKEEphemeralV1        = "HPKE_EPH"
+	DomainHPKEWrapV1             = "TRUEOPEN_HPKE_WRAP_V1"
+	DomainDLEQProofV2            = "TRUEOPEN_DLEQ_FAULT_V2"
+	// Deprecated: DomainDLEQProofV1 omitted generator G, segmentDigest, and partyIdx; use DomainDLEQProofV2.
+	DomainDLEQProofV1 = "TRUEOPEN_DLEQ_V1"
 	DomainOpeningDAReceiptV1      = "TRUEOPEN_OPENING_DA_RECEIPT_V1"
 	DomainProverCustodyAckV1      = "TRUEOPEN_PROVER_CUSTODY_ACK_V1"
 	DomainMalformedOpeningV1      = "TRUEOPEN_MALFORMED_OPENING_V1"
@@ -66,11 +78,13 @@ const (
 	ShardMicrobatchWireBytes       int    = 220
 
 	// Deterrent slashing and stratified sampling defaults.
-	DefaultDeterrentSlashBps    uint64 = 2500 // 25%
-	DefaultAuditFloorBps        uint64 = 10   // 0.1%
-	DefaultStratifiedSamples    int    = 2
-	VerifierInFlightCapBps      uint64 = 6000 // 60% work-unit handraise cap
-	VerifyDeadlineScaleHalfBps  uint64 = 35   // 3.5 * W (35 / 10)
+	DefaultDeterrentSlashBps      uint64 = 2500   // 25%
+	DefaultAuditFloorBps          uint64 = 10     // 0.1%
+	DefaultStratifiedSamples      int    = 2
+	MinAuditBeaconLeadBlocks      uint64 = 2      // H+2 unpredictability lead after voucher commit
+	VerifierInFlightCapBps        uint64 = 6000   // 60% work-unit handraise cap
+	VerifyDeadlineScaleHalfBps    uint64 = 35     // 3.5 * W (35 / 10)
+	MaxScaledVerifyDeadlineBlocks uint32 = 17_280 // bounded ~2.8h cap (never math.MaxUint32)
 
 	// Five-party Joint VRF indices: {P1, P2, V1, V2, V3}.
 	FivePartyCount         = 5
@@ -94,6 +108,16 @@ const (
 var (
 	// ErrMSTSumOverflow rejects arithmetic overflow in 2D Merkle-Sum Tree aggregation.
 	ErrMSTSumOverflow = errors.New("dispatch: 2d mst sum overflow")
+	// ErrMSTZeroWorkPaidLeaf rejects 2D MST leaves/subtrees carrying positive fee with zero audit work.
+	ErrMSTZeroWorkPaidLeaf = errors.New("dispatch: mst2d leaf has positive fee with zero audit work")
+	// ErrMSTLeafExceedsUnitPriceCap rejects 2D MST leaves whose fee exceeds maxUnitPriceMicroPerWorkToken * AuditWorkTokens.
+	ErrMSTLeafExceedsUnitPriceCap = errors.New("mst2d: leaf fee exceeds max unit price * audit work tokens")
+	// ErrDuplicateShardMicrobatch rejects duplicate (NexusAddr20, MBSeq) shard headers in global microbatches.
+	ErrDuplicateShardMicrobatch = errors.New("dispatch: duplicate shard microbatch header")
+	// ErrShardSignerMismatch rejects shard microbatch headers whose NexusAddr20 does not match the signer pubkey.
+	ErrShardSignerMismatch = errors.New("dispatch: shard microbatch nexus_addr20 does not match signer pubkey")
+	// ErrInvalidVerifyDeadlineWindow rejects non-positive or overflowing verification deadline windows.
+	ErrInvalidVerifyDeadlineWindow = errors.New("dispatch: invalid or overflowing verification deadline window")
 	// ErrVoucherConservationMismatch rejects vouchers whose fee delta diverges from the Epoch 2D MST sum.
 	ErrVoucherConservationMismatch = errors.New("dispatch: voucher fee delta does not match 2d mst total fee")
 	// ErrSubLeaseCapExceeded rejects active/draining SubLeaseCert allocations exceeding session escrow.
@@ -122,6 +146,24 @@ func CheckedAddUint64(a, b uint64) (uint64, error) {
 		return 0, ErrMSTSumOverflow
 	}
 	return sum, nil
+}
+
+// PubkeyToAddr20 derives the canonical 20-byte eth_secp256k1 operator/account address
+// (keccak256(pub_uncompressed_xy)[12:32]) from a 33-byte compressed secp256k1 public key.
+func PubkeyToAddr20(pubCompressed []byte) ([20]byte, error) {
+	var out [20]byte
+	if len(pubCompressed) != 33 || (pubCompressed[0] != 0x02 && pubCompressed[0] != 0x03) {
+		return out, errors.New("pubkey must be 33-byte compressed secp256k1")
+	}
+	pub, err := secp256k1.ParsePubKey(pubCompressed)
+	if err != nil {
+		return out, fmt.Errorf("parse compressed secp256k1 pubkey: %w", err)
+	}
+	xy := pub.SerializeUncompressed()[1:]
+	h := sha3.NewLegacyKeccak256()
+	_, _ = h.Write(xy)
+	copy(out[:], h.Sum(nil)[12:32])
+	return out, nil
 }
 
 // ============================================================================
@@ -352,6 +394,12 @@ func (v DualSignedCumulativeVoucher) Digest() ([32]byte, error) {
 	if v.ChainID == "" || v.VoucherSeq == 0 {
 		return [32]byte{}, fmt.Errorf("invalid cumulative voucher parameters")
 	}
+	if v.EpochMSTRoot.FeeMicro > 0 && v.EpochMSTRoot.AuditWorkTokens == 0 {
+		return [32]byte{}, ErrMSTZeroWorkPaidLeaf
+	}
+	if v.LeafCount == 0 && (v.EpochMSTRoot.FeeMicro > 0 || v.EpochMSTRoot.AuditWorkTokens > 0) {
+		return [32]byte{}, fmt.Errorf("cumulative voucher with zero leaves cannot carry non-zero mst sums")
+	}
 	nexusRaw, err := AddressBytes(v.NexusOperator)
 	if err != nil {
 		return [32]byte{}, fmt.Errorf("voucher nexus_operator: %w", err)
@@ -416,6 +464,9 @@ type MSTLeaf2D struct {
 	AuditWorkTokens uint64
 }
 
+// MST2DLeaf is a canonical type alias for MSTLeaf2D.
+type MST2DLeaf = MSTLeaf2D
+
 // MSTNode2D commits a subtree digest alongside its exact checked 2D sums.
 type MSTNode2D struct {
 	Hash            [32]byte
@@ -427,6 +478,43 @@ type MSTNode2D struct {
 type MSTProofStep2D struct {
 	Sibling MSTNode2D
 	IsRight bool // true if Sibling is the right child (current node is left child)
+}
+
+func validateMST2DDimensions(feeMicro, auditWorkTokens uint64) error {
+	if feeMicro > 0 && auditWorkTokens == 0 {
+		return ErrMSTZeroWorkPaidLeaf
+	}
+	return nil
+}
+
+// ValidateMST2DLeafRateCap enforces both zero-work paid-leaf rejection and the 128-bit
+// overflow-safe per-leaf unit-price cap:
+//
+//	leaf.FeeMicro <= maxUnitPriceMicroPerWorkToken * leaf.AuditWorkTokens
+//
+// preventing a dishonest Nexus/Worker pair from stuffing an entire voucher fee cap into a
+// low-probability work = 1 leaf while padding high-work leaves with zero fee.
+func ValidateMST2DLeafRateCap(leaves []MST2DLeaf, maxUnitPriceMicroPerWorkToken uint64) error {
+	for i, l := range leaves {
+		if err := validateMST2DDimensions(l.FeeMicro, l.AuditWorkTokens); err != nil {
+			return fmt.Errorf("leaf %d: %w", i, err)
+		}
+		hi, lo := bits.Mul64(maxUnitPriceMicroPerWorkToken, l.AuditWorkTokens)
+		if hi == 0 && l.FeeMicro > lo {
+			return fmt.Errorf("leaf %d (fee=%d work=%d max_unit_price=%d): %w",
+				i, l.FeeMicro, l.AuditWorkTokens, maxUnitPriceMicroPerWorkToken, ErrMSTLeafExceedsUnitPriceCap)
+		}
+	}
+	return nil
+}
+
+// BuildMST2DWithRateCap validates ValidateMST2DLeafRateCap across all leaves before building
+// the canonical 2D Merkle-Sum Tree.
+func BuildMST2DWithRateCap(domain string, leaves []MST2DLeaf, maxUnitPriceMicroPerWorkToken uint64) (MSTNode2D, error) {
+	if err := ValidateMST2DLeafRateCap(leaves, maxUnitPriceMicroPerWorkToken); err != nil {
+		return MSTNode2D{}, err
+	}
+	return BuildMST2D(domain, leaves)
 }
 
 func mst2DLeafNode(domain string, leaf MSTLeaf2D) MSTNode2D {
@@ -443,6 +531,12 @@ func mst2DLeafNode(domain string, leaf MSTLeaf2D) MSTNode2D {
 }
 
 func mst2DParentNode(domain string, left, right MSTNode2D) (MSTNode2D, error) {
+	if err := validateMST2DDimensions(left.FeeMicro, left.AuditWorkTokens); err != nil {
+		return MSTNode2D{}, err
+	}
+	if err := validateMST2DDimensions(right.FeeMicro, right.AuditWorkTokens); err != nil {
+		return MSTNode2D{}, err
+	}
 	feeSum, err := CheckedAddUint64(left.FeeMicro, right.FeeMicro)
 	if err != nil {
 		return MSTNode2D{}, err
@@ -482,6 +576,9 @@ func BuildMST2D(domain string, leaves []MSTLeaf2D) (MSTNode2D, error) {
 	}
 	level := make([]MSTNode2D, len(leaves))
 	for i, l := range leaves {
+		if err := validateMST2DDimensions(l.FeeMicro, l.AuditWorkTokens); err != nil {
+			return MSTNode2D{}, fmt.Errorf("leaf %d: %w", i, err)
+		}
 		level[i] = mst2DLeafNode(domain, l)
 	}
 	for len(level) > 1 {
@@ -512,6 +609,9 @@ func ProveMST2D(domain string, leaves []MSTLeaf2D, index uint64) ([]MSTProofStep
 	}
 	level := make([]MSTNode2D, len(leaves))
 	for i, l := range leaves {
+		if err := validateMST2DDimensions(l.FeeMicro, l.AuditWorkTokens); err != nil {
+			return nil, fmt.Errorf("leaf %d: %w", i, err)
+		}
 		level[i] = mst2DLeafNode(domain, l)
 	}
 	pos := int(index)
@@ -551,6 +651,10 @@ func VerifyMST2DProof(domain string, root MSTNode2D, leaf MSTLeaf2D, index, coun
 	if count == 0 || index >= count {
 		return false, 0
 	}
+	if validateMST2DDimensions(leaf.FeeMicro, leaf.AuditWorkTokens) != nil ||
+		validateMST2DDimensions(root.FeeMicro, root.AuditWorkTokens) != nil {
+		return false, 0
+	}
 	cur := mst2DLeafNode(domain, leaf)
 	used := 0
 	var workBefore uint64
@@ -561,6 +665,9 @@ func VerifyMST2DProof(domain string, root MSTNode2D, leaf MSTLeaf2D, index, coun
 			}
 			step := proof[used]
 			used++
+			if validateMST2DDimensions(step.Sibling.FeeMicro, step.Sibling.AuditWorkTokens) != nil {
+				return false, 0
+			}
 			expectRight := (index & 1) == 0
 			if step.IsRight != expectRight {
 				return false, 0
@@ -589,9 +696,29 @@ func VerifyMST2DProof(domain string, root MSTNode2D, leaf MSTLeaf2D, index, coun
 	return ok, workBefore
 }
 
+// VerifyMST2DInclusionProof verifies an MST2D inclusion proof while enforcing zero-work paid leaf rejection.
+func VerifyMST2DInclusionProof(domain string, root MSTNode2D, leaf MSTLeaf2D, index, count uint64, proof []MSTProofStep2D) (bool, uint64) {
+	return VerifyMST2DProof(domain, root, leaf, index, count, proof)
+}
+
+// VerifyMST2DCommittedProof verifies an MST2D proof strictly bound to an externally committed
+// leaf count (e.g. DualSignedCumulativeVoucher.LeafCount or ShardMicrobatchHeader.LeafCount),
+// preventing odd-node promotion shape ambiguity across different (index, count) claims.
+func VerifyMST2DCommittedProof(domain string, root MSTNode2D, committedLeafCount uint64, leaf MSTLeaf2D, index, count uint64, proof []MSTProofStep2D) (bool, uint64) {
+	if committedLeafCount == 0 || count != committedLeafCount || index >= committedLeafCount {
+		return false, 0
+	}
+	return VerifyMST2DProof(domain, root, leaf, index, committedLeafCount, proof)
+}
+
 // SelectMST2DByWorkOffset selects the unique leaf covering targetWorkOffset in
 // [0, root.AuditWorkTokens) so every unit of matrix-multiply work faces equal audit risk.
 func SelectMST2DByWorkOffset(domain string, leaves []MSTLeaf2D, targetWorkOffset uint64) (uint64, MSTLeaf2D, []MSTProofStep2D, uint64, error) {
+	for i, l := range leaves {
+		if err := validateMST2DDimensions(l.FeeMicro, l.AuditWorkTokens); err != nil {
+			return 0, MSTLeaf2D{}, nil, 0, fmt.Errorf("leaf %d: %w", i, err)
+		}
+	}
 	var cum uint64
 	for i, l := range leaves {
 		if l.AuditWorkTokens == 0 {
@@ -673,10 +800,59 @@ func ComputeStratifiedAuditRateBps(deltaRevMicro, lockedBondMicro uint64, gammaN
 	return res
 }
 
+// DeriveEpochAuditSeed derives a height-bound, post-commitment unpredictable 32-byte
+// audit seed for Worker-Epoch stratified sampling. It enforces:
+//  1. non-empty chainID, verified == true, and non-zero rawBeacon;
+//  2. voucherCommitHeight > 0 and beaconHeight >= voucherCommitHeight + MinAuditBeaconLeadBlocks (H+2 lead);
+//  3. domain-separated binding over (chainID, epoch, voucherCommitHeight, beaconHeight, epochMSTRootHash, rawBeacon).
+func DeriveEpochAuditSeed(
+	chainID string,
+	epoch uint64,
+	voucherCommitHeight uint64,
+	beaconHeight uint64,
+	rawBeacon [32]byte,
+	epochMSTRootHash [32]byte,
+	verified bool,
+) ([32]byte, error) {
+	var zero [32]byte
+	if strings.TrimSpace(chainID) == "" {
+		return zero, fmt.Errorf("epoch audit seed requires non-empty chain_id")
+	}
+	if !verified || rawBeacon == zero {
+		return zero, fmt.Errorf("epoch audit seed requires verified non-zero beacon randomness")
+	}
+	if voucherCommitHeight == 0 {
+		return zero, fmt.Errorf("epoch audit seed requires positive voucher_commit_height")
+	}
+	minBeaconHeight, err := CheckedAddUint64(voucherCommitHeight, MinAuditBeaconLeadBlocks)
+	if err != nil || beaconHeight < minBeaconHeight {
+		return zero, fmt.Errorf("audit beacon height %d must be >= voucher_commit_height (%d) + %d", beaconHeight, voucherCommitHeight, MinAuditBeaconLeadBlocks)
+	}
+	return HashFields(
+		DomainEpochAuditSeedV1,
+		[]byte(chainID),
+		Uint64(epoch),
+		Uint64(voucherCommitHeight),
+		Uint64(beaconHeight),
+		epochMSTRootHash[:],
+		rawBeacon[:],
+	), nil
+}
+
 // DrawStratifiedWorkOffsets deterministically draws sampleCount unbiased work-token
 // offsets in [0, totalWorkTokens) when the Worker-Epoch passes the VRF audit coin flip
 // at rateBps (0..10000). Returns (triggered, offsets, error).
 func DrawStratifiedWorkOffsets(chainID string, beacon [32]byte, workerOperator string, epoch uint64, rateBps uint64, totalWorkTokens uint64, sampleCount int) (bool, []uint64, error) {
+	if strings.TrimSpace(chainID) == "" {
+		return false, nil, fmt.Errorf("stratified audit draw requires non-empty chain_id")
+	}
+	var zeroBeacon [32]byte
+	if beacon == zeroBeacon {
+		return false, nil, fmt.Errorf("stratified audit draw requires non-zero beacon")
+	}
+	if rateBps > 10_000 {
+		return false, nil, fmt.Errorf("stratified audit rate_bps %d exceeds 10000", rateBps)
+	}
 	workerRaw, err := AddressBytes(workerOperator)
 	if err != nil {
 		return false, nil, err
@@ -717,6 +893,85 @@ func DrawStratifiedWorkOffsets(chainID string, beacon [32]byte, workerOperator s
 		offsets = append(offsets, x%totalWorkTokens)
 	}
 	return true, offsets, nil
+}
+
+// DrawVerifiedEpochStratifiedWorkOffsets enforces H+2 post-commitment beacon unpredictability
+// internally without trusting a caller-supplied verified boolean:
+//  1. validates non-empty chainID, non-zero rawBeacon, voucherCommitHeight > 0, and
+//     beaconHeight >= voucherCommitHeight + MinAuditBeaconLeadBlocks (H+2);
+//  2. derives the audit seed via DeriveEpochAuditSeed(chainID, 0, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true);
+//  3. validates rateBps <= 10000 and draws sampleCount unbiased work-token offsets in [0, totalWorkTokens)
+//     when the epoch passes the unbiased [0, 10000) audit trigger roll (returning nil, nil when not triggered).
+func DrawVerifiedEpochStratifiedWorkOffsets(
+	chainID string,
+	voucherCommitHeight, beaconHeight uint64,
+	rawBeacon [32]byte,
+	epochMSTRootHash [32]byte,
+	totalWorkTokens uint64,
+	sampleCount int,
+	rateBps uint32,
+) ([]uint64, error) {
+	seed, err := DeriveEpochAuditSeed(chainID, 0, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true)
+	if err != nil {
+		return nil, err
+	}
+	if rateBps > 10_000 {
+		return nil, fmt.Errorf("stratified audit rate_bps %d exceeds 10000", rateBps)
+	}
+	if totalWorkTokens == 0 || rateBps == 0 || sampleCount <= 0 {
+		return nil, nil
+	}
+	rate := uint64(rateBps)
+	if rate < 10_000 {
+		var coinCounter uint64
+		tenK := uint64(10_000)
+		threshold := -tenK % tenK
+		var roll uint64
+		for {
+			d := HashFields(DomainStratifiedAuditDrawV1, []byte(chainID), []byte("TRIGGER"), seed[:], epochMSTRootHash[:], Uint64(voucherCommitHeight), Uint64(coinCounter))
+			coinCounter++
+			x := binary.BigEndian.Uint64(d[:8])
+			if x >= threshold {
+				roll = x % 10_000
+				break
+			}
+		}
+		if roll >= rate {
+			return nil, nil
+		}
+	}
+	offsets := make([]uint64, 0, sampleCount)
+	threshold := -totalWorkTokens % totalWorkTokens
+	var counter uint64
+	for len(offsets) < sampleCount {
+		d := HashFields(DomainStratifiedAuditDrawV1, []byte(chainID), []byte("OFFSET"), seed[:], epochMSTRootHash[:], Uint64(voucherCommitHeight), Uint64(counter))
+		counter++
+		x := binary.BigEndian.Uint64(d[:8])
+		if x < threshold {
+			continue
+		}
+		offsets = append(offsets, x%totalWorkTokens)
+	}
+	return offsets, nil
+}
+
+// DrawVerifiedWorkerEpochStratifiedWorkOffsets derives the H+2 verified epoch audit seed via
+// DeriveEpochAuditSeed and draws Worker-bound stratified work-token offsets via DrawStratifiedWorkOffsets.
+func DrawVerifiedWorkerEpochStratifiedWorkOffsets(
+	chainID string,
+	epoch, voucherCommitHeight, beaconHeight uint64,
+	rawBeacon [32]byte,
+	epochMSTRootHash [32]byte,
+	workerOperator string,
+	rateBps uint64,
+	totalWorkTokens uint64,
+	sampleCount int,
+) (bool, []uint64, error) {
+	seed, err := DeriveEpochAuditSeed(chainID, epoch, voucherCommitHeight, beaconHeight, rawBeacon, epochMSTRootHash, true)
+	if err != nil {
+		return false, nil, err
+	}
+	return DrawStratifiedWorkOffsets(chainID, seed, workerOperator, epoch, rateBps, totalWorkTokens, sampleCount)
 }
 
 // ============================================================================
@@ -966,8 +1221,9 @@ func (h ShardMicrobatchHeader) ToGlobalMSTLeaf() MSTLeaf2D {
 	}
 }
 
-// BuildGlobalMicrobatchMST2D sorts shard headers deterministically by (NexusAddr20, MBSeq)
-// and computes the canonical DomainGlobalMicrobatchV1 2D Merkle-Sum Tree root.
+// BuildGlobalMicrobatchMST2D sorts shard headers deterministically by (NexusAddr20, MBSeq),
+// rejects duplicate (NexusAddr20, MBSeq) entries, and computes the canonical
+// DomainGlobalMicrobatchV1 2D Merkle-Sum Tree root.
 func BuildGlobalMicrobatchMST2D(headers []ShardMicrobatchHeader) (MSTNode2D, []ShardMicrobatchHeader, error) {
 	sorted := append([]ShardMicrobatchHeader(nil), headers...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -976,8 +1232,16 @@ func BuildGlobalMicrobatchMST2D(headers []ShardMicrobatchHeader) (MSTNode2D, []S
 		}
 		return sorted[i].MBSeq < sorted[j].MBSeq
 	})
+	for i := 1; i < len(sorted); i++ {
+		if sorted[i].NexusAddr20 == sorted[i-1].NexusAddr20 && sorted[i].MBSeq == sorted[i-1].MBSeq {
+			return MSTNode2D{}, nil, fmt.Errorf("%w: nexus=%x mb_seq=%d", ErrDuplicateShardMicrobatch, sorted[i].NexusAddr20, sorted[i].MBSeq)
+		}
+	}
 	leaves := make([]MSTLeaf2D, len(sorted))
 	for i, sh := range sorted {
+		if sh.LeafCount == 0 && (sh.MSTRoot.FeeMicro > 0 || sh.MSTRoot.AuditWorkTokens > 0) {
+			return MSTNode2D{}, nil, fmt.Errorf("shard nexus=%x mb_seq=%d has zero leaves with non-zero mst sums", sh.NexusAddr20, sh.MBSeq)
+		}
 		leaves[i] = sh.ToGlobalMSTLeaf()
 	}
 	root, err := BuildMST2D(DomainGlobalMicrobatchV1, leaves)
@@ -990,21 +1254,51 @@ func BuildGlobalMicrobatchMST2D(headers []ShardMicrobatchHeader) (MSTNode2D, []S
 // ValidateShardEscapeHatchBundle validates a direct-Nexus MsgAnchorShardMicrobatchRange
 // bundle (1..4 consecutive 2s microbatches) with idempotent deduplication of already-anchored prefixes.
 func ValidateShardEscapeHatchBundle(chainID string, nexusPubCompressed []byte, lastAnchoredMBSeq uint64, lastChainAcc [32]byte, headers []ShardMicrobatchHeader) ([]ShardMicrobatchHeader, [32]byte, error) {
+	if strings.TrimSpace(chainID) == "" {
+		return nil, [32]byte{}, fmt.Errorf("escape hatch bundle requires non-empty chain_id")
+	}
 	if len(headers) == 0 || len(headers) > MaxBundledShardMicrobatches {
 		return nil, [32]byte{}, fmt.Errorf("escape hatch bundle count %d outside [1,%d]", len(headers), MaxBundledShardMicrobatches)
+	}
+	expectedAddr20, err := PubkeyToAddr20(nexusPubCompressed)
+	if err != nil {
+		return nil, [32]byte{}, fmt.Errorf("invalid nexus pubkey: %w", err)
 	}
 	var toApply []ShardMicrobatchHeader
 	curSeq := lastAnchoredMBSeq
 	curAcc := lastChainAcc
 	for i, hdr := range headers {
-		if i > 0 && hdr.MBSeq != headers[i-1].MBSeq+1 {
-			return nil, [32]byte{}, fmt.Errorf("bundle headers not strictly consecutive at index %d", i)
+		if hdr.NexusAddr20 != expectedAddr20 {
+			return nil, [32]byte{}, fmt.Errorf("%w: header mb_seq=%d nexus_addr20=%x signer_addr20=%x", ErrShardSignerMismatch, hdr.MBSeq, hdr.NexusAddr20, expectedAddr20)
+		}
+		if err := validateMST2DDimensions(hdr.MSTRoot.FeeMicro, hdr.MSTRoot.AuditWorkTokens); err != nil {
+			return nil, [32]byte{}, fmt.Errorf("header mb_seq=%d: %w", hdr.MBSeq, err)
+		}
+		if hdr.LeafCount == 0 && (hdr.MSTRoot.FeeMicro > 0 || hdr.MSTRoot.AuditWorkTokens > 0) {
+			return nil, [32]byte{}, fmt.Errorf("header mb_seq=%d has zero leaves with non-zero mst sums", hdr.MBSeq)
+		}
+		if hdr.MBSeq == 0 {
+			return nil, [32]byte{}, fmt.Errorf("header at index %d has invalid mb_seq 0", i)
+		}
+		if i > 0 {
+			if hdr.MBSeq != headers[i-1].MBSeq+1 {
+				return nil, [32]byte{}, fmt.Errorf("bundle headers not strictly consecutive at index %d", i)
+			}
+			if hdr.PrevChainAcc != headers[i-1].ChainAcc {
+				return nil, [32]byte{}, fmt.Errorf("bundle intra-range prev_chain_acc mismatch at mb_seq=%d", hdr.MBSeq)
+			}
+		}
+		if hdr.ChainAcc != AdvanceChainAcc(hdr.PrevChainAcc, hdr.MBSeq, hdr.MSTRoot) {
+			return nil, [32]byte{}, fmt.Errorf("header mb_seq=%d chain_acc integrity check failed", hdr.MBSeq)
 		}
 		d := hdr.SigningDigest(chainID)
 		if err := VerifyDigestSignature(nexusPubCompressed, d[:], hdr.NexusSig[:]); err != nil {
 			return nil, [32]byte{}, fmt.Errorf("header mb_seq=%d bad signature: %w", hdr.MBSeq, err)
 		}
 		if hdr.MBSeq <= curSeq {
+			if hdr.MBSeq == curSeq && hdr.ChainAcc != curAcc {
+				return nil, [32]byte{}, fmt.Errorf("header mb_seq=%d equivocating chain_acc against anchored cursor", hdr.MBSeq)
+			}
 			// Idempotent overlap with a late GlobalMicrobatchAnchor: skip already-anchored prefix.
 			continue
 		}
@@ -1046,9 +1340,24 @@ func (s JointFivePartySelection) Slots() [FivePartyCount]uint32 {
 	}
 }
 
+// OperatorWeightedMember associates a weighted VRF draw slot with a canonical operator identity.
+type OperatorWeightedMember struct {
+	Slot     uint32
+	Weight   uint64
+	Operator string
+}
+
 // DrawJointFiveParty draws {P1, P2} from proverPool and {V1, V2, V3} from verifierPool
-// at height H+2 without replacement, optionally excluding the Worker's own slot.
+// at height H+2 without replacement, excluding the Worker's own slot AND guaranteeing
+// that neither drawn Prover slot {P1, P2} can ever also appear among the 3 Panel Verifiers {V1, V2, V3}.
 func DrawJointFiveParty(chainID string, beaconHPlus2 [32]byte, segmentDigest [32]byte, workerSlot *uint32, proverPool []WeightedMember, verifierPool []WeightedMember) (JointFivePartySelection, error) {
+	if strings.TrimSpace(chainID) == "" {
+		return JointFivePartySelection{}, fmt.Errorf("five-party draw requires non-empty chain_id")
+	}
+	var zero [32]byte
+	if beaconHPlus2 == zero {
+		return JointFivePartySelection{}, fmt.Errorf("five-party draw requires non-zero H+2 beacon")
+	}
 	filterSelf := func(in []WeightedMember) []WeightedMember {
 		if workerSlot == nil {
 			return append([]WeightedMember(nil), in...)
@@ -1066,25 +1375,102 @@ func DrawJointFiveParty(chainID string, beaconHPlus2 [32]byte, segmentDigest [32
 	if len(pPool) < 2 {
 		return JointFivePartySelection{}, fmt.Errorf("insufficient staked provers: have %d need >= 2", len(pPool))
 	}
-	if len(vPool) < 3 {
-		return JointFivePartySelection{}, fmt.Errorf("insufficient panel verifiers: have %d need >= 3", len(vPool))
-	}
 
 	proverSeed := HashFields(DomainJointFivePartyDrawV1, []byte(chainID), []byte("PROVERS"), beaconHPlus2[:], segmentDigest[:])
 	proverOrder, err := DrawOrder(chainID, proverSeed, pPool, 1024)
 	if err != nil {
 		return JointFivePartySelection{}, fmt.Errorf("prover draw: %w", err)
 	}
+	primaryProver := proverOrder[0]
+	backupProver := proverOrder[1]
+
+	// Exclude drawn {P1, P2} slots from the Panel Verifier pool so no Prover can also sit on {V1, V2, V3}.
+	vPoolDistinct := make([]WeightedMember, 0, len(vPool))
+	for _, m := range vPool {
+		if m.Slot != primaryProver && m.Slot != backupProver {
+			vPoolDistinct = append(vPoolDistinct, m)
+		}
+	}
+	if len(vPoolDistinct) < 3 {
+		return JointFivePartySelection{}, fmt.Errorf("insufficient distinct panel verifiers after excluding drawn provers: have %d need >= 3", len(vPoolDistinct))
+	}
 
 	panelSeed := HashFields(DomainJointFivePartyDrawV1, []byte(chainID), []byte("PANEL"), beaconHPlus2[:], segmentDigest[:])
-	panelOrder, err := DrawOrder(chainID, panelSeed, vPool, 1024)
+	panelOrder, err := DrawOrder(chainID, panelSeed, vPoolDistinct, 1024)
 	if err != nil {
 		return JointFivePartySelection{}, fmt.Errorf("panel draw: %w", err)
 	}
 
 	return JointFivePartySelection{
-		PrimaryProver: proverOrder[0],
-		BackupProver:  proverOrder[1],
+		PrimaryProver: primaryProver,
+		BackupProver:  backupProver,
+		Verifiers:     [3]uint32{panelOrder[0], panelOrder[1], panelOrder[2]},
+	}, nil
+}
+
+// DrawJointFivePartyDistinctOperators draws {P1, P2, V1, V2, V3} while enforcing distinct
+// canonical operator addresses across the Worker, Primary/Backup Provers, and all 3 Panel Verifiers
+// even when proverPool and verifierPool use independent slot numbering spaces.
+func DrawJointFivePartyDistinctOperators(
+	chainID string,
+	beaconHPlus2 [32]byte,
+	segmentDigest [32]byte,
+	workerOperator string,
+	proverPool []OperatorWeightedMember,
+	verifierPool []OperatorWeightedMember,
+) (JointFivePartySelection, error) {
+	if strings.TrimSpace(chainID) == "" {
+		return JointFivePartySelection{}, fmt.Errorf("five-party draw requires non-empty chain_id")
+	}
+	var zero [32]byte
+	if beaconHPlus2 == zero {
+		return JointFivePartySelection{}, fmt.Errorf("five-party draw requires non-zero H+2 beacon")
+	}
+	seenProverOps := make(map[string]bool, len(proverPool))
+	proverOpBySlot := make(map[uint32]string, len(proverPool))
+	pPool := make([]WeightedMember, 0, len(proverPool))
+	for _, m := range proverPool {
+		if m.Operator == "" || m.Operator == workerOperator || seenProverOps[m.Operator] {
+			continue
+		}
+		seenProverOps[m.Operator] = true
+		proverOpBySlot[m.Slot] = m.Operator
+		pPool = append(pPool, WeightedMember{Slot: m.Slot, Weight: m.Weight})
+	}
+	if len(pPool) < 2 {
+		return JointFivePartySelection{}, fmt.Errorf("insufficient distinct staked prover operators: have %d need >= 2", len(pPool))
+	}
+	proverSeed := HashFields(DomainJointFivePartyDrawV1, []byte(chainID), []byte("PROVERS"), beaconHPlus2[:], segmentDigest[:])
+	proverOrder, err := DrawOrder(chainID, proverSeed, pPool, 1024)
+	if err != nil {
+		return JointFivePartySelection{}, fmt.Errorf("prover draw: %w", err)
+	}
+	p1Slot, p2Slot := proverOrder[0], proverOrder[1]
+	p1Op, p2Op := proverOpBySlot[p1Slot], proverOpBySlot[p2Slot]
+
+	seenVerifierOps := make(map[string]bool, len(verifierPool))
+	vPool := make([]WeightedMember, 0, len(verifierPool))
+	for _, m := range verifierPool {
+		if m.Operator == "" || m.Operator == workerOperator || m.Operator == p1Op || m.Operator == p2Op || seenVerifierOps[m.Operator] {
+			continue
+		}
+		if m.Slot == p1Slot || m.Slot == p2Slot {
+			continue
+		}
+		seenVerifierOps[m.Operator] = true
+		vPool = append(vPool, WeightedMember{Slot: m.Slot, Weight: m.Weight})
+	}
+	if len(vPool) < 3 {
+		return JointFivePartySelection{}, fmt.Errorf("insufficient distinct panel verifier operators: have %d need >= 3", len(vPool))
+	}
+	panelSeed := HashFields(DomainJointFivePartyDrawV1, []byte(chainID), []byte("PANEL"), beaconHPlus2[:], segmentDigest[:])
+	panelOrder, err := DrawOrder(chainID, panelSeed, vPool, 1024)
+	if err != nil {
+		return JointFivePartySelection{}, fmt.Errorf("panel draw: %w", err)
+	}
+	return JointFivePartySelection{
+		PrimaryProver: p1Slot,
+		BackupProver:  p2Slot,
 		Verifiers:     [3]uint32{panelOrder[0], panelOrder[1], panelOrder[2]},
 	}, nil
 }
@@ -1171,12 +1557,22 @@ type KeyCommittingOpeningEnvelope struct {
 	Ciphertext       []byte
 }
 
-func encryptWithCEK(cek [32]byte, segmentDigest [32]byte, plaintext []byte) ([]byte, error) {
-	aeadKey, err := deriveHKDFBytes(cek[:], []byte(DomainKeyCommittingAEADKeyV1), chacha20poly1305.KeySize)
+// EncryptSegmentOpeningKCAEAD encrypts a segment opening under (cek, segmentDigest) using V2
+// domain separation (DomainKCAEADKeyV2 / DomainKCAEADNonceV2), cryptographically binding
+// segmentDigest into the derived ChaCha20-Poly1305 key, 96-bit nonce, and associated data so
+// key+nonce reuse is impossible across distinct segments even if cek were reused.
+func EncryptSegmentOpeningKCAEAD(cek [32]byte, segmentDigest [32]byte, plaintext []byte) ([]byte, error) {
+	keyInfo := make([]byte, 0, len(DomainKCAEADKeyV2)+32)
+	keyInfo = append(keyInfo, []byte(DomainKCAEADKeyV2)...)
+	keyInfo = append(keyInfo, segmentDigest[:]...)
+	aeadKey, err := deriveHKDFBytes(cek[:], keyInfo, chacha20poly1305.KeySize)
 	if err != nil {
 		return nil, err
 	}
-	nonce, err := deriveHKDFBytes(cek[:], []byte(DomainKeyCommittingAEADNonce), chacha20poly1305.NonceSize)
+	nonceInfo := make([]byte, 0, len(DomainKCAEADNonceV2)+32)
+	nonceInfo = append(nonceInfo, []byte(DomainKCAEADNonceV2)...)
+	nonceInfo = append(nonceInfo, segmentDigest[:]...)
+	nonce, err := deriveHKDFBytes(cek[:], nonceInfo, chacha20poly1305.NonceSize)
 	if err != nil {
 		return nil, err
 	}
@@ -1184,16 +1580,26 @@ func encryptWithCEK(cek [32]byte, segmentDigest [32]byte, plaintext []byte) ([]b
 	if err != nil {
 		return nil, err
 	}
-	ad := append([]byte(DomainKeyCommittingAD), segmentDigest[:]...)
+	ad := make([]byte, 0, len(DomainKeyCommittingAD)+32)
+	ad = append(ad, []byte(DomainKeyCommittingAD)...)
+	ad = append(ad, segmentDigest[:]...)
 	return aead.Seal(nil, nonce, plaintext, ad), nil
 }
 
-func decryptWithCEK(cek [32]byte, segmentDigest [32]byte, ciphertext []byte) ([]byte, error) {
-	aeadKey, err := deriveHKDFBytes(cek[:], []byte(DomainKeyCommittingAEADKeyV1), chacha20poly1305.KeySize)
+// DecryptSegmentOpeningKCAEAD decrypts and authenticates a segment opening ciphertext using V2
+// domain separation (DomainKCAEADKeyV2 / DomainKCAEADNonceV2) and segmentDigest-bound associated data.
+func DecryptSegmentOpeningKCAEAD(cek [32]byte, segmentDigest [32]byte, ciphertext []byte) ([]byte, error) {
+	keyInfo := make([]byte, 0, len(DomainKCAEADKeyV2)+32)
+	keyInfo = append(keyInfo, []byte(DomainKCAEADKeyV2)...)
+	keyInfo = append(keyInfo, segmentDigest[:]...)
+	aeadKey, err := deriveHKDFBytes(cek[:], keyInfo, chacha20poly1305.KeySize)
 	if err != nil {
 		return nil, err
 	}
-	nonce, err := deriveHKDFBytes(cek[:], []byte(DomainKeyCommittingAEADNonce), chacha20poly1305.NonceSize)
+	nonceInfo := make([]byte, 0, len(DomainKCAEADNonceV2)+32)
+	nonceInfo = append(nonceInfo, []byte(DomainKCAEADNonceV2)...)
+	nonceInfo = append(nonceInfo, segmentDigest[:]...)
+	nonce, err := deriveHKDFBytes(cek[:], nonceInfo, chacha20poly1305.NonceSize)
 	if err != nil {
 		return nil, err
 	}
@@ -1201,8 +1607,43 @@ func decryptWithCEK(cek [32]byte, segmentDigest [32]byte, ciphertext []byte) ([]
 	if err != nil {
 		return nil, err
 	}
-	ad := append([]byte(DomainKeyCommittingAD), segmentDigest[:]...)
+	ad := make([]byte, 0, len(DomainKeyCommittingAD)+32)
+	ad = append(ad, []byte(DomainKeyCommittingAD)...)
+	ad = append(ad, segmentDigest[:]...)
 	return aead.Open(nil, nonce, ciphertext, ad)
+}
+
+func encryptWithCEK(cek [32]byte, segmentDigest [32]byte, plaintext []byte) ([]byte, error) {
+	return EncryptSegmentOpeningKCAEAD(cek, segmentDigest, plaintext)
+}
+
+func decryptWithCEK(cek [32]byte, segmentDigest [32]byte, ciphertext []byte) ([]byte, error) {
+	return DecryptSegmentOpeningKCAEAD(cek, segmentDigest, ciphertext)
+}
+
+// VerifyEncryptedShareBundle validates exact (index, count) bounds and pairwise ephemeral key
+// uniqueness across a 5-party encrypted key-share bundle.
+func VerifyEncryptedShareBundle(shares []RecipientWrappedKey, index, count int) error {
+	if count != FivePartyCount || len(shares) != count {
+		return fmt.Errorf("encrypted share bundle count %d (len=%d) must equal %d", count, len(shares), FivePartyCount)
+	}
+	if index < 0 || index >= count {
+		return fmt.Errorf("encrypted share index %d outside [0, %d)", index, count)
+	}
+	seenEph := make(map[[33]byte]int, count)
+	for i, s := range shares {
+		if s.EphemeralPubKey[0] != 0x02 && s.EphemeralPubKey[0] != 0x03 {
+			return fmt.Errorf("share[%d] ephemeral pubkey is not compressed secp256k1", i)
+		}
+		if _, err := secp256k1.ParsePubKey(s.EphemeralPubKey[:]); err != nil {
+			return fmt.Errorf("share[%d] invalid ephemeral curve point: %w", i, err)
+		}
+		if prev, dup := seenEph[s.EphemeralPubKey]; dup {
+			return fmt.Errorf("duplicate ephemeral pubkey across share[%d] and share[%d]", prev, i)
+		}
+		seenEph[s.EphemeralPubKey] = i
+	}
+	return nil
 }
 
 // SealKeyCommittingOpening encrypts plaintext once under CEK, computes KC_tag,
@@ -1306,11 +1747,28 @@ func OpenKeyCommittingOpening(env KeyCommittingOpeningEnvelope, partyIdx int, re
 	return pt, cek, nil
 }
 
+// secp256k1GeneratorCompressed is the canonical 33-byte compressed secp256k1 base point G.
+var secp256k1GeneratorCompressed = func() []byte {
+	var one secp256k1.ModNScalar
+	one.SetInt(1)
+	return secp256k1.NewPrivateKey(&one).PubKey().SerializeCompressed()
+}()
+
 // computeDLEQChallenge255 computes the 255-bit Fiat-Shamir challenge (high bit cleared
-// so bit 7 of byte 32 in the 96-byte wire format carries SharedPoint's Y parity).
-func computeDLEQChallenge255(recipientPub, ephPub, sharedPt, a1, a2 *secp256k1.PublicKey) [32]byte {
+// so bit 7 of byte 32 in the 96-byte wire format carries SharedPoint's Y parity),
+// cryptographically binding the transcript domain, curve generator G, segmentDigest,
+// partyIdx, and (recipientPub, ephPub, sharedPt, a1, a2) so proofs cannot be replayed
+// across segments, party slots, or recipient public keys.
+func computeDLEQChallenge255(
+	segmentDigest [32]byte,
+	partyIdx int,
+	recipientPub, ephPub, sharedPt, a1, a2 *secp256k1.PublicKey,
+) [32]byte {
 	d := HashFields(
-		DomainDLEQProofV1,
+		DomainDLEQProofV2,
+		secp256k1GeneratorCompressed,
+		segmentDigest[:],
+		[]byte{byte(partyIdx)},
 		recipientPub.SerializeCompressed(),
 		ephPub.SerializeCompressed(),
 		sharedPt.SerializeCompressed(),
@@ -1335,6 +1793,9 @@ func ProveDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, re
 	if partyIdx < 0 || partyIdx >= FivePartyCount || recipientPriv == nil {
 		return proof, fmt.Errorf("invalid recipient index or private key")
 	}
+	if sha256.Sum256(env.Ciphertext) != env.CiphertextSHA256 {
+		return proof, fmt.Errorf("%w: ciphertext sha256 does not match committed CiphertextSHA256", ErrDLEQInvalid)
+	}
 	ephPub, err := secp256k1.ParsePubKey(env.Recipients[partyIdx].EphemeralPubKey[:])
 	if err != nil {
 		return proof, fmt.Errorf("malformed ephemeral key: %w", err)
@@ -1353,15 +1814,19 @@ func ProveDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, re
 		return proof, ErrNoDecryptionFault
 	}
 
-	// Deterministic RFC6979-style hedged nonce k = HKDF(sk_i, "TRUEOPEN_DLEQ_NONCE" || R_i || PK_i).
+	// Deterministic RFC6979-style hedged nonce k bound to the full challenge transcript
+	// (G, segmentDigest, partyIdx, ephPub, recipientPub) so k can never be reused across
+	// distinct Fiat-Shamir challenges.
 	skBytes := recipientPriv.Serialize()
 	var kScalar secp256k1.ModNScalar
 	for ctr := byte(0); ctr < 255; ctr++ {
-		info := make([]byte, 0, 96)
+		info := make([]byte, 0, 160)
 		info = append(info, []byte("TRUEOPEN_DLEQ_NONCE_V1")...)
+		info = append(info, secp256k1GeneratorCompressed...)
+		info = append(info, env.SegmentDigest[:]...)
+		info = append(info, byte(partyIdx))
 		info = append(info, ephPub.SerializeCompressed()...)
 		info = append(info, recipientPub.SerializeCompressed()...)
-		info = append(info, env.KCTag[:]...)
 		info = append(info, ctr)
 		rawK, err := deriveHKDFBytes(skBytes, info, 32)
 		if err != nil {
@@ -1381,7 +1846,15 @@ func ProveDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, re
 		return proof, err
 	}
 
-	chalBytes := computeDLEQChallenge255(recipientPub, ephPub, sharedPt, a1, a2)
+	chalBytes := computeDLEQChallenge255(
+		env.SegmentDigest,
+		partyIdx,
+		recipientPub,
+		ephPub,
+		sharedPt,
+		a1,
+		a2,
+	)
 	var cScalar secp256k1.ModNScalar
 	cScalar.SetByteSlice(chalBytes[:])
 
@@ -1412,6 +1885,11 @@ func ProveDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, re
 func VerifyDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, recipientPubCompressed []byte, proof [DLEQFaultProofWireSize]byte) error {
 	if partyIdx < 0 || partyIdx >= FivePartyCount {
 		return fmt.Errorf("%w: invalid party index %d", ErrDLEQInvalid, partyIdx)
+	}
+	// [W-7] Strictly recompute and verify sha256(ciphertext) == committed CiphertextSHA256
+	// up front so caller-corrupted ciphertext bytes can NEVER frame an honest Worker!
+	if sha256.Sum256(env.Ciphertext) != env.CiphertextSHA256 {
+		return fmt.Errorf("%w: ciphertext sha256 mismatch against committed CiphertextSHA256", ErrDLEQInvalid)
 	}
 	if len(recipientPubCompressed) != 33 {
 		return fmt.Errorf("%w: recipient pubkey must be 33 bytes", ErrDLEQInvalid)
@@ -1478,7 +1956,15 @@ func VerifyDLEQDecryptionFault(env KeyCommittingOpeningEnvelope, partyIdx int, r
 	}
 	a2 := secp256k1.NewPublicKey(&a2J.X, &a2J.Y)
 
-	expectedChal := computeDLEQChallenge255(recipientPub, ephPub, sharedPt, a1, a2)
+	expectedChal := computeDLEQChallenge255(
+		env.SegmentDigest,
+		partyIdx,
+		recipientPub,
+		ephPub,
+		sharedPt,
+		a1,
+		a2,
+	)
 	if expectedChal != chalBytes {
 		return fmt.Errorf("%w: challenge mismatch", ErrDLEQInvalid)
 	}
@@ -1602,32 +2088,60 @@ func FilterHomogeneousPanelPool(pool []EnvClassMember, requiredEnvClassID string
 	return out
 }
 
+// ComputeScaledVerifyDeadlineBlocksChecked computes max(baseBlocks, ceil(3.5 * baseBlocks * workUnits / baselineWorkUnits))
+// using exact arbitrary-precision arithmetic, rejecting non-positive window durations (baseBlocks == 0 or
+// baselineWorkUnits == 0 when workUnits > 0) and rejecting results exceeding MaxScaledVerifyDeadlineBlocks.
+func ComputeScaledVerifyDeadlineBlocksChecked(baseBlocks uint32, workUnits, baselineWorkUnits uint64) (uint32, error) {
+	if baseBlocks == 0 || baseBlocks > MaxScaledVerifyDeadlineBlocks {
+		return 0, fmt.Errorf("%w: baseBlocks=%d must be in [1, %d]", ErrInvalidVerifyDeadlineWindow, baseBlocks, MaxScaledVerifyDeadlineBlocks)
+	}
+	if workUnits == 0 {
+		return baseBlocks, nil
+	}
+	if baselineWorkUnits == 0 {
+		return 0, fmt.Errorf("%w: baselineWorkUnits must be > 0", ErrInvalidVerifyDeadlineWindow)
+	}
+	num := new(big.Int).SetUint64(uint64(baseBlocks))
+	num.Mul(num, new(big.Int).SetUint64(VerifyDeadlineScaleHalfBps))
+	num.Mul(num, new(big.Int).SetUint64(workUnits))
+
+	den := new(big.Int).SetUint64(baselineWorkUnits)
+	den.Mul(den, big.NewInt(10))
+
+	q, rem := new(big.Int).QuoRem(num, den, new(big.Int))
+	if rem.Sign() > 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	if !q.IsUint64() || q.Uint64() > uint64(MaxScaledVerifyDeadlineBlocks) {
+		return 0, fmt.Errorf("%w: scaled deadline exceeds cap %d", ErrInvalidVerifyDeadlineWindow, MaxScaledVerifyDeadlineBlocks)
+	}
+	scaled := uint32(q.Uint64())
+	if scaled < baseBlocks {
+		return baseBlocks, nil
+	}
+	return scaled, nil
+}
+
 // ComputeScaledVerifyDeadlineBlocks computes max(baseBlocks, ceil(3.5 * baseBlocks * workUnits / baselineWorkUnits))
-// so heavy video/image/TTS verifications never false-timeout under homogeneous panel load.
+// capped safely at MaxScaledVerifyDeadlineBlocks (never returning math.MaxUint32 ~109-year deadlines!),
+// while preserving df59314 consensus compatibility by normalizing baseBlocks == 0 to 1.
+// Callers validating untrusted parameter proposals MUST use ComputeScaledVerifyDeadlineBlocksChecked,
+// which strictly rejects baseBlocks == 0 with ErrInvalidVerifyDeadlineWindow.
 func ComputeScaledVerifyDeadlineBlocks(baseBlocks uint32, workUnits, baselineWorkUnits uint64) uint32 {
 	if baseBlocks == 0 {
 		baseBlocks = 1
 	}
+	if baseBlocks >= MaxScaledVerifyDeadlineBlocks {
+		return MaxScaledVerifyDeadlineBlocks
+	}
 	if workUnits == 0 || baselineWorkUnits == 0 {
 		return baseBlocks
 	}
-	// ceil(35 * baseBlocks * workUnits / (10 * baselineWorkUnits))
-	hi, lo := bits.Mul64(uint64(baseBlocks)*VerifyDeadlineScaleHalfBps, workUnits)
-	den := 10 * baselineWorkUnits
-	if den == 0 || hi >= den {
-		return math.MaxUint32
+	scaled, err := ComputeScaledVerifyDeadlineBlocksChecked(baseBlocks, workUnits, baselineWorkUnits)
+	if err != nil {
+		return MaxScaledVerifyDeadlineBlocks
 	}
-	q, rem := bits.Div64(hi, lo, den)
-	if rem != 0 {
-		q++
-	}
-	if q > math.MaxUint32 {
-		return math.MaxUint32
-	}
-	if uint32(q) < baseBlocks {
-		return baseBlocks
-	}
-	return uint32(q)
+	return scaled
 }
 
 // ShouldVerifierHandraise enforces the 60% in-flight verification work-unit admission gate.
@@ -1666,19 +2180,24 @@ func extractParamBillions(name string) float64 {
 	return v
 }
 
+var lowBitQuantWordPattern = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(4bit|4-bit|w4a16|w4a8|q4)(?:[^a-z0-9]|$)`)
+
 func isLowBitLossyQuant(lower string) bool {
 	for _, tok := range []string{"nvfp4", "fp4", "int4", "awq", "gptq", "nf4", "q4_"} {
 		if strings.Contains(lower, tok) {
 			return true
 		}
 	}
-	return false
+	return lowBitQuantWordPattern.MatchString(lower)
 }
 
-// ValidateHonestModelMapping enforces Iron Law 1 across API, Nexus, and Cortex:
-// NEVER map a lossless *-FP8 / BF16 / FP16 model ID to lossy 4-bit (NVFP4/INT4),
-// and NEVER map a larger parameter model (e.g. 27B) to a smaller parameter backend (e.g. 9B).
-func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
+// ValidateOperatorModelAliasSanityCheck is a local operator configuration self-check (lint)
+// catching accidental model-name alias mismatches in operator YAML/JSON files (e.g. mapping a
+// public *-FP8 / BF16 / FP16 label to a 4-bit label, or a 27B label to a 9B label).
+// NOTE (W-4 / N-S5): Because a dishonest remote Worker can serve arbitrary weights behind
+// `--served-model-name`, string inspection does NOT enforce model honesty; authoritative model
+// enforcement relies exclusively on sampled audit commitments.
+func ValidateOperatorModelAliasSanityCheck(publicModelID, backendModelID string) error {
 	pub := strings.TrimSpace(publicModelID)
 	back := strings.TrimSpace(backendModelID)
 	if pub == "" || back == "" {
@@ -1699,9 +2218,16 @@ func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
 	return nil
 }
 
+// ValidateHonestModelMapping is a deprecated alias for ValidateOperatorModelAliasSanityCheck
+// retained for source compatibility; it performs only a local operator config sanity check.
+func ValidateHonestModelMapping(publicModelID, backendModelID string) error {
+	return ValidateOperatorModelAliasSanityCheck(publicModelID, backendModelID)
+}
+
 // Canonical MediaCAS private object protocol constants (shared across API :3110, Nexus, Cortex, and imgvid-check).
 const (
 	DomainCASParticipantAuthV1 = "TRUEOPEN_CAS_AUTH_V1"
+	DomainCASParticipantAuthV2 = "TRUEOPEN_CAS_AUTH_V2"
 	TVP1EnvelopeMagic          = "TVP1"
 	TVP1AlgChaCha20Poly1305    = byte(1)
 	TVP1AlgAES256GCM           = byte(2)
@@ -1709,11 +2235,19 @@ const (
 	CASRoleWinnerWorker  = "winner_worker"
 	CASRolePanelVerifier = "panel_verifier"
 
-	HeaderCASPubKey    = "X-TrueOpen-Cas-Pubkey"
-	HeaderCASTaskID    = "X-TrueOpen-Cas-Task-Id"
-	HeaderCASRole      = "X-TrueOpen-Cas-Role"
-	HeaderCASTimestamp = "X-TrueOpen-Cas-Timestamp"
-	HeaderCASSignature = "X-TrueOpen-Cas-Signature"
+	HeaderCASAuthVersion = "X-TrueOpen-Cas-Auth-Version"
+	HeaderCASPubKey      = "X-TrueOpen-Cas-Pubkey"
+	HeaderCASTaskID      = "X-TrueOpen-Cas-Task-Id"
+	HeaderCASRole        = "X-TrueOpen-Cas-Role"
+	HeaderCASTimestamp   = "X-TrueOpen-Cas-Timestamp"
+	HeaderCASSignature   = "X-TrueOpen-Cas-Signature"
+
+	CASAuthVersionV1 = "1"
+	CASAuthVersionV2 = "2"
+
+	// DefaultCASAuthMaxSkewSec (5m) and MaxCASAuthMaxSkewSec (15m) bound CASAuthV1/V2 timestamp skew.
+	DefaultCASAuthMaxSkewSec uint64 = 300
+	MaxCASAuthMaxSkewSec     uint64 = 900
 )
 
 // CASParticipantAuthDigest computes the canonical signing digest for private MediaCAS
@@ -1736,13 +2270,202 @@ func SignCASParticipantAuth(priv *secp256k1.PrivateKey, kind string, objectPlain
 	return SignDigest(priv, CASParticipantAuthDigest(kind, objectPlainSHA256, taskID, role, unixSec))
 }
 
+// ValidateCASAuthTimestamp validates that unixSec is a positive int64-safe Unix timestamp
+// within +/- maxSkewSec (clamped to [1, MaxCASAuthMaxSkewSec]) of nowUnixSec.
+func ValidateCASAuthTimestamp(unixSec, nowUnixSec, maxSkewSec uint64) error {
+	if unixSec == 0 || unixSec > math.MaxInt64 {
+		return fmt.Errorf("invalid cas auth timestamp %d", unixSec)
+	}
+	if nowUnixSec == 0 || nowUnixSec > math.MaxInt64 {
+		return fmt.Errorf("invalid reference clock timestamp %d", nowUnixSec)
+	}
+	if maxSkewSec == 0 {
+		maxSkewSec = DefaultCASAuthMaxSkewSec
+	}
+	if maxSkewSec > MaxCASAuthMaxSkewSec {
+		maxSkewSec = MaxCASAuthMaxSkewSec
+	}
+	var diff uint64
+	if unixSec >= nowUnixSec {
+		diff = unixSec - nowUnixSec
+	} else {
+		diff = nowUnixSec - unixSec
+	}
+	if diff > maxSkewSec {
+		return fmt.Errorf("cas auth timestamp skew %ds exceeds max allowed %ds", diff, maxSkewSec)
+	}
+	return nil
+}
+
 // VerifyCASParticipantAuth verifies the 64-byte compact low-S signature over CASParticipantAuthDigest.
 func VerifyCASParticipantAuth(pubCompressed []byte, kind string, objectPlainSHA256 [32]byte, taskID [32]byte, role string, unixSec uint64, sig []byte) error {
+	if strings.TrimSpace(kind) == "" {
+		return fmt.Errorf("cas kind must not be empty")
+	}
 	if role != CASRoleWinnerWorker && role != CASRolePanelVerifier {
 		return fmt.Errorf("invalid cas role %q", role)
 	}
+	if unixSec == 0 || unixSec > math.MaxInt64 {
+		return fmt.Errorf("invalid cas auth timestamp %d", unixSec)
+	}
 	d := CASParticipantAuthDigest(kind, objectPlainSHA256, taskID, role, unixSec)
 	return VerifyDigestSignature(pubCompressed, d[:], sig)
+}
+
+// VerifyCASParticipantAuthAt verifies both bounded timestamp skew and the 64-byte compact low-S signature.
+func VerifyCASParticipantAuthAt(pubCompressed []byte, kind string, objectPlainSHA256 [32]byte, taskID [32]byte, role string, unixSec, nowUnixSec, maxSkewSec uint64, sig []byte) error {
+	if err := ValidateCASAuthTimestamp(unixSec, nowUnixSec, maxSkewSec); err != nil {
+		return err
+	}
+	return VerifyCASParticipantAuth(pubCompressed, kind, objectPlainSHA256, taskID, role, unixSec, sig)
+}
+
+// CASParticipantAuthV2Digest computes the replay-hardened V2 signing digest for private MediaCAS
+// reads, cryptographically binding chainID, targetHost, HTTP method, HTTP path, kind,
+// objectPlainSHA256, taskID, role, 33-byte recipientCompressedPub, and unixSec.
+func CASParticipantAuthV2Digest(
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) [32]byte {
+	return HashFields(
+		DomainCASParticipantAuthV2,
+		[]byte(strings.TrimSpace(chainID)),
+		[]byte(strings.ToLower(strings.TrimSpace(targetHost))),
+		[]byte(strings.ToUpper(strings.TrimSpace(method))),
+		[]byte(strings.TrimSpace(path)),
+		[]byte(kind),
+		objectPlainSHA256[:],
+		taskID[:],
+		[]byte(role),
+		recipientCompressedPub,
+		Uint64(unixSec),
+	)
+}
+
+func validateCASParticipantAuthV2Params(
+	signerPubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) error {
+	if strings.TrimSpace(chainID) == "" {
+		return fmt.Errorf("cas auth v2 chain_id must not be empty")
+	}
+	if strings.TrimSpace(targetHost) == "" {
+		return fmt.Errorf("cas auth v2 target_host must not be empty")
+	}
+	if strings.TrimSpace(method) == "" {
+		return fmt.Errorf("cas auth v2 http method must not be empty")
+	}
+	if strings.TrimSpace(path) == "" {
+		return fmt.Errorf("cas auth v2 http path must not be empty")
+	}
+	if strings.TrimSpace(kind) == "" {
+		return fmt.Errorf("cas auth v2 kind must not be empty")
+	}
+	if role != CASRoleWinnerWorker && role != CASRolePanelVerifier {
+		return fmt.Errorf("invalid cas role %q", role)
+	}
+	if unixSec == 0 || unixSec > math.MaxInt64 {
+		return fmt.Errorf("invalid cas auth timestamp %d", unixSec)
+	}
+	if len(recipientCompressedPub) != 33 || (recipientCompressedPub[0] != 0x02 && recipientCompressedPub[0] != 0x03) {
+		return fmt.Errorf("cas auth v2 recipient pubkey must be 33-byte compressed secp256k1")
+	}
+	if _, err := secp256k1.ParsePubKey(recipientCompressedPub); err != nil {
+		return fmt.Errorf("cas auth v2 invalid recipient pubkey: %w", err)
+	}
+	if len(signerPubCompressed) != 33 || !bytes.Equal(signerPubCompressed, recipientCompressedPub) {
+		return fmt.Errorf("cas auth v2 recipient pubkey must match signer pubkey")
+	}
+	return nil
+}
+
+// SignCASParticipantAuthV2 validates all V2 request-binding fields (including 33-byte compressed
+// recipientCompressedPub matching priv's public key) and returns the 64-byte compact low-S signature.
+func SignCASParticipantAuthV2(
+	priv *secp256k1.PrivateKey,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+) ([64]byte, error) {
+	var out [64]byte
+	if priv == nil {
+		return out, fmt.Errorf("cas auth v2 signer private key is nil")
+	}
+	signerPub := priv.PubKey().SerializeCompressed()
+	if err := validateCASParticipantAuthV2Params(signerPub, chainID, targetHost, method, path, kind, role, recipientCompressedPub, unixSec); err != nil {
+		return out, err
+	}
+	digest := CASParticipantAuthV2Digest(chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec)
+	copy(out[:], SignDigest(priv, digest))
+	return out, nil
+}
+
+// VerifyCASParticipantAuthV2 verifies V2 field invariants (including recipientCompressedPub == pubCompressed)
+// and the 64-byte compact low-S signature over CASParticipantAuthV2Digest.
+func VerifyCASParticipantAuthV2(
+	pubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec uint64,
+	sig []byte,
+) error {
+	if err := validateCASParticipantAuthV2Params(pubCompressed, chainID, targetHost, method, path, kind, role, recipientCompressedPub, unixSec); err != nil {
+		return err
+	}
+	digest := CASParticipantAuthV2Digest(chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec)
+	return VerifyDigestSignature(pubCompressed, digest[:], sig)
+}
+
+// VerifyCASParticipantAuthV2At verifies bounded timestamp skew (default 300s, max 900s),
+// V2 request-binding invariants (non-empty chainID, targetHost, method, path, kind, valid role,
+// 33-byte compressed recipientCompressedPub matching pubCompressed), and the 64-byte low-S signature.
+func VerifyCASParticipantAuthV2At(
+	pubCompressed []byte,
+	chainID string,
+	targetHost string,
+	method string,
+	path string,
+	kind string,
+	objectPlainSHA256 [32]byte,
+	taskID [32]byte,
+	role string,
+	recipientCompressedPub []byte,
+	unixSec, nowUnixSec, maxSkewSec uint64,
+	sig []byte,
+) error {
+	if err := ValidateCASAuthTimestamp(unixSec, nowUnixSec, maxSkewSec); err != nil {
+		return err
+	}
+	return VerifyCASParticipantAuthV2(pubCompressed, chainID, targetHost, method, path, kind, objectPlainSHA256, taskID, role, recipientCompressedPub, unixSec, sig)
 }
 
 // CanonicalTVP1AAD returns the canonical AEAD Associated Data for TVP1 private MediaCAS envelopes:
