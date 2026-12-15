@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### V1 logprob judge: anomaly budget (I7)
+
+- `docs/V1_LOGPROB_JUDGE.md` and vectors `task/v1_logprob_judge_v1.json`
+  (budget `t(n)` for n = 0..300 and larger, 44 leaf-to-summary-to-verdict
+  cases). An honest output's few "cliff" positions (several nats between the
+  Worker's decode and the Verifier's prefill, about 0.5% of positions on real
+  models) no longer hard-reject it: a V1 panel summary caps every position's
+  abs diff at 1 nat in the mean and takes p95, p99 and union JS p99 after
+  dropping the `t(n)` largest values; `JudgeV1Sample` (logprob mode) discounts
+  `t(n)` worst positions from the averaged metrics on its reject side only.
+  Also documents the I5 short-output floor (PASS side), which had no wire
+  text. No proto, domain or field changes; the legacy round summary and judge
+  are unchanged.
+
 ### V1 off-chain wiring, package C: the Verifier's shared rules (`dispatch`, testdata)
 
 - `dispatch.V1PanelValueRoot` (`TRUEOPEN_V1_PANEL_RESULT_V1`, from the metric
