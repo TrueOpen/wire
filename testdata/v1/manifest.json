@@ -573,6 +573,20 @@
       "contract_section": "Real chat template renders (Qwen3, Llama 3.1, Llama 3.2) on two dates; a time-dependent template must not be registered and rendered bytes never convict in the V1 billing check (dispatch.ChatTemplateTimeDependent), docs/V1_AUDIT_MATERIAL.md",
       "bytes": 4295,
       "sha256": "c47351a245c44a58cec61b2c3130c73f4fd7265e50c404a932798b68395b7af2"
+    },
+    {
+      "path": "task/p1_effective_steps_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 img2img effective denoise steps (ensure_min_denoise_steps + get_timesteps), CheckInput S < 2 refusal, and SampleFromRaw mapping; docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md section 7",
+      "bytes": 7374,
+      "sha256": "1f57f4319b61093ba98cc1f1453b7c0a3dac64e080563db4c8beebe02e9e0b3d"
+    },
+    {
+      "path": "task/p1_mm7_anchor_tree_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 MM7AnchorTree (0x06 raw order input hash at leaves[0], 0x05 anchor-opening.ivo hash at leaves[1..n-2], 0x04 FileLeafHash at leaves[n-1], RFC 6962 root and audit path); docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 4226,
+      "sha256": "62e85decf3400d81b233123a6263d96b69515f819f7e7614288d7378cedd5ddc"
     }
   ]
 }

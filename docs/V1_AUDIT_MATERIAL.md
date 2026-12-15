@@ -147,6 +147,41 @@ p0 = uint64_be(d[0:8]),  p1 = uint64_be(d[8:16])
 - Vectors: `testdata/v1/task/v1_step_sample_positions_v1.json`; shared code
   `dispatch.V1StepSamplePositions`.
 
+### P1 `IVC1` deferred opening and `MM7AnchorTree`
+
+For P1 image diffusion profiles using `IVC1` deferred opening under V1 C4
+material bundles (with zero on-chain or protobuf changes):
+
+1. **`MM7AnchorTree` layout** (`leafCount = steps * calls_per_step + steps + 2 >= 6`,
+   RFC 6962 section 2.1 Merkle tree, odd nodes promoted without duplication):
+   - `leaves[0]` (`0x06`, `IVC1` `MM7AnchorTree` only):
+     `SHA-256(0x00 || "IVC1" || 0x06 || u32_be(len(request_id)) || request_id || u32_be(0) || SHA-256(order_input_bytes))`,
+     where `order_input_bytes` is the raw on-chain order `input` bytes
+     (`input.bin`);
+   - `leaves[1 .. leafCount - 2]` (`0x05`, semantics unchanged):
+     `SHA-256(0x00 || "IVC1" || 0x05 || u32_be(len(request_id)) || request_id || u32_be(i) || SHA-256(anchor-opening.ivo))`
+     for each `i` in `1 .. leafCount - 2`;
+   - `leaves[leafCount - 1]` (`0x04`):
+     `FileLeafHash(request_id, delivered_bytes)` (`output.bin`), verifiable by
+     the Task Builder against the receipt's anchor root via its RFC 6962 audit
+     path.
+2. **Single `anchor-opening.ivo` file**:
+   - The C4 tar bundle holds `input.bin`, `output.bin` and a single binary
+     `anchor-opening.ivo`: `ascii("IVOP1V21")` (8 bytes) ||
+     `u32_be(header_len)` (4 bytes) || `header_json` (UTF-8 per-step state
+     hashes, tensor slices, `committed_loras` and per-image PNG digests) ||
+     contiguous little-endian `bf16` (`bf16_le`) tensors `x_in[0]`,
+     `eps_cfg[0..S-1]` and `z_final`.
+3. **`img2img` effective step count (`S`)**:
+   - Raw positions `(p0, p1)` are mapped via
+     `SampleFromRaw(positions, effective_denoise_steps)` where
+     `S = effective_denoise_steps` is derived by `ensure_min_denoise_steps` and
+     `get_timesteps` (`docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md` section 7);
+     any order with `effective_denoise_steps < 2` is refused at `CheckInput`
+     (`effective_steps_too_few`).
+4. **Vectors**: `testdata/v1/task/p1_mm7_anchor_tree_v21.json` and
+   `testdata/v1/task/p1_effective_steps_v21.json`.
+
 ## Manual outage declarations
 
 `MsgSetInfraOutage` keeps one row per declarer
