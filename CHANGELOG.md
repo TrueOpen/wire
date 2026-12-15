@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.7.0
+
+V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,
+audit material, consequence, probe and wiring messages and their params,
+genesis and query fields), the shared Verifier rules in `dispatch`, the V1
+logprob judge with its anomaly-budget selectors, and the language-neutral
+vectors under `testdata/v1` that Node, Nexus, Cortex and the SDK assert.
+Protobuf changes are additive over v0.6.3. Every entry below landed between
+v0.6.3 and this release.
+
 ### V1 logprob judge: selectors, missing positions, registration check (I8)
 
 - The anomaly-budget judgment now has its own selectors,
