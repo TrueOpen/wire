@@ -2,11 +2,29 @@
 
 ## Unreleased
 
+### V1 logprob judge: selectors, missing positions, registration check (I8)
+
+- The anomaly-budget judgment now has its own selectors,
+  `PREFILL_GENERATED_TOKEN_METRICS_ANOMALY_BUDGET_V1` with
+  `PREFILL_METRIC_AGGREGATE_PROOF_ANOMALY_BUDGET_V1`; a profile naming the V1
+  pair is judged exactly as before I7 (SummaryV3, I5 floor).
+- Missing positions use the budget first: `t(n_all)` over
+  `n_all = finite + missing`, HARD_REJECT when `missing > t(n_all)`, the rest
+  `t(n_all) - missing` trimmed and discounted. A Verifier lacking a value the
+  Worker filled commits no sample. A zero-token output is PASS.
+- `t(n)` is a published 256-entry table for `n <= 255`, `floor(n / 5)` beyond.
+- The chain refuses an anomaly-budget summary out of range (mean above 1 nat,
+  a tail when the budget covers every finite position) and an anomaly-budget
+  profile whose averaged reject lines are unreachable.
+- Vectors `task/v1_logprob_judge_v1.json` schema v2: both judgments per case
+  (74 cases), `budget_table`, `range_cases`, `registration_cases`,
+  `compare_cases`, the I7 recommended thresholds.
+
 ### V1 logprob judge: anomaly budget (I7)
 
 - `docs/V1_LOGPROB_JUDGE.md` and vectors `task/v1_logprob_judge_v1.json`
-  (budget `t(n)` for n = 0..300 and larger, 44 leaf-to-summary-to-verdict
-  cases). An honest output's few "cliff" positions (several nats between the
+  (budget `t(n)` for n = 0..300 and 9 larger values, 310 entries; 43
+  leaf-to-summary-to-verdict cases). An honest output's few "cliff" positions (several nats between the
   Worker's decode and the Verifier's prefill, about 0.5% of positions on real
   models) no longer hard-reject it: a V1 panel summary caps every position's
   abs diff at 1 nat in the mean and takes p95, p99 and union JS p99 after

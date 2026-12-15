@@ -549,9 +549,9 @@
     {
       "path": "task/v1_logprob_judge_v1.json",
       "origin": "wire",
-      "contract_section": "Public V1 logprob judge: anomaly budget t(n), V1 panel summary (capped mean, trimmed tails) and JudgeV1Sample verdicts, docs/V1_LOGPROB_JUDGE.md",
-      "bytes": 209189,
-      "sha256": "e9d6cb85d1187ac2f834860a7193388484e6064f429697fac8b1a347b9c3ace2"
+      "contract_section": "Public V1 logprob judge, docs/V1_LOGPROB_JUDGE.md: the V1 judgment (SummaryV3, I5 floor; unchanged) and the anomaly-budget judgment a profile selects by version (t(n) table, missing positions within the budget, capped mean, trimmed tails, summary range, registration check, Verifier gap)",
+      "bytes": 450098,
+      "sha256": "f1190ff73b2b30a3e6e7f5522ec3a6001d4975d6f9f44767e42655274c84fe10"
     },
     {
       "path": "task/v1_step_sample_positions_v1.json",
