@@ -587,6 +587,13 @@
       "contract_section": "P1 V1 IVC1 MM7AnchorTree (0x06 raw order input hash at leaves[0], 0x05 anchor-opening.ivo hash at leaves[1..n-2], 0x04 FileLeafHash at leaves[n-1], RFC 6962 root and audit path); docs/V1_AUDIT_MATERIAL.md",
       "bytes": 4226,
       "sha256": "62e85decf3400d81b233123a6263d96b69515f819f7e7614288d7378cedd5ddc"
+    },
+    {
+      "path": "task/p1_ivop1v21_opening_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 IVOP1V21 single-file anchor-opening.ivo binary header, 63-bit seed, fp32/bf16 tensor_dtype registration binding and blame attribution; docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 44446,
+      "sha256": "cbd18c91d3262ef173d52bdb2efd68694b03c7295a7afb111f1944af49474f63"
     }
   ]
 }

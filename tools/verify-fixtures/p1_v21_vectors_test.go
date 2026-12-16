@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"math"
+	"strconv"
 	"testing"
 )
 
@@ -222,6 +225,179 @@ func TestP1MM7AnchorTreeV21Vectors(t *testing.T) {
 		badLeaves[0] = p1IVC1LeafHash(0x06, requestID, 0, badInputSum)
 		if p1RFC6962Root(badLeaves) == root {
 			t.Fatalf("%s: tampering order input bytes left anchor root unchanged", name)
+		}
+	}
+}
+
+func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDtype string, expectedSeed0 uint64) string {
+	if registeredDtype != "fp32" && registeredDtype != "bf16" {
+		return "VERIFIER_FAIL"
+	}
+	if verifierRuntimeDtype != registeredDtype {
+		return "VERIFIER_FAIL"
+	}
+	if len(ivoBytes) < 12 || string(ivoBytes[:8]) != "IVOP1V21" {
+		return "MINER_FAIL"
+	}
+	hdrLen := binary.BigEndian.Uint32(ivoBytes[8:12])
+	if uint64(12)+uint64(hdrLen) > uint64(len(ivoBytes)) {
+		return "MINER_FAIL"
+	}
+	hdrBytes := ivoBytes[12 : 12+hdrLen]
+	payload := ivoBytes[12+hdrLen:]
+
+	dec := json.NewDecoder(bytes.NewReader(hdrBytes))
+	dec.UseNumber()
+	var hdr map[string]any
+	if err := dec.Decode(&hdr); err != nil {
+		return "MINER_FAIL"
+	}
+	if hdr["schema"] != "trueopen.p1.ivo.v2_1" {
+		return "MINER_FAIL"
+	}
+	tdRaw, ok := hdr["tensor_dtype"].(string)
+	if !ok || (tdRaw != "fp32" && tdRaw != "bf16") || tdRaw != registeredDtype {
+		return "MINER_FAIL"
+	}
+	elemBytes := 2
+	if tdRaw == "fp32" {
+		elemBytes = 4
+	}
+	numInt := func(v any) (int64, bool) {
+		jn, ok := v.(json.Number)
+		if !ok {
+			return 0, false
+		}
+		i, err := strconv.ParseInt(jn.String(), 10, 64)
+		return i, err == nil
+	}
+	nImg, okN := numInt(hdr["n"])
+	wPx, okW := numInt(hdr["width"])
+	hPx, okH := numInt(hdr["height"])
+	sEff, okS := numInt(hdr["effective_denoise_steps"])
+	if !okN || !okW || !okH || !okS || nImg < 1 || nImg > 4 || wPx < 8 || hPx < 8 || wPx%8 != 0 || hPx%8 != 0 || sEff < 2 {
+		return "MINER_FAIL"
+	}
+	wantSliceLen := int64(4) * (hPx / 8) * (wPx / 8) * int64(elemBytes)
+	imgs, ok := hdr["images"].([]any)
+	if !ok || int64(len(imgs)) != nImg {
+		return "MINER_FAIL"
+	}
+	var cursor int64
+	checkSlice := func(raw any) (string, bool) {
+		m, ok := raw.(map[string]any)
+		if !ok || m["dtype"] != tdRaw {
+			return "", false
+		}
+		off, okO := numInt(m["offset"])
+		ln, okL := numInt(m["length"])
+		shaStr, okH := m["sha256"].(string)
+		sh, okSh := m["shape"].([]any)
+		if !okO || !okL || !okH || !okSh || len(sh) != 4 || off != cursor || ln != wantSliceLen || off+ln > int64(len(payload)) {
+			return "", false
+		}
+		d0, ok0 := numInt(sh[0])
+		d1, ok1 := numInt(sh[1])
+		d2, ok2 := numInt(sh[2])
+		d3, ok3 := numInt(sh[3])
+		if !ok0 || !ok1 || !ok2 || !ok3 || d0 != 1 || d1 != 4 || d2 != hPx/8 || d3 != wPx/8 {
+			return "", false
+		}
+		sum := sha256.Sum256(payload[off : off+ln])
+		if hex.EncodeToString(sum[:]) != shaStr {
+			return "", false
+		}
+		cursor += ln
+		return shaStr, true
+	}
+
+	for m := int64(0); m < nImg; m++ {
+		im, ok := imgs[m].(map[string]any)
+		if !ok {
+			return "MINER_FAIL"
+		}
+		idx, okI := numInt(im["img_idx"])
+		seedVal, okSeed := numInt(im["seed"])
+		if !okI || idx != m || !okSeed || seedVal < 0 || uint64(seedVal) != expectedSeed0+uint64(m) {
+			return "MINER_FAIL"
+		}
+		xin0Sha, okX := checkSlice(im["x_in_0"])
+		if !okX {
+			return "MINER_FAIL"
+		}
+		stepsArr, okSt := im["steps"].([]any)
+		if !okSt || int64(len(stepsArr)) != sEff {
+			return "MINER_FAIL"
+		}
+		prevSha := xin0Sha
+		for s := int64(0); s < sEff; s++ {
+			st, ok := stepsArr[s].(map[string]any)
+			if !ok {
+				return "MINER_FAIL"
+			}
+			sIdx, okSI := numInt(st["step_idx"])
+			if !okSI || sIdx != s || st["x_in_sha256"] != prevSha {
+				return "MINER_FAIL"
+			}
+			if _, okE := checkSlice(st["eps_cfg"]); !okE {
+				return "MINER_FAIL"
+			}
+			xNext, okXN := st["x_next_sha256"].(string)
+			x0Pred, okX0 := st["x0_pred_sha256"].(string)
+			if !okXN || len(xNext) != 64 || !okX0 || len(x0Pred) != 64 {
+				return "MINER_FAIL"
+			}
+			prevSha = xNext
+		}
+		zfinSha, okZ := checkSlice(im["z_final"])
+		if !okZ || prevSha != zfinSha {
+			return "MINER_FAIL"
+		}
+	}
+	if cursor != int64(len(payload)) {
+		return "MINER_FAIL"
+	}
+	return "VALID"
+}
+
+func TestP1IVOP1V21OpeningV21Vectors(t *testing.T) {
+	doc := loadIntegratedFixture(t, "task", "p1_ivop1v21_opening_v21.json")
+	if doc["version"] != "p1-ivop1v21-opening-v2.1" {
+		t.Fatalf("unexpected version %v", doc["version"])
+	}
+	cases := doc["cases"].([]any)
+	if len(cases) != 6 {
+		t.Fatalf("expected 6 cases, got %d", len(cases))
+	}
+	for _, raw := range cases {
+		row := raw.(map[string]any)
+		name := row["name"].(string)
+		ivoBytes := mustHex(t, row["ivo_hex"])
+		sum := sha256.Sum256(ivoBytes)
+		if hex.EncodeToString(sum[:]) != row["ivo_sha256"] {
+			t.Fatalf("%s: ivo_sha256 mismatch", name)
+		}
+		hdrLen := int(numberInt(t, row["header_len"]))
+		payLen := int(numberInt(t, row["payload_len"]))
+		if 12+hdrLen+payLen != len(ivoBytes) {
+			t.Fatalf("%s: 12+%d+%d != %d", name, hdrLen, payLen, len(ivoBytes))
+		}
+		if string(ivoBytes[12:12+hdrLen]) != row["header_utf8"].(string) {
+			t.Fatalf("%s: header_utf8 mismatch", name)
+		}
+		seed0, err := strconv.ParseUint(row["seed0_dec"].(string), 10, 64)
+		if err != nil {
+			t.Fatalf("%s: seed0_dec: %v", name, err)
+		}
+		got := validateIVOP1V21Opening(
+			ivoBytes,
+			row["registered_dtype"].(string),
+			row["verifier_runtime_dtype"].(string),
+			seed0,
+		)
+		want := row["expected_outcome"].(string)
+		if got != want {
+			t.Fatalf("%s: outcome got %s, want %s", name, got, want)
 		}
 	}
 }
