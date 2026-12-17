@@ -60,6 +60,13 @@
       "sha256": "228e00e5d5fa42463921c506f6d30d40eeedc225f93b6b60d2c346d15c1fce9a"
     },
     {
+      "path": "hub/diffusion_component_schema_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion and speech profile component schema_hash (TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1, H_V1); docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md section 2.1",
+      "bytes": 2664,
+      "sha256": "e5cd87d199ca84b86e9f8e526ad6994ffbb87a8709e8e29b4e3b30c5c2887ce2"
+    },
+    {
       "path": "hub/model_profile_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion profile registration: model id, evidence schema, DiffusionModelProfileManifestV1, projection and registration digest",
@@ -591,9 +598,9 @@
     {
       "path": "task/p1_ivop1v21_opening_v21.json",
       "origin": "wire",
-      "contract_section": "P1 V1 IVC1 IVOP1V21 single-file anchor-opening.ivo binary header, 63-bit seed, fp32/bf16 tensor_dtype registration binding and blame attribution; docs/V1_AUDIT_MATERIAL.md",
-      "bytes": 44446,
-      "sha256": "cbd18c91d3262ef173d52bdb2efd68694b03c7295a7afb111f1944af49474f63"
+      "contract_section": "P1 V1 IVC1 IVOP1V21 single-file anchor-opening.ivo binary header (worker_model model_id, 63-bit mod 2^63 seed wrap, fp32/bf16 tensor_dtype registration binding, step/z_final continuity, and blame attribution); docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 1118392,
+      "sha256": "6f5d39e6ef6f580c397f808f9be5265e062c5e6fc2df1c62a20f790af9abf099"
     }
   ]
 }

@@ -229,7 +229,7 @@ func TestP1MM7AnchorTreeV21Vectors(t *testing.T) {
 	}
 }
 
-func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDtype string, expectedSeed0 uint64) string {
+func validateIVOP1V21Opening(ivoBytes []byte, expectedWorkerModel, registeredDtype, verifierRuntimeDtype string, expectedSeed0 uint64) string {
 	if registeredDtype != "fp32" && registeredDtype != "bf16" {
 		return "VERIFIER_FAIL"
 	}
@@ -255,6 +255,24 @@ func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDt
 	if hdr["schema"] != "trueopen.p1.ivo.v2_1" {
 		return "MINER_FAIL"
 	}
+	modelIDStr, okModel := hdr["model_id"].(string)
+	if !okModel || modelIDStr == "" || modelIDStr != expectedWorkerModel {
+		return "MINER_FAIL"
+	}
+	orderIDStr, okOrder := hdr["order_id"].(string)
+	if !okOrder || len(orderIDStr) != 64 {
+		return "MINER_FAIL"
+	}
+	if _, err := hex.DecodeString(orderIDStr); err != nil {
+		return "MINER_FAIL"
+	}
+	fileShaStr, okFileSha := hdr["file_sha256"].(string)
+	if !okFileSha || len(fileShaStr) != 64 {
+		return "MINER_FAIL"
+	}
+	if _, err := hex.DecodeString(fileShaStr); err != nil {
+		return "MINER_FAIL"
+	}
 	tdRaw, ok := hdr["tensor_dtype"].(string)
 	if !ok || (tdRaw != "fp32" && tdRaw != "bf16") || tdRaw != registeredDtype {
 		return "MINER_FAIL"
@@ -270,6 +288,34 @@ func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDt
 		}
 		i, err := strconv.ParseInt(jn.String(), 10, 64)
 		return i, err == nil
+	}
+	modeStr, okMode := hdr["mode"].(string)
+	if !okMode || (modeStr != "txt2img" && modeStr != "img2img") {
+		return "MINER_FAIL"
+	}
+	if modeStr == "txt2img" {
+		if hdr["strength_milli"] != nil {
+			return "MINER_FAIL"
+		}
+	} else {
+		sm, okSM := numInt(hdr["strength_milli"])
+		if !okSM || sm <= 0 || sm > 1000 {
+			return "MINER_FAIL"
+		}
+	}
+	reqSteps, okRS := numInt(hdr["requested_steps"])
+	effSched, okES := numInt(hdr["effective_scheduler_steps"])
+	guidMilli, okGM := numInt(hdr["guidance_milli"])
+	if !okRS || !okES || !okGM || reqSteps < 2 || effSched < 2 || guidMilli <= 0 {
+		return "MINER_FAIL"
+	}
+	if _, hasNeg := hdr["negative_prompt"]; !hasNeg {
+		return "MINER_FAIL"
+	}
+	if hdr["negative_prompt"] != nil {
+		if _, okNP := hdr["negative_prompt"].(string); !okNP {
+			return "MINER_FAIL"
+		}
 	}
 	nImg, okN := numInt(hdr["n"])
 	wPx, okW := numInt(hdr["width"])
@@ -311,6 +357,7 @@ func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDt
 		return shaStr, true
 	}
 
+	const int63Mask = (uint64(1) << 63) - 1
 	for m := int64(0); m < nImg; m++ {
 		im, ok := imgs[m].(map[string]any)
 		if !ok {
@@ -318,7 +365,8 @@ func validateIVOP1V21Opening(ivoBytes []byte, registeredDtype, verifierRuntimeDt
 		}
 		idx, okI := numInt(im["img_idx"])
 		seedVal, okSeed := numInt(im["seed"])
-		if !okI || idx != m || !okSeed || seedVal < 0 || uint64(seedVal) != expectedSeed0+uint64(m) {
+		wantSeedM := (expectedSeed0 + uint64(m)) & int63Mask
+		if !okI || idx != m || !okSeed || seedVal < 0 || uint64(seedVal) != wantSeedM {
 			return "MINER_FAIL"
 		}
 		xin0Sha, okX := checkSlice(im["x_in_0"])
@@ -366,8 +414,8 @@ func TestP1IVOP1V21OpeningV21Vectors(t *testing.T) {
 		t.Fatalf("unexpected version %v", doc["version"])
 	}
 	cases := doc["cases"].([]any)
-	if len(cases) != 6 {
-		t.Fatalf("expected 6 cases, got %d", len(cases))
+	if len(cases) != 8 {
+		t.Fatalf("expected 8 cases, got %d", len(cases))
 	}
 	for _, raw := range cases {
 		row := raw.(map[string]any)
@@ -391,6 +439,7 @@ func TestP1IVOP1V21OpeningV21Vectors(t *testing.T) {
 		}
 		got := validateIVOP1V21Opening(
 			ivoBytes,
+			row["expected_worker_model"].(string),
 			row["registered_dtype"].(string),
 			row["verifier_runtime_dtype"].(string),
 			seed0,
@@ -398,6 +447,47 @@ func TestP1IVOP1V21OpeningV21Vectors(t *testing.T) {
 		want := row["expected_outcome"].(string)
 		if got != want {
 			t.Fatalf("%s: outcome got %s, want %s", name, got, want)
+		}
+	}
+}
+
+func p1FrameHV1(domain string, payload []byte) string {
+	buf := make([]byte, 0, 17+4+len(domain)+8+len(payload))
+	buf = append(buf, "TRUEOPEN_FRAME_V1"...)
+	buf = binary.BigEndian.AppendUint32(buf, uint32(len(domain)))
+	buf = append(buf, domain...)
+	buf = binary.BigEndian.AppendUint64(buf, uint64(len(payload)))
+	buf = append(buf, payload...)
+	sum := sha256.Sum256(buf)
+	return "0x" + hex.EncodeToString(sum[:])
+}
+
+func TestDiffusionComponentSchemaV1Vectors(t *testing.T) {
+	doc := loadIntegratedFixture(t, "hub", "diffusion_component_schema_v1.json")
+	if doc["schema"] != "trueopen.hub.diffusion_component_schema.v1" {
+		t.Fatalf("unexpected schema %v", doc["schema"])
+	}
+	domain := doc["domain"].(string)
+	if domain != "TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1" {
+		t.Fatalf("unexpected domain %q", domain)
+	}
+	cases := doc["cases"].([]any)
+	if len(cases) != 3 {
+		t.Fatalf("expected 3 cases, got %d", len(cases))
+	}
+	for _, raw := range cases {
+		row := raw.(map[string]any)
+		name := row["name"].(string)
+		canonBytes, err := checkerCanonicalJSON(row["component_schema"])
+		if err != nil {
+			t.Fatalf("%s: canonical JSON failed: %v", name, err)
+		}
+		if string(canonBytes) != row["canonical_json_utf8"].(string) {
+			t.Fatalf("%s: canonical_json_utf8 got %q, want %q", name, string(canonBytes), row["canonical_json_utf8"])
+		}
+		gotHash := p1FrameHV1(domain, canonBytes)
+		if gotHash != row["schema_hash"].(string) {
+			t.Fatalf("%s: schema_hash got %s, want %v", name, gotHash, row["schema_hash"])
 		}
 	}
 }

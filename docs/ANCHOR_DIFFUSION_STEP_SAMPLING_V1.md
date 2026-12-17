@@ -53,7 +53,7 @@ selects the values the Keeper accepts.
 | `generation_type` | `SAMPLED` |
 | `required_top_k` | 0 |
 | `tokenizer_hash` | the bundle hash of the text encoder's tokenizer files (`TOKENIZER` role), by the text rule; 32 bytes, non-zero |
-| `schema_hash` | the combined hash of the input and output component schemas: input one JSON component (UTF-8, required, the input of section 4.2); output one IMAGE/PNG or VIDEO/MP4 component per declared task type, in task type order |
+| `schema_hash` | `H_V1("TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1", canonical_json_v1(component_schema))` (section 2.1): input one JSON component (UTF-8, required, the input of section 4.2); output one IMAGE/PNG or VIDEO/MP4 component per declared task type, in task type order |
 | `tool_call_parser`, `reasoning_parser` | empty |
 | `verification_profile.judgment_function_version` | `IVC_STEP_SAMPLE_V1` |
 | `verification_profile.canonical_encoding_version` | `RAW_FILE_SHA256_V1` |
@@ -97,6 +97,48 @@ values differ, so no text profile hash changes.
 
 The manifest is `DiffusionModelProfileManifestV1` (section 8), hashed under
 `TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1`.
+
+### 2.1 Component `schema_hash` (`TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1`)
+
+A diffusion or speech profile's `schema_hash` is framed under
+`TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1` with `H_V1` (`TRUEOPEN_FRAME_V1` ||
+`u32_be(len(domain))` || `domain` || `u64_be(len(payload))` || `payload`):
+
+```
+schema_hash = H_V1("TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1", canonical_json_v1(component_schema))
+```
+
+where `component_schema` is the sorted-key compact UTF-8 JSON object:
+
+```json
+{
+  "input": {
+    "encoding": "UTF-8",
+    "format": "JSON",
+    "required": true,
+    "spec": "<input_spec_id>"
+  },
+  "outputs": [
+    {
+      "format": "<output_format>",
+      "modality": "<modality>",
+      "task_type": "<task_type>"
+    }
+  ]
+}
+```
+
+- `input.spec` is `"ANCHOR_DIFFUSION_STEP_SAMPLING_V1_S4_2"` for image/video
+  diffusion profiles (section 4.2) and `"ANCHOR_SPEECH_GENERATION_V1_S3"` for
+  speech profiles (`docs/ANCHOR_SPEECH_GENERATION_V1.md` section 3).
+- `outputs` lists one entry per declared `task_types` element in ascending
+  `TaskType` enum order:
+  - `IMAGE_GENERATION` (5): `{"format": "PNG", "modality": "IMAGE", "task_type": "IMAGE_GENERATION"}`
+    (yielding `0x030219a8b91b26197f17fda5f49a89aeb2a5822da15e08131b2d208f3f2b1b53`);
+  - `VIDEO_GENERATION` (7): `{"format": "MP4", "modality": "VIDEO", "task_type": "VIDEO_GENERATION"}`;
+  - `SPEECH_GENERATION` (8): `{"format": "WAV", "modality": "AUDIO", "task_type": "SPEECH_GENERATION"}`.
+
+Published conformance vectors: `testdata/v1/hub/diffusion_component_schema_v1.json`.
 
 ## 3. Step checker registry and model id
 
@@ -475,5 +517,8 @@ is the reference.
 - `testdata/v1/hub/model_profile_diffusion_v1.json`: a diffusion profile from
   the model id through the evidence schema hash, the manifest and the
   projection to the registration digest.
+- `testdata/v1/hub/diffusion_component_schema_v1.json`: `TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1`
+  component schema canonical JSON and `H_V1` `schema_hash` vectors for image,
+  video and speech generation profiles.
 - `testdata/v1/task/anchor_panel_round_v1.json`: a version-3 REJECT reveal with
   a NO_VERDICT position and an abstention.

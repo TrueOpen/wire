@@ -185,8 +185,9 @@ protobuf changes):
        the Verifier must report a local Verifier fault (`VERIFIER_FAIL` / exit
        code 2) and never penalize the Worker;
      - `"order_id"`: 64-character lowercase hex task/request ID;
-     - `"model_id"`: 64-character lowercase hex registered entry model ID
-       (`registration_hash` without `0x`);
+     - `"model_id"`: non-empty string equal to the registered entry's
+       `"worker_model"` (e.g. `"illustrious-xl"`), never the 64-character hex
+       `registration_hash`;
      - `"n"`: integer image count (`1 <= n <= 4`);
      - `"width"`, `"height"`: integer pixel dimensions (multiples of 8; latent
        shape `[1, 4, height / 8, width / 8]`);
@@ -202,7 +203,7 @@ protobuf changes):
      - `"file_sha256"`: 64-character lowercase hex SHA-256 of `output.bin`;
      - `"images"`: array of `n` objects (`img_idx = 0 .. n - 1`), each holding:
        - `"img_idx"` (`int`), `"seed"` (`int`, `0 <= seed_0 <= 2^63 - 1`,
-         per-image `seed_m = seed_0 + m`), `"png_sha256"` (`hex64`);
+         per-image `seed_m = (seed_0 + m) mod 2^63`), `"png_sha256"` (`hex64`);
        - `"x_in_0"`: slice descriptor of initial latent `x_in[m, 0]`;
        - `"steps"`: array of `effective_denoise_steps` objects
          (`step_idx = 0 .. S - 1`), each holding `"step_idx"` (`int`),
