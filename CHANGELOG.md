@@ -31,7 +31,9 @@ fee rule 3 bodies, budgets, plans and their commitments are unchanged.
   `MsgRecordBuilderTee`, `BuilderTeeAttestationState`, `Query/BuilderTee`;
   stored and served only), and `GenesisState.fee_rule_v4` (121).
 - `hub.v1.MsgTreasurySpend` (authority must be x/gov; recipient, amount,
-  memo) and `EventTreasurySpent`, which carries the memo.
+  memo) and `EventTreasurySpent`, which carries the memo. It counts toward
+  the per-proposal, per-epoch and per-recipient treasury spend caps and leaves
+  a `TreasurySpendReceipt`, like `ExecuteTreasurySpendV1`.
 - `verify-params-fixture` frames a fee rule 3 `TaskFeeParamsV1` body to
   field 9.
 
