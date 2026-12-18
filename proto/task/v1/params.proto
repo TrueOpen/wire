@@ -514,14 +514,17 @@ message GenerationLimitParamsV1 {
 // The TRUEOPEN_TASK_PARAMS_V1 frame of this message depends on the body's own
 // fee_rule_version: a version 2 body frames fields 1-7 only, so a historical
 // version 2 parameter row keeps the commitment it was published with; a
-// version 3 body frames fields 1-9.
+// version 3 body frames fields 1-9, so a version 3 row keeps its commitment
+// too; a version 4 body frames fields 1-17.
 message TaskFeeParamsV1 {
   option (gogoproto.equal) = true;
 
   // 2 is PHASE0_PER_OUTPUT_TOKEN_V2, 3 is PHASE0_PER_OUTPUT_TOKEN_V3, which adds
-  // the routing fee and the model revenue. The current body carries 3. It is
-  // changed by an upgrade migration only, never by a parameter update, and is
-  // frozen into every task at admission.
+  // the routing fee and the model revenue, and 4 is PROTOCOL_FEE_SPLIT_V4,
+  // which splits what the user pays (the list price, with no verify share on
+  // top) into the treasury, Builder, Validator, author royalty and compute
+  // shares. It is changed by genesis or an upgrade migration only, never by a
+  // parameter update, and is frozen into every task at admission.
   uint64 fee_rule_version = 1;
   uint32 maintenance_rate_bps = 2;
   uint64 fee_policy_version = 3;
@@ -537,6 +540,37 @@ message TaskFeeParamsV1 {
   // of the order to the address that registered the model. Fee rule 3 only;
   // zero in a version 2 body.
   uint32 model_revenue_bps = 9;
+  // Fields 10-17 belong to fee rule 4 and are zero in a version 2 or 3 body.
+  // Under fee rule 4 maintenance_rate_bps, routing_fee_bps and
+  // model_revenue_bps must be zero: the shares below replace them.
+  //
+  // Share of T (what the user pays for the task) sent to the protocol
+  // treasury (hub_treasury), in basis points.
+  uint32 treasury_bps = 10;
+  // Share of T credited to the TEE Builder that recorded the task, in basis
+  // points.
+  uint32 builder_bps = 11;
+  // Share of T sent to the fee_collector account, which x/distribution
+  // pays out to the Validators by bonded stake, in basis points.
+  uint32 validator_bps = 12;
+  // Share of the compute part C = (T - treasury - builder - validator) -
+  // royalty that pays the Verifiers of a task selected for verification, in
+  // basis points. It replaces PricingProfile.verify_ratio_bps, which fee rule
+  // 4 ignores.
+  uint32 verify_share_bps = 13;
+  // Upper bound of a profile's PricingProfile.royalty_bps; a larger profile
+  // value is applied as this cap.
+  uint32 royalty_cap_bps = 14;
+  // Blocks a governance change of fields 10-15 waits before new tasks are
+  // admitted under it; the change is recorded as pending until then. Also
+  // the wait of a raised royalty in a new profile version of the same model.
+  uint64 fee_change_notice_blocks = 15;
+  // Blocks a confirmed slash waits for review before it executes. Only 0
+  // (slash at once) is accepted: the review authority is not decided yet.
+  uint64 slash_appeal_window_blocks = 16;
+  // Upper bound of the attestation bytes of a Builder TEE record; 0 refuses
+  // every record.
+  uint32 max_tee_attestation_bytes = 17;
 }
 
 // ChallengeParamsV1 bounds the single optional funded verification round.

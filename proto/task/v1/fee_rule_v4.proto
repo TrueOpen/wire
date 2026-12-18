@@ -1,0 +1,122 @@
+syntax = "proto3";
+package task.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/rest_encoding.proto";
+import "task/v1/params.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// Fee rule 4 (PROTOCOL_FEE_SPLIT_V4) state: the notice queue of a governance
+// fee change and the Builder TEE records. Every store below stays empty on a
+// chain whose fee rule is not 4.
+
+// PendingTaskFeeChangeState is a governance change of TaskFeeParamsV1 fields
+// 10-15 waiting out fee_change_notice_blocks. Admission keeps reading the fee
+// section in force until effective_height; at the end of that block the
+// pending fields replace the live ones as a new params version. A later
+// governance change replaces a pending one and restarts its notice.
+message PendingTaskFeeChangeState {
+  // The whole fee section that takes effect; only fields 10-15 differ from
+  // the section in force when the change was scheduled.
+  TaskFeeParamsV1 fee = 1 [(gogoproto.nullable) = false];
+  uint64 scheduled_height = 2;
+  uint64 effective_height = 3;
+  // params_version of the governance update that scheduled it.
+  uint64 scheduled_params_version = 4;
+}
+
+// TeeTypeV1 names the trusted execution environment a Builder declares. The
+// chain records it and does not verify it.
+enum TeeTypeV1 {
+  // Unset; rejected.
+  TEE_TYPE_V1_UNSPECIFIED = 0;
+  // The Builder declares that it runs without a TEE.
+  TEE_TYPE_V1_NONE = 1;
+  // Intel TDX.
+  TEE_TYPE_V1_INTEL_TDX = 2;
+  // AMD SEV-SNP.
+  TEE_TYPE_V1_AMD_SEV_SNP = 3;
+  // Any other environment, named inside the attestation.
+  TEE_TYPE_V1_OTHER = 4;
+}
+
+// BuilderTeeAttestationState is the latest TEE record of one Builder. It is
+// stored and served only: no check of the attestation is made, and it changes
+// neither dispatch nor the Builder share.
+message BuilderTeeAttestationState {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  TeeTypeV1 tee_type = 2;
+  // Opaque attestation bytes, at most TaskFeeParamsV1.max_tee_attestation_bytes.
+  bytes tee_attestation = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // SHA-256 of tee_attestation.
+  bytes tee_attestation_hash = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 recorded_height = 5;
+}
+
+// FeeRuleV4GenesisState carries the fee rule 4 stores.
+message FeeRuleV4GenesisState {
+  PendingTaskFeeChangeState pending_fee_change = 1;
+  repeated BuilderTeeAttestationState builder_tee_attestations = 2 [(gogoproto.nullable) = false];
+}
+
+// MsgRecordBuilderTee records or replaces the TEE record of a registered
+// Builder. The signer is the Builder operator address. It is refused on a
+// chain whose max_tee_attestation_bytes is 0.
+message MsgRecordBuilderTee {
+  option (cosmos.msg.v1.signer) = "builder_address";
+  option (amino.name) = "trueopen/x/task/MsgRecordBuilderTee";
+
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  TeeTypeV1 tee_type = 2;
+  bytes tee_attestation = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// MsgRecordBuilderTeeResponse returns the stored attestation digest.
+message MsgRecordBuilderTeeResponse {
+  bytes tee_attestation_hash = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventTaskFeeChangeScheduled is emitted when governance schedules a fee
+// rule 4 rate change behind its notice.
+message EventTaskFeeChangeScheduled {
+  uint64 scheduled_height = 1;
+  uint64 effective_height = 2;
+  uint64 scheduled_params_version = 3;
+}
+
+// EventTaskFeeChangeApplied is emitted when a pending fee change takes effect
+// as a new params version.
+message EventTaskFeeChangeApplied {
+  uint64 effective_height = 1;
+  uint64 params_version = 2;
+}
+
+// EventBuilderTeeRecorded is emitted for every stored Builder TEE record.
+message EventBuilderTeeRecorded {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  TeeTypeV1 tee_type = 2;
+  bytes tee_attestation_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 tee_attestation_bytes = 4;
+}
+
+// QueryPendingFeeChangeRequest has no fields.
+message QueryPendingFeeChangeRequest {}
+
+// QueryPendingFeeChangeResponse returns the pending fee change, if any.
+message QueryPendingFeeChangeResponse {
+  PendingTaskFeeChangeState pending = 1;
+}
+
+// QueryBuilderTeeRequest selects one Builder.
+message QueryBuilderTeeRequest {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryBuilderTeeResponse returns the Builder's TEE record.
+message QueryBuilderTeeResponse {
+  BuilderTeeAttestationState record = 1 [(gogoproto.nullable) = false];
+}

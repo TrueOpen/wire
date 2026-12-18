@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Fee rule 4: protocol fee split (PROTOCOL_FEE_SPLIT_V4)
+
+Fee rule 4 splits what the user pays for a task (T, the list price of the
+billed work, with no verify share on top) into a treasury share, a TEE
+Builder share, a Validator share, an author royalty and the compute share.
+It is selected by `fee_rule_version = 4` at genesis (or a future migration);
+fee rule 3 bodies, budgets, plans and their commitments are unchanged.
+
+- `TaskFeeParamsV1` fields 10-17: `treasury_bps`, `builder_bps`,
+  `validator_bps`, `verify_share_bps`, `royalty_cap_bps`,
+  `fee_change_notice_blocks`, `slash_appeal_window_blocks` (only 0 accepted
+  until the review mechanism is decided) and `max_tee_attestation_bytes`. The
+  params commitment frames fields 1-9 for a fee rule 3 body and 1-17 for a
+  fee rule 4 body, so every fee rule 2 and 3 body keeps its commitment.
+- `TaskBudgetState` fields 25-26 (`treasury_bps_snapshot`,
+  `validator_bps_snapshot`); under fee rule 4 the routing fee fields carry
+  the Builder share and the model revenue fields the author royalty.
+- `SettlementPlanV1` fields 29-33 and `TaskSettlementState` fields 39-43;
+  `TRUEOPEN_SETTLEMENT_PLAN_V3` commits fee rule 4 plans.
+  `SETTLEMENT_ITEM_KIND_V1_VALIDATOR_FEE = 10` (sent to `fee_collector`).
+- `PricingProfile` fields 4-5 (`royalty_bps`, `royalty_payee`), listed by
+  the registration projection only when set, so existing profile digests are
+  unchanged.
+- `task/v1/fee_rule_v4.proto`: the pending fee change behind
+  `fee_change_notice_blocks` (`PendingTaskFeeChangeState`, its events and
+  `Query/PendingFeeChange`), the Builder TEE record (`TeeTypeV1`,
+  `MsgRecordBuilderTee`, `BuilderTeeAttestationState`, `Query/BuilderTee`;
+  stored and served only), and `GenesisState.fee_rule_v4` (121).
+- `hub.v1.MsgTreasurySpend` (authority must be x/gov; recipient, amount,
+  memo) and `EventTreasurySpent`, which carries the memo. It counts toward
+  the per-proposal, per-epoch and per-recipient treasury spend caps and leaves
+  a `TreasurySpendReceipt`, like `ExecuteTreasurySpendV1`.
+- `verify-params-fixture` frames a fee rule 3 `TaskFeeParamsV1` body to
+  field 9.
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,

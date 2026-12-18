@@ -142,6 +142,15 @@ message PricingProfile {
   uint64 initial_output_price = 1;
   uint32 verify_ratio_bps = 2;
   uint64 min_order_value = 3;
+  // Author royalty under fee rule 4, in basis points of the compute and model
+  // pool of every task served by this profile version (at most 10000; the
+  // chain applies at most TaskFeeParamsV1.royalty_cap_bps). 0 for a public
+  // model. Fee rules 2 and 3 ignore it. The registration projection lists it
+  // only when it is non-zero, so a profile without a royalty keeps its digest.
+  uint32 royalty_bps = 4;
+  // Account the royalty is credited to; empty means the model's
+  // proposer_address. Listed by the registration projection only when set.
+  string royalty_payee = 5;
 }
 
 // TimeoutBootstrapProfile supplies bounded timeout values during profile bootstrap.
