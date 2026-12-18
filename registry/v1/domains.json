@@ -3221,7 +3221,7 @@
         "settlement_id",
         "canonical SettlementPlanV1 rule 4"
       ],
-      "registration_review": "local:feat/fee-rule-v4",
+      "registration_review": "https://github.com/TrueOpen/wire/pull/78",
       "supersedes": {
         "domain": "TRUEOPEN_SETTLEMENT_PLAN_V2",
         "registered": true
