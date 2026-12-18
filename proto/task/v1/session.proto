@@ -302,6 +302,17 @@ message TaskBudgetState {
   string routing_fee_payee = 23 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // The model's registered proposer_address at admission.
   string model_revenue_payee = 24 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Fee rule 4 reuses fields 7-24 and adds 25-26, all frozen at admission:
+  // worker_max is the list price of the order's maximum work (T at most),
+  // verify_max is 0, verify_ratio_bps_snapshot is TaskFeeParamsV1
+  // verify_share_bps, maintenance_rate_bps_snapshot is 0, the routing fee
+  // fields carry the TEE Builder share (builder_bps, paid to the recording
+  // Builder) and the model revenue fields carry the author royalty (the
+  // profile's royalty_bps as admitted, paid to its royalty payee). Neither
+  // maximum is reserved on top of the order under fee rule 4: both shares are
+  // taken out of T. Fields 25-26 stay zero under fee rules 2 and 3.
+  uint32 treasury_bps_snapshot = 25;
+  uint32 validator_bps_snapshot = 26;
 }
 
 // SessionKeyGrantV1 registers a delegated order/request signer for one session.

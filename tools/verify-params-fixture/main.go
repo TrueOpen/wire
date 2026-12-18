@@ -39,8 +39,9 @@ type versionedFrame struct {
 var versionedFrames = map[string]versionedFrame{
 	// Schema version 1 predates isolated_session (14).
 	".task.v1.TaskParamsV1": {selector: "schema_version", lastField: map[uint64]int{1: 13}},
-	// Fee rule 2 predates routing_fee_bps (8) and model_revenue_bps (9).
-	".task.v1.TaskFeeParamsV1": {selector: "fee_rule_version", lastField: map[uint64]int{2: 7}},
+	// Fee rule 2 predates routing_fee_bps (8) and model_revenue_bps (9); fee
+	// rule 3 predates the fee rule 4 split fields 10-17.
+	".task.v1.TaskFeeParamsV1": {selector: "fee_rule_version", lastField: map[uint64]int{2: 7, 3: 9}},
 }
 
 // nestedVersionedFrame is a params submessage whose canonical frame depends on

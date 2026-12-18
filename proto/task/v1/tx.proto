@@ -9,6 +9,7 @@ import "task/v1/anchor.proto";
 import "task/v1/anchor_panel.proto";
 import "task/v1/builder_evidence.proto";
 import "task/v1/deadline.proto";
+import "task/v1/fee_rule_v4.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/msg_challenge.proto";
 import "task/v1/msg_dispatch.proto";
@@ -190,4 +191,7 @@ service Msg {
   rpc ReportMalformedOpening(MsgReportMalformedOpening) returns (MsgReportMalformedOpeningResponse);
   // SubmitMalformedOpeningVote submits one H+2 Panel member's <0.5s --check-opening-only verdict.
   rpc SubmitMalformedOpeningVote(MsgSubmitMalformedOpeningVote) returns (MsgSubmitMalformedOpeningVoteResponse);
+  // RecordBuilderTee records or replaces a Builder's TEE record (fee rule 4,
+  // stored and served only).
+  rpc RecordBuilderTee(MsgRecordBuilderTee) returns (MsgRecordBuilderTeeResponse);
 }

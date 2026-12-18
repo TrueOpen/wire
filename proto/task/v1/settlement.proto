@@ -192,7 +192,19 @@ message TaskGasReimbursementV1 {
 // A fee rule 2 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V1 over fields 1-19,
 // and fields 20-28 must be zero or empty. A fee rule 3 plan commits under
 // TRUEOPEN_SETTLEMENT_PLAN_V2 over fields 1-19 followed by fields 20-28, and
-// both payees must be present.
+// both payees must be present. A fee rule 4 plan commits under
+// TRUEOPEN_SETTLEMENT_PLAN_V3 over fields 1-28 followed by fields 29-33, both
+// payees present, and fields 29-33 are zero under fee rules 2 and 3.
+//
+// Fee rule 4 reads the plan as follows. T is worker_gross before the split
+// below (the list price of the billed work units); when the verdict is PASS
+// and the Worker is not falsified, treasury_fee, routing_fee (the TEE
+// Builder share), validator_fee, model_revenue (the author royalty), every
+// verifier net, the audit pool share in unpaid_seat_total and worker_gross
+// add up to T, each share floored and the rounding remainder left to the
+// Worker. worker_gross is then the Worker's compute share, worker_maintenance
+// is 0 and maintenance_fee is treasury_fee + unpaid_seat_total. Otherwise
+// only the Verifier seats are charged and the rest is refunded.
 // SettlementPlanV1 defines the SettlementPlanV1 wire type.
 message SettlementPlanV1 {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -237,6 +249,16 @@ message SettlementPlanV1 {
   uint32 model_revenue_bps = 26;
   string model_revenue_payee = 27 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount model_revenue = 28 [(gogoproto.nullable) = false];
+  // Fee rule 4 only. treasury_fee = floor(T * treasury_bps / 10000), sent to
+  // hub_treasury as part of maintenance_fee.
+  uint32 treasury_bps = 29;
+  shared.v1.Amount treasury_fee = 30 [(gogoproto.nullable) = false];
+  // validator_fee = floor(T * validator_bps / 10000), sent to fee_collector
+  // and paid out to the Validators by x/distribution.
+  uint32 validator_bps = 31;
+  shared.v1.Amount validator_fee = 32 [(gogoproto.nullable) = false];
+  // The verify share rate frozen at admission.
+  uint32 verify_share_bps = 33;
 }
 
 // SettlementItemKindV1 names where one amount of a settled task went. Items
@@ -269,6 +291,11 @@ enum SettlementItemKindV1 {
   SETTLEMENT_ITEM_KIND_V1_UNPAID_SEAT = 8;
   // The refund, which stays in the session balance of the session owner.
   SETTLEMENT_ITEM_KIND_V1_REFUND = 9;
+  // The Validator share, sent to fee_collector. No beneficiary. Fee rule 4
+  // only. Under fee rule 4 ROUTING_FEE is the TEE Builder share, MODEL_REVENUE
+  // the author royalty, NETWORK_FEE the treasury share and UNPAID_SEAT the
+  // audit pool share of a V1 task.
+  SETTLEMENT_ITEM_KIND_V1_VALIDATOR_FEE = 10;
 }
 
 // SettlementItemV1 is one amount of a settled task. The list is a pure function
@@ -284,7 +311,7 @@ enum SettlementItemKindV1 {
 // TaskTerminalSummaryState.settlement_plan_hash.
 message SettlementItemV1 {
   SettlementItemKindV1 kind = 1;
-  // Empty for NETWORK_FEE and UNPAID_SEAT.
+  // Empty for NETWORK_FEE, UNPAID_SEAT and VALIDATOR_FEE.
   string beneficiary = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
   // Set on the two Worker kinds when the Worker's net was held for its batch
@@ -353,6 +380,13 @@ message TaskSettlementState {
   // QuerySettlement derive the same SettlementItemV1 list as the settled
   // event. Rows written before the field existed read false.
   bool worker_net_held_for_batch = 38;
+  // Fields 39-43 copy SettlementPlanV1 fields 29-33; zero under fee rules 2
+  // and 3.
+  uint32 treasury_bps = 39;
+  shared.v1.Amount treasury_fee = 40 [(gogoproto.nullable) = false];
+  uint32 validator_bps = 41;
+  shared.v1.Amount validator_fee = 42 [(gogoproto.nullable) = false];
+  uint32 verify_share_bps = 43;
 }
 
 // SettlementFactsRetainedState keeps the fixed audit inputs needed after
