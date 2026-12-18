@@ -803,6 +803,22 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "domain": "TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1",
+      "framing": "H_V1",
+      "fields": [
+        "canonical_json_v1(DiffusionComponentSchemaV1)"
+      ],
+      "producer": "model registrant SDK / profile builder, for a profile whose runtime_class is DIFFUSION_STEP_SAMPLE_V1",
+      "consumers": "Hub registration (as ProfileState.schema_hash) and model-serving clients",
+      "store": "ProfileState.schema_hash",
+      "event": "3 model_profile_registered",
+      "query": "QueryProfile",
+      "contract_section": "docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md section 2.1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Computes ProfileState.schema_hash for diffusion and speech profiles (IMAGE_GENERATION, VIDEO_GENERATION, SPEECH_GENERATION) over canonical JSON {\"input\":...,\"outputs\":[...]} with outputs ordered by ascending TaskType."
+    },
+    {
       "domain": "TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1",
       "framing": "H_V1",
       "fields": [

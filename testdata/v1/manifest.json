@@ -60,6 +60,13 @@
       "sha256": "228e00e5d5fa42463921c506f6d30d40eeedc225f93b6b60d2c346d15c1fce9a"
     },
     {
+      "path": "hub/diffusion_component_schema_v1.json",
+      "origin": "wire",
+      "contract_section": "Diffusion and speech profile component schema_hash (TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1, H_V1); docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md section 2.1",
+      "bytes": 2664,
+      "sha256": "e5cd87d199ca84b86e9f8e526ad6994ffbb87a8709e8e29b4e3b30c5c2887ce2"
+    },
+    {
       "path": "hub/model_profile_diffusion_v1.json",
       "origin": "wire",
       "contract_section": "Diffusion profile registration: model id, evidence schema, DiffusionModelProfileManifestV1, projection and registration digest",
@@ -573,6 +580,27 @@
       "contract_section": "Real chat template renders (Qwen3, Llama 3.1, Llama 3.2) on two dates; a time-dependent template must not be registered and rendered bytes never convict in the V1 billing check (dispatch.ChatTemplateTimeDependent), docs/V1_AUDIT_MATERIAL.md",
       "bytes": 4295,
       "sha256": "c47351a245c44a58cec61b2c3130c73f4fd7265e50c404a932798b68395b7af2"
+    },
+    {
+      "path": "task/p1_effective_steps_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 img2img effective denoise steps (ensure_min_denoise_steps + get_timesteps), CheckInput S < 2 refusal, and SampleFromRaw mapping; docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md section 7",
+      "bytes": 7374,
+      "sha256": "1f57f4319b61093ba98cc1f1453b7c0a3dac64e080563db4c8beebe02e9e0b3d"
+    },
+    {
+      "path": "task/p1_mm7_anchor_tree_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 MM7AnchorTree (0x06 raw order input hash at leaves[0], 0x05 anchor-opening.ivo hash at leaves[1..n-2], 0x04 FileLeafHash at leaves[n-1], RFC 6962 root and audit path); docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 4226,
+      "sha256": "62e85decf3400d81b233123a6263d96b69515f819f7e7614288d7378cedd5ddc"
+    },
+    {
+      "path": "task/p1_ivop1v21_opening_v21.json",
+      "origin": "wire",
+      "contract_section": "P1 V1 IVC1 IVOP1V21 single-file anchor-opening.ivo binary header (worker_model model_id, 63-bit mod 2^63 seed wrap, fp32/bf16 tensor_dtype registration binding, step/z_final continuity, and blame attribution); docs/V1_AUDIT_MATERIAL.md",
+      "bytes": 1118392,
+      "sha256": "6f5d39e6ef6f580c397f808f9be5265e062c5e6fc2df1c62a20f790af9abf099"
     }
   ]
 }
