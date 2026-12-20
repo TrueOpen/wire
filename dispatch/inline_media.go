@@ -32,13 +32,18 @@ const (
 	InlineMediaOutputHashHeader = "Trueopen-Inline-Output-Hash"
 	InlineMediaOutputSizeHeader = "Trueopen-Inline-Output-Size"
 	InlineMediaTaskHashHeader   = "Trueopen-Inline-Task-Hash"
-	InlineMediaVerifyTrailer    = "Trueopen-Inline-Verify-Status"
+	// InlineMediaOutputChunkSignatureHeader carries, in hex, the Worker's 64-byte service-key
+	// signature over OutputChunkDigest(chain, task_hash, dispatch_ticket_hash, 0, output_hash) for
+	// the file delivered inline. It is the Worker statement the chain's evidence check verifies, so a
+	// Builder relays it unchanged with the file. Optional on upload unless the Builder requires it.
+	InlineMediaOutputChunkSignatureHeader = "Trueopen-Inline-Output-Chunk-Signature"
+	InlineMediaVerifyTrailer              = "Trueopen-Inline-Verify-Status"
 
 	InlineMediaVerifyStatusOK = "ok"
 )
 
 var (
-	ErrInlineMediaProof        = errors.New("dispatch: invalid inline media delivery proof")
+	ErrInlineMediaProof         = errors.New("dispatch: invalid inline media delivery proof")
 	ErrInlineOutputHashMismatch = errors.New("dispatch: inline media sha256 mismatch")
 	ErrInlineOutputSizeMismatch = errors.New("dispatch: inline media byte length mismatch")
 	ErrInlineOutputSizeExceeded = errors.New("dispatch: inline media exceeds InlineOutputMaxBytes")
