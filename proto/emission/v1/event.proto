@@ -31,8 +31,14 @@ message EventDayClosed {
   shared.v1.Amount builder_amount = 8 [(gogoproto.nullable) = false];
   shared.v1.Amount overflow = 9 [(gogoproto.nullable) = false];
   shared.v1.Amount water_after = 10 [(gogoproto.nullable) = false];
-  // Set when status is FAULT.
-  string fault_reason = 11;
+}
+
+// EventDaySettlementFailed is emitted for each failed attempt to settle a day.
+// Nothing is minted, and the next block tries the same day again.
+message EventDaySettlementFailed {
+  uint64 day = 1;
+  uint32 failed_attempts = 2;
+  string reason = 3;
 }
 
 // EventRewardMatured is emitted once when a day's rewards are minted.

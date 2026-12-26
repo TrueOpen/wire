@@ -5,6 +5,7 @@ import "amino/amino.proto";
 import "emission/v1/emission.proto";
 import "emission/v1/params.proto";
 import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
 
 option go_package = "github.com/TrueOpen/node/x/emission/types";
 
@@ -32,4 +33,6 @@ message GenesisState {
   repeated WhitelistEntry whitelist = 14 [(gogoproto.nullable) = false];
   repeated SubsidyPayer subsidy_payers = 15 [(gogoproto.nullable) = false];
   OverflowVaultState overflow_vault = 16 [(gogoproto.nullable) = false];
+  // Accepted BucketState.validator_floor that applies with next_params.
+  shared.v1.Amount next_validator_floor = 17;
 }

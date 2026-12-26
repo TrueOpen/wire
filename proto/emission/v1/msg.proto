@@ -90,6 +90,9 @@ message MsgUpdateEmissionParams {
     (amino.dont_omitempty) = true
   ];
   string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Replaces BucketState.validator_floor from the same day; it decays from then
+  // on. Unset leaves the current value as it is.
+  shared.v1.Amount validator_floor = 4;
 }
 
 // MsgUpdateEmissionParamsResponse returns the committed version.

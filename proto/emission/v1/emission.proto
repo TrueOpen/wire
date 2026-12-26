@@ -29,14 +29,13 @@ enum RewardRole {
 enum DayStatus {
   // Never stored.
   DAY_STATUS_UNSPECIFIED = 0;
-  // The day is still collecting flow.
+  // The day is still collecting flow, or its settlement failed and is retried
+  // on the next block. Later days wait until it succeeds.
   DAY_STATUS_OPEN = 1;
   // The day is closed and its result is public; nothing is minted yet.
   DAY_STATUS_PUBLISHED = 2;
   // The day's rewards are minted and claimable.
   DAY_STATUS_MATURED = 3;
-  // The daily identity did not hold; the day mints nothing until governance acts.
-  DAY_STATUS_FAULT = 4;
 }
 
 // MintSource names the counter a mint is charged to.
@@ -105,7 +104,9 @@ message VestingGrant {
   // Empty when no change is pending.
   string pending_beneficiary_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount total = 5 [(gogoproto.nullable) = false];
-  // UNIX seconds, UTC. Months are calendar months counted from this time.
+  // UNIX seconds, UTC. Every month end is computed from this time: the same day
+  // of the month and time of day, or the last day of a month that has no such
+  // day. The first linear part is released one month after the cliff, not at it.
   uint64 start_time = 6;
   uint32 cliff_months = 7;
   uint32 linear_months = 8;
@@ -115,9 +116,12 @@ message VestingGrant {
 // BucketState is the water level carried between days.
 message BucketState {
   shared.v1.Amount water = 1 [(gogoproto.nullable) = false];
-  // Standard daily amounts of the current period after decay.
+  // Standard daily amounts of the current period after decay. The builder side
+  // amount is for display and takes no part in the settlement.
   shared.v1.Amount supply_side_standard = 2 [(gogoproto.nullable) = false];
   shared.v1.Amount builder_side_standard = 3 [(gogoproto.nullable) = false];
+  // Network-wide daily floor of the validator pool in the current period. It
+  // decays with the standard amounts, also after governance replaced it.
   shared.v1.Amount validator_floor = 4 [(gogoproto.nullable) = false];
   // UTC day the state was last advanced for.
   uint64 day = 5;
@@ -127,7 +131,7 @@ message BucketState {
 // DayRecord is the ledger row of one UTC day (floor(unix seconds / 86400)).
 // Amount fields are zero while the day is OPEN. The identity
 // water_before + supply_side_standard = pay + validator_top_up + overflow +
-// water_after holds for every closed day that is not in FAULT.
+// water_after holds for every closed day.
 message DayRecord {
   uint64 day = 1;
   DayStatus status = 2;
@@ -163,8 +167,9 @@ message DayRecord {
   uint64 matured_height = 26;
   // Rounding remainder carried into the next day's GPU node pool.
   shared.v1.Amount remainder_carried = 27 [(gogoproto.nullable) = false];
-  // Set when status is FAULT.
-  string fault_reason = 28;
+  // Failed settlement attempts of the day, and the reason of the last one.
+  uint32 failed_attempts = 28;
+  string last_failure_reason = 29;
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day
