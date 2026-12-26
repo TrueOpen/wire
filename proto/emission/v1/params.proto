@@ -34,7 +34,9 @@ message EmissionParamsV1 {
   uint32 relief_multiple = 7;
   // Days between the reward day and the day its rewards are minted.
   uint32 reward_delay_days = 8;
-  // Most the sealed overflow vault may spend per spend year.
+  // Most the sealed overflow vault may spend per spend year
+  // (OverflowVaultState.spend_year). The value in force when a payment is made
+  // applies.
   shared.v1.Amount overflow_annual_spend_cap = 9 [(gogoproto.nullable) = false];
   // Days a matured reward stays claimable before it moves to the vault.
   uint32 claim_expiry_days = 10;
@@ -53,7 +55,7 @@ message EmissionParamsV1 {
   uint32 outlier_payer_daily_samples = 16;
   // Largest share of a gateway's flow on one model a worker may earn emission
   // for, as a multiple of the worker's weight share, in basis points (10000 is
-  // one time). Zero disables the limit.
+  // one time). Zero disables the limit. See DayDispatchFlow.
   uint32 concentration_multiple_bps = 17;
   // Daily flow of one (gateway, model, worker) exempt from the limit.
   shared.v1.Amount concentration_exempt_amount = 18 [(gogoproto.nullable) = false];

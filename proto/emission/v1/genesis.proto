@@ -35,4 +35,14 @@ message GenesisState {
   OverflowVaultState overflow_vault = 16 [(gogoproto.nullable) = false];
   // Accepted BucketState.validator_floor that applies with next_params.
   shared.v1.Amount next_validator_floor = 17;
+  // Ascending by category.
+  repeated BuilderPayee builder_payees = 18 [(gogoproto.nullable) = false];
+  // Accepted whitelist entries that apply from their effective_day.
+  repeated WhitelistEntry pending_whitelist = 19 [(gogoproto.nullable) = false];
+  repeated RewardBalance reward_balances = 20 [(gogoproto.nullable) = false];
+  repeated RewardSweepState reward_sweeps = 21 [(gogoproto.nullable) = false];
+  repeated ValidatorDayReward validator_day_rewards = 22 [(gogoproto.nullable) = false];
+  repeated RewardClaimCursor reward_claim_cursors = 23 [(gogoproto.nullable) = false];
+  ValidatorCashPoolState validator_cash_pool = 24 [(gogoproto.nullable) = false];
+  repeated ValidatorCashBalance validator_cash_balances = 25 [(gogoproto.nullable) = false];
 }

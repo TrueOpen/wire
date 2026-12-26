@@ -59,7 +59,40 @@ message MsgAcceptBeneficiaryResponse {
   shared.v1.MutationStatusV1 status = 1;
 }
 
-// MsgClaimRewards pays the signer's matured rewards of every role.
+// MsgProposeBuilderPayee names the address that may take over the daily builder
+// payments of one category. It replaces an earlier pending proposal; the signer
+// keeps being paid until the new address accepts.
+message MsgProposeBuilderPayee {
+  option (cosmos.msg.v1.signer) = "payee_address";
+  option (amino.name) = "trueopen/x/emission/MsgProposeBuilderPayee";
+
+  string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  BuilderCategory category = 2;
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgProposeBuilderPayeeResponse reports the mutation.
+message MsgProposeBuilderPayeeResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgAcceptBuilderPayee is signed by the proposed address, which proves it is
+// controlled. Days that mature from then on are paid to it.
+message MsgAcceptBuilderPayee {
+  option (cosmos.msg.v1.signer) = "new_payee_address";
+  option (amino.name) = "trueopen/x/emission/MsgAcceptBuilderPayee";
+
+  string new_payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  BuilderCategory category = 2;
+}
+
+// MsgAcceptBuilderPayeeResponse reports the mutation.
+message MsgAcceptBuilderPayeeResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgClaimRewards pays the signer's matured rewards of every role, and the order
+// fee cash it can claim as a validator or a delegator.
 message MsgClaimRewards {
   option (cosmos.msg.v1.signer) = "claimer_address";
   option (amino.name) = "trueopen/x/emission/MsgClaimRewards";
@@ -70,12 +103,14 @@ message MsgClaimRewards {
 }
 
 // MsgClaimRewardsResponse returns what was paid. days_remaining is non-zero when
-// a further claim has more to pay.
+// a further claim has more to pay. amount includes cash_amount.
 message MsgClaimRewardsResponse {
   shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
   uint32 days_claimed = 2;
   uint32 days_remaining = 3;
   shared.v1.MutationStatusV1 status = 4;
+  // Part of amount that is order fee cash and was not minted.
+  shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
 }
 
 // MsgUpdateEmissionParams applies one governed EmissionParamsV1 update from the
@@ -102,8 +137,9 @@ message MsgUpdateEmissionParamsResponse {
   shared.v1.MutationStatusV1 status = 3;
 }
 
-// MsgSetWhitelistEntry adds or replaces the entry of one model profile. An entry
-// is turned off by its status, not deleted.
+// MsgSetWhitelistEntry adds or replaces the entry of one model profile from the
+// next UTC day. An entry is turned off by its status, not deleted. A second
+// message for the same profile on the same day replaces the waiting entry.
 message MsgSetWhitelistEntry {
   option (cosmos.msg.v1.signer) = "authority";
   option (amino.name) = "trueopen/x/emission/MsgSetWhitelistEntry";
@@ -118,6 +154,7 @@ message MsgSetWhitelistEntry {
 // MsgSetWhitelistEntryResponse reports the mutation.
 message MsgSetWhitelistEntryResponse {
   shared.v1.MutationStatusV1 status = 1;
+  uint64 effective_day = 2;
 }
 
 // MsgSetSubsidyPayer registers a payer whose orders earn no emission, or removes

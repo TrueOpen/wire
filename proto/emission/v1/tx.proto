@@ -17,7 +17,12 @@ service Msg {
   rpc ProposeBeneficiary(MsgProposeBeneficiary) returns (MsgProposeBeneficiaryResponse);
   // AcceptBeneficiary completes the change from the new address.
   rpc AcceptBeneficiary(MsgAcceptBeneficiary) returns (MsgAcceptBeneficiaryResponse);
-  // ClaimRewards pays the signer's matured rewards, oldest day first.
+  // ProposeBuilderPayee names a new payee of one builder category.
+  rpc ProposeBuilderPayee(MsgProposeBuilderPayee) returns (MsgProposeBuilderPayeeResponse);
+  // AcceptBuilderPayee completes the change from the new address.
+  rpc AcceptBuilderPayee(MsgAcceptBuilderPayee) returns (MsgAcceptBuilderPayeeResponse);
+  // ClaimRewards pays the signer's matured rewards, oldest day first, and its
+  // order fee cash.
   rpc ClaimRewards(MsgClaimRewards) returns (MsgClaimRewardsResponse);
   // UpdateEmissionParams applies one governed parameter version.
   rpc UpdateEmissionParams(MsgUpdateEmissionParams) returns (MsgUpdateEmissionParamsResponse);

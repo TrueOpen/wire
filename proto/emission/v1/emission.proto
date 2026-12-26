@@ -62,6 +62,29 @@ enum VestingCategory {
   VESTING_CATEGORY_INVESTOR = 2;
 }
 
+// BuilderCategory names a receiver of the builder part of a day.
+enum BuilderCategory {
+  // Never stored.
+  BUILDER_CATEGORY_UNSPECIFIED = 0;
+  // Team.
+  BUILDER_CATEGORY_TEAM = 1;
+  // Investors.
+  BUILDER_CATEGORY_INVESTOR = 2;
+  // Foundation.
+  BUILDER_CATEGORY_FOUNDATION = 3;
+}
+
+// RewardSweepKind names one of the two row by row passes over a day's rewards.
+enum RewardSweepKind {
+  // Never stored.
+  REWARD_SWEEP_KIND_UNSPECIFIED = 0;
+  // Turns matured rewards into stake where they replace bootstrap funds or the
+  // payee compounds them.
+  REWARD_SWEEP_KIND_MATURITY = 1;
+  // Moves unclaimed rewards past claim_expiry_days to the vault.
+  REWARD_SWEEP_KIND_EXPIRY = 2;
+}
+
 // WhitelistStatus tells whether orders of an entry may earn emission.
 enum WhitelistStatus {
   // Never stored.
@@ -113,6 +136,18 @@ message VestingGrant {
   shared.v1.Amount released = 9 [(gogoproto.nullable) = false];
 }
 
+// BuilderPayee is the account one builder category is paid to (key category).
+// InitGenesis requires exactly one row per category. A change takes two steps,
+// signed by the current and by the new payee; until it is accepted the current
+// payee is paid. It covers the builder part of the daily emission only, not the
+// vesting grants, which keep their own beneficiary.
+message BuilderPayee {
+  BuilderCategory category = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Empty when no change is pending.
+  string pending_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
 // BucketState is the water level carried between days.
 message BucketState {
   shared.v1.Amount water = 1 [(gogoproto.nullable) = false];
@@ -123,7 +158,9 @@ message BucketState {
   // Network-wide daily floor of the validator pool in the current period. It
   // decays with the standard amounts, also after governance replaced it.
   shared.v1.Amount validator_floor = 4 [(gogoproto.nullable) = false];
-  // UTC day the state was last advanced for.
+  // UTC day the state was last advanced for, that is the last closed day; one
+  // below genesis_day before the first day is closed. A settlement routine that
+  // numbers days from zero settles index day - genesis_day + 1 next.
   uint64 day = 5;
   uint64 genesis_day = 6;
 }
@@ -156,43 +193,76 @@ message DayRecord {
   shared.v1.Amount overflow = 18 [(gogoproto.nullable) = false];
   shared.v1.Amount overflow_builder_amount = 19 [(gogoproto.nullable) = false];
   shared.v1.Amount water_after = 20 [(gogoproto.nullable) = false];
-  // Sum of DayPayeeWeight.weight per pool. INFERENCE and CHECKER share one.
-  uint64 gpu_total_weight = 21;
+  // Sum of the VALIDATOR weights. The GPU node and gateway pools are divided
+  // over the models first, so their weights are in DayModelFlow.
   uint64 validator_total_weight = 22;
-  uint64 gateway_total_weight = 23;
-  // Order fees collected for validators on the day. They are paid with the
-  // validator pool but are not minted and not part of the identity.
+  // Order fees collected for validators on the day, for the record only. They are
+  // credited when each order settles (ValidatorCashPoolState), not with the
+  // validator pool, are not minted and are not part of the identity.
   shared.v1.Amount validator_cash_amount = 24 [(gogoproto.nullable) = false];
   uint64 closed_height = 25;
   uint64 matured_height = 26;
-  // Rounding remainder carried into the next day's GPU node pool.
+  // Rounding remainder of both division steps, carried into the next day's GPU
+  // node pool.
   shared.v1.Amount remainder_carried = 27 [(gogoproto.nullable) = false];
   // Failed settlement attempts of the day, and the reason of the last one.
   uint32 failed_attempts = 28;
   string last_failure_reason = 29;
+  reserved 21, 23;
+  reserved "gpu_total_weight", "gateway_total_weight";
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day
-// (key (day, model_id, profile_version)).
+// (key (day, model_id, profile_version)), and its part of the day's pools.
+//
+// The GPU node and gateway pools are divided in two steps when the day closes.
+// First over the models: gpu_amount = floor(DayRecord.gpu_amount *
+// counted_amount / DayRecord.qualified_flow), and gateway_amount likewise. Then
+// inside each model over its payees by weight (DayPayeeWeight). What a model
+// loses to a limit therefore never moves to another model and never stays with
+// the model's own payees: it is missing from qualified_flow, so it lowers the
+// day's pay and stays in the bucket.
 message DayModelFlow {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 profile_version = 3;
   // Flow that passed the per-order rules.
   shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
-  // Flow used for the day's pay; zero until the day is closed.
+  // Flow used for the day's pay; zero until the day is closed. It is the lower of
+  // amount - concentration_excluded_amount and floor(model_cap * 1000000 /
+  // emission_rate_ppm), and zero for the outcomes LOW_STAKE and FEW_ENTITIES,
+  // whose payees then get nothing for the day.
   shared.v1.Amount counted_amount = 5 [(gogoproto.nullable) = false];
   // Lowest values over the day's pool snapshots.
   shared.v1.Amount lowest_pool_stake = 6 [(gogoproto.nullable) = false];
   uint32 lowest_entity_count = 7;
   ModelDayOutcome outcome = 8;
   shared.v1.Amount model_cap = 9 [(gogoproto.nullable) = false];
+  // Sum of DayDispatchFlow.excluded_amount of the model.
+  shared.v1.Amount concentration_excluded_amount = 10 [(gogoproto.nullable) = false];
+  // The model's part of the GPU node pool and of the gateway pool.
+  shared.v1.Amount gpu_amount = 11 [(gogoproto.nullable) = false];
+  shared.v1.Amount gateway_amount = 12 [(gogoproto.nullable) = false];
+  // Sum of weight - excluded_weight over the model's rows. INFERENCE and CHECKER
+  // share the first.
+  uint64 gpu_total_weight = 13;
+  uint64 gateway_total_weight = 14;
+  // The WhitelistEntry limits the day was closed with.
+  shared.v1.Amount min_pool_stake = 15 [(gogoproto.nullable) = false];
+  uint32 min_entities = 16;
+  uint32 cap_multiplier_bps = 17;
 }
 
 // DayPayeeWeight is one payee's weight in a pool of one day (key (day,
 // model_id, profile_version, payee_address, role)). A VALIDATOR row has a zero
 // model_id and profile_version and its weight is the number of blocks signed;
-// every other weight is an amount in atomic units.
+// every other weight is an amount in atomic units: the inference fee, the check
+// fees received, or the flow dispatched.
+//
+// A GPU node or gateway row earns floor(amount * (weight - excluded_weight) /
+// total weight) of its model's amount and total in DayModelFlow; a VALIDATOR row
+// earns floor((validator_amount + validator_top_up) * weight /
+// validator_total_weight) of DayRecord.
 message DayPayeeWeight {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -203,10 +273,16 @@ message DayPayeeWeight {
   // Set when cheating is proven before the day matures. The part goes to the
   // vault and is not shared among the other payees.
   bool forfeited = 7;
+  // Part of weight above the concentration limit, taken out of the INFERENCE row
+  // of the worker and of the GATEWAY row; zero for the other roles.
+  uint64 excluded_weight = 8;
 }
 
 // DayDispatchFlow is the qualified flow one gateway dispatched to one worker
-// for one model on one day, read by the concentration limit.
+// for one model on one day, read by the concentration limit. When the day closes,
+// excluded_amount leaves the model's counted flow, the GATEWAY weight of
+// gateway_address, and, as ceil(excluded_amount * inference_amount / amount), the
+// INFERENCE weight of worker_address.
 message DayDispatchFlow {
   uint64 day = 1;
   string gateway_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -216,6 +292,110 @@ message DayDispatchFlow {
   shared.v1.Amount amount = 6 [(gogoproto.nullable) = false];
   // Part above the limit, which earns no emission.
   shared.v1.Amount excluded_amount = 7 [(gogoproto.nullable) = false];
+  // Inference fee part of amount.
+  shared.v1.Amount inference_amount = 8 [(gogoproto.nullable) = false];
+}
+
+// RewardBalance is the account of one minted reward after its day matured (key
+// (day, payee_address, role)); the rows of one payee in several models are added
+// up. It is written when the row is first touched, by the maturity sweep or by an
+// earlier claim, which then does the sweep's work for it. The order is fixed:
+// replace bootstrap funds, then compound, then claim. What can still be claimed
+// is amount - converted_amount - compounded_amount - claimed_amount -
+// expired_amount. The row stays until the day expired.
+//
+// Only minted rewards are booked here. Order fee cash takes no part in replacing
+// bootstrap funds or compounding; see ValidatorCashBalance. A DELEGATOR reward
+// has no row; see ValidatorDayReward and RewardClaimCursor.
+message RewardBalance {
+  uint64 day = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // Became real stake and sent the same amount of bootstrap funds back.
+  shared.v1.Amount converted_amount = 5 [(gogoproto.nullable) = false];
+  // Became real stake under the payee's auto-compound setting.
+  shared.v1.Amount compounded_amount = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount claimed_amount = 7 [(gogoproto.nullable) = false];
+  // Moved to the vault at expiry.
+  shared.v1.Amount expired_amount = 8 [(gogoproto.nullable) = false];
+}
+
+// RewardSweepState is the position of one sweep (key kind). Rows are handled by
+// day, then by payee address bytes, then by role, at most
+// max_reward_rows_per_block per block over both sweeps.
+message RewardSweepState {
+  RewardSweepKind kind = 1;
+  // Day being swept.
+  uint64 day = 2;
+  // Last handled row of the day; unset at its start.
+  string last_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole last_role = 4;
+}
+
+// ValidatorDayReward splits one validator's reward of one day between it and its
+// delegators (key (day, validator_address)). The row is opened when the
+// day starts with the values up to total_shares, which then stay fixed, so a
+// delegation counts from the next day on.
+//
+// Each of the two amounts R, minted and cash, is split the same way:
+//   gross     = floor(R * delegated_total / (self_stake + delegated_total))
+//   delegator = gross - ceil(gross * commission_bps / 10000)
+//   validator = R - delegator
+// and a delegator gets floor(delegator * shares / total_shares), with the shares
+// of its stakebook DelegationCheckpoint in force on the day.
+//
+// When double signing forfeits the day before it matures, the whole
+// minted_amount, the delegators' part included, goes to the vault; cash already
+// credited is not touched.
+message ValidatorDayReward {
+  uint64 day = 1;
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 commission_bps = 3;
+  // Own stake including bootstrap funds.
+  shared.v1.Amount self_stake = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegated_total = 5 [(gogoproto.nullable) = false];
+  // Canonical decimal integer.
+  string total_shares = 6;
+  // The validator's VALIDATOR reward of the day; zero until the day is closed.
+  shared.v1.Amount minted_amount = 7 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegator_minted = 8 [(gogoproto.nullable) = false];
+  // Order fee cash credited during the day; it grows while the day is open.
+  shared.v1.Amount cash_amount = 9 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegator_cash = 10 [(gogoproto.nullable) = false];
+  // Paid to delegators so far. The rest, rounding dust included, moves to the
+  // vault when the day expires.
+  shared.v1.Amount delegator_minted_claimed = 11 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegator_cash_claimed = 12 [(gogoproto.nullable) = false];
+  bool forfeited = 13;
+}
+
+// RewardClaimCursor is the next unpaid day of one delegator at one validator
+// (key (delegator_address, validator_address)). Cash is paid from the day after
+// it was earned and minted rewards only once they matured, so each has its own
+// day. The row starts at the effective day of the first delegation.
+message RewardClaimCursor {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 next_minted_day = 3;
+  uint64 next_cash_day = 4;
+}
+
+// ValidatorCashPoolState holds the validator fee of settled orders until the end
+// of the block. There it is divided equally among the validators whose signatures
+// the block carries and that meet the stake threshold; the remainder, or everything when there is
+// none, waits for the next block.
+message ValidatorCashPoolState {
+  shared.v1.Amount balance = 1 [(gogoproto.nullable) = false];
+}
+
+// ValidatorCashBalance is the order fee cash one validator can claim now (key
+// validator_address). It holds the validator's own part and does not expire; the
+// delegators' part is in ValidatorDayReward and can be claimed when the day is
+// closed.
+message ValidatorCashBalance {
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
 }
 
 // HistogramBucket counts the samples of one bucket.
@@ -261,6 +441,10 @@ message WhitelistEntry {
   // history.
   shared.v1.Amount reference_unit_price = 8 [(gogoproto.nullable) = false];
   uint64 reference_quantity = 9;
+  // First UTC day the entry applies to, set by the chain to the day after the
+  // message was executed. The entry it replaces stays in force until then, so
+  // orders that were final earlier on the day keep their rule. Zero in a message.
+  uint64 effective_day = 10;
 }
 
 // SubsidyPayer is a payer whose orders earn no emission, such as an account
@@ -274,8 +458,8 @@ message SubsidyPayer {
 // expired rewards.
 message OverflowVaultState {
   shared.v1.Amount balance = 1 [(gogoproto.nullable) = false];
-  // Year the spent amount belongs to, counted from the genesis day; the chain
-  // fixes the length of a year.
+  // Year the spent amount belongs to: floor((UTC day - genesis_day) / 365). The
+  // 365 days are a chain constant. An unused part of the cap is not carried over.
   uint32 spend_year = 2;
   shared.v1.Amount spent_in_year = 3 [(gogoproto.nullable) = false];
   shared.v1.Amount spent_total = 4 [(gogoproto.nullable) = false];

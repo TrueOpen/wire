@@ -75,6 +75,8 @@ message EventRewardClaimed {
   shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
   uint32 days_claimed = 3;
   string source_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Part of amount that is order fee cash.
+  shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
 }
 
 // EventVestingReleased is emitted once per successful vesting claim.
@@ -124,4 +126,34 @@ message EventEmissionParamsUpdated {
   uint64 old_version = 1;
   uint64 new_version = 2;
   uint64 effective_day = 3;
+}
+
+// EventBuilderPaid is emitted once per category when a day matures.
+message EventBuilderPaid {
+  uint64 day = 1;
+  BuilderCategory category = 2;
+  string payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+}
+
+// EventBuilderPayeeProposed is emitted when a new builder payee is named.
+message EventBuilderPayeeProposed {
+  BuilderCategory category = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventBuilderPayeeChanged is emitted when the new builder payee accepts.
+message EventBuilderPayeeChanged {
+  BuilderCategory category = 1;
+  string old_payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventValidatorCashCredited is emitted when a block's validator fees are
+// divided.
+message EventValidatorCashCredited {
+  uint64 day = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  uint32 validator_count = 3;
 }

@@ -10,8 +10,8 @@
       "path": "wallet_messages_amino_v1.json",
       "origin": "wire",
       "contract_section": "EIP-712 signing of the wallet messages of emission.v1",
-      "bytes": 11292,
-      "sha256": "5a72972612aaea8e73c998cb90558331f43d8772d3baed439478c3fd8b77be56"
+      "bytes": 15745,
+      "sha256": "29aee364f5f407c64601c382a63d6feefa5bbeb84b5e18be04310550aa529f96"
     }
   ]
 }

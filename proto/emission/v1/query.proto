@@ -41,6 +41,15 @@ service Query {
   rpc VestingGrants(QueryVestingGrantsRequest) returns (QueryVestingGrantsResponse) {
     option (google.api.http).get = "/TrueOpen/emission/v1/vesting_grants";
   }
+  // BuilderPayees returns the payees of the daily builder part.
+  rpc BuilderPayees(QueryBuilderPayeesRequest) returns (QueryBuilderPayeesResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/builder_payees";
+  }
+  // ValidatorDayReward returns how one validator's day is split with its
+  // delegators.
+  rpc ValidatorDayReward(QueryValidatorDayRewardRequest) returns (QueryValidatorDayRewardResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/day/{day}/validator/{validator_address}";
+  }
   // Whitelist returns the whitelist.
   rpc Whitelist(QueryWhitelistRequest) returns (QueryWhitelistResponse) {
     option (google.api.http).get = "/TrueOpen/emission/v1/whitelist";
@@ -64,6 +73,9 @@ message QueryParamsResponse {
   EmissionParamsMetaState meta = 2 [(gogoproto.nullable) = false];
   EmissionParamsV1 next_params = 3;
   EmissionParamsMetaState next_meta = 4;
+  // BucketState.validator_floor that applies with next_params; unset when the
+  // update leaves it as it is.
+  shared.v1.Amount next_validator_floor = 5;
 }
 
 // QuerySupplyRequest is the request for Query/Supply.
@@ -136,8 +148,12 @@ enum RewardState {
   REWARD_STATE_CLAIMABLE = 2;
   // The reward was forfeited.
   REWARD_STATE_FORFEITED = 3;
-  // The reward was converted into stake and replaced bootstrap funds.
+  // The whole reward became stake.
   REWARD_STATE_CONVERTED = 4;
+  // Everything that did not become stake was claimed.
+  REWARD_STATE_CLAIMED = 5;
+  // The unclaimed part moved to the vault.
+  REWARD_STATE_EXPIRED = 6;
 }
 
 // RewardRow is one address's reward of one day and role.
@@ -150,8 +166,14 @@ message RewardRow {
   uint64 mature_time = 5;
   // UNIX seconds an unclaimed reward expires at.
   uint64 expiry_time = 6;
-  // Part of amount paid from order fees instead of a mint.
+  // Order fee cash of the day for the VALIDATOR and DELEGATOR roles. It is not
+  // part of amount, does not wait for the maturity and never becomes stake.
   shared.v1.Amount cash_amount = 7 [(gogoproto.nullable) = false];
+  // Parts of amount that replaced bootstrap funds, that were compounded, and that
+  // were claimed.
+  shared.v1.Amount converted_amount = 8 [(gogoproto.nullable) = false];
+  shared.v1.Amount compounded_amount = 9 [(gogoproto.nullable) = false];
+  shared.v1.Amount claimed_amount = 10 [(gogoproto.nullable) = false];
 }
 
 // QueryRewardsRequest names one address.
@@ -171,6 +193,8 @@ message QueryRewardsResponse {
   uint64 next = 2;
   shared.v1.Amount total_claimable = 3 [(gogoproto.nullable) = false];
   shared.v1.Amount total_pending = 4 [(gogoproto.nullable) = false];
+  // Order fee cash that can be claimed now; not part of total_claimable.
+  shared.v1.Amount claimable_cash = 5 [(gogoproto.nullable) = false];
 }
 
 // QueryVestingGrantsRequest filters the grants.
@@ -199,6 +223,8 @@ message QueryWhitelistRequest {}
 // QueryWhitelistResponse lists the entries by model and profile version.
 message QueryWhitelistResponse {
   repeated WhitelistEntry entries = 1 [(gogoproto.nullable) = false];
+  // Entries that apply from their effective_day.
+  repeated WhitelistEntry pending = 2 [(gogoproto.nullable) = false];
 }
 
 // QuerySubsidyPayersRequest is the request for Query/SubsidyPayers.
@@ -207,4 +233,23 @@ message QuerySubsidyPayersRequest {}
 // QuerySubsidyPayersResponse lists the payers by address.
 message QuerySubsidyPayersResponse {
   repeated SubsidyPayer payers = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryBuilderPayeesRequest is the request for Query/BuilderPayees.
+message QueryBuilderPayeesRequest {}
+
+// QueryBuilderPayeesResponse lists the payees by category.
+message QueryBuilderPayeesResponse {
+  repeated BuilderPayee payees = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryValidatorDayRewardRequest names one validator and UTC day.
+message QueryValidatorDayRewardRequest {
+  uint64 day = 1;
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryValidatorDayRewardResponse returns the row.
+message QueryValidatorDayRewardResponse {
+  ValidatorDayReward reward = 1 [(gogoproto.nullable) = false];
 }
