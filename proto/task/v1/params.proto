@@ -548,8 +548,8 @@ message TaskFeeParamsV1 {
   //
   // Parts of the protocol fee, each a share of the net compute amount in basis
   // points: to the gateway that recorded the task, and to the validators' daily
-  // cash pool. The treasury receives the rest. Their sum must not exceed the
-  // in-quota fee rate.
+  // cash pool. The treasury receives the rest. Their sum must not exceed
+  // either protocol fee rate.
   uint32 gateway_fee_bps = 10;
   uint32 validator_fee_bps = 11;
   // Limits of one renewal group: seconds after the anchor task was recorded, and

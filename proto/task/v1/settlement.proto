@@ -202,8 +202,9 @@ message TaskGasReimbursementV1 {
 //   worker_gross        = worker_net = G - V
 //   protocol_fee        = floor(q * fee_in_quota_bps / 10000) +
 //                         floor((G - q) * fee_over_quota_bps / 10000)
-//   gateway_fee         = floor(G * gateway_fee_bps / 10000)
-//   validator_fee       = floor(G * validator_fee_bps / 10000)
+//   validator_fee       = min(floor(G * validator_fee_bps / 10000), protocol_fee)
+//   gateway_fee         = min(floor(G * gateway_fee_bps / 10000),
+//                             protocol_fee - validator_fee)
 //   treasury_fee        = protocol_fee - gateway_fee - validator_fee
 //   verify_pool_amount  = V - the gross of every verifier payout
 // worker_maintenance, maintenance_fee and every payout maintenance are zero, and
