@@ -193,7 +193,7 @@ message DayRecord {
   shared.v1.Amount overflow = 18 [(gogoproto.nullable) = false];
   shared.v1.Amount overflow_builder_amount = 19 [(gogoproto.nullable) = false];
   shared.v1.Amount water_after = 20 [(gogoproto.nullable) = false];
-  // Sum of the VALIDATOR weights. The GPU node and gateway pools are divided
+  // Sum of the VALIDATOR weights, in signed blocks. The GPU node and gateway pools are divided
   // over the models first, so their weights are in DayModelFlow.
   uint64 validator_total_weight = 22;
   // Order fees collected for validators on the day, for the record only. They are
@@ -210,6 +210,8 @@ message DayRecord {
   string last_failure_reason = 29;
   reserved 21, 23;
   reserved "gpu_total_weight", "gateway_total_weight";
+  // Sum of DayPayeeWeight.stake_weight, as a canonical decimal integer.
+  string validator_total_stake_weight = 30;
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day
@@ -219,9 +221,12 @@ message DayRecord {
 // First over the models: gpu_amount = floor(DayRecord.gpu_amount *
 // counted_amount / DayRecord.qualified_flow), and gateway_amount likewise. Then
 // inside each model over its payees by weight (DayPayeeWeight). What a model
-// loses to a limit therefore never moves to another model and never stays with
-// the model's own payees: it is missing from qualified_flow, so it lowers the
-// day's pay and stays in the bucket.
+// loses to a limit never stays with its own payees: it is missing from
+// qualified_flow. While the day's pay is below its largest allowed amount
+// (relief_multiple, or the water available), the pay is lower by that part, which
+// stays in the bucket. When the remaining flow still reaches that amount, the pay
+// does not change and the models share it in proportion to their counted flow, so
+// the part goes to them.
 message DayModelFlow {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -255,14 +260,14 @@ message DayModelFlow {
 
 // DayPayeeWeight is one payee's weight in a pool of one day (key (day,
 // model_id, profile_version, payee_address, role)). A VALIDATOR row has a zero
-// model_id and profile_version and its weight is the number of blocks signed;
-// every other weight is an amount in atomic units: the inference fee, the check
+// model_id and profile_version and its weight is the number of blocks signed
+// while eligible (see ValidatorDayReward); every other weight is an amount in atomic units: the inference fee, the check
 // fees received, or the flow dispatched.
 //
 // A GPU node or gateway row earns floor(amount * (weight - excluded_weight) /
-// total weight) of its model's amount and total in DayModelFlow; a VALIDATOR row
-// earns floor((validator_amount + validator_top_up) * weight /
-// validator_total_weight) of DayRecord.
+// total weight) of its model's amount and total in DayModelFlow. What a VALIDATOR
+// row earns is ValidatorDayReward.minted_amount, the validator's and its
+// delegators' parts together.
 message DayPayeeWeight {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -276,6 +281,10 @@ message DayPayeeWeight {
   // Part of weight above the concentration limit, taken out of the INFERENCE row
   // of the worker and of the GATEWAY row; zero for the other roles.
   uint64 excluded_weight = 8;
+  // weight * ValidatorDayReward.weighted_stake of a VALIDATOR row, as a canonical
+  // decimal integer because the product does not fit in 64 bits; empty for the
+  // other roles.
+  string stake_weight = 9;
 }
 
 // DayDispatchFlow is the qualified flow one gateway dispatched to one worker
@@ -303,6 +312,11 @@ message DayDispatchFlow {
 // replace bootstrap funds, then compound, then claim. What can still be claimed
 // is amount - converted_amount - compounded_amount - claimed_amount -
 // expired_amount. The row stays until the day expired.
+//
+// amount counts only what belongs to payee_address itself. For the VALIDATOR role
+// it is ValidatorDayReward.minted_amount - delegator_minted: the delegators' part
+// is paid through RewardClaimCursor and must not be paid here again. A forfeited
+// DayPayeeWeight row adds nothing to amount.
 //
 // Only minted rewards are booked here. Order fee cash takes no part in replacing
 // bootstrap funds or compounding; see ValidatorCashBalance. A DELEGATOR reward
@@ -333,21 +347,39 @@ message RewardSweepState {
   RewardRole last_role = 4;
 }
 
-// ValidatorDayReward splits one validator's reward of one day between it and its
-// delegators (key (day, validator_address)). The row is opened when the
-// day starts with the values up to total_shares, which then stay fixed, so a
-// delegation counts from the next day on.
+// ValidatorDayReward is one validator's reward of one day and its split with the
+// delegators (key (day, validator_address)). The row is opened when the day starts
+// with commission_bps, self_stake, delegated_total, total_shares and
+// weighted_stake, which then stay fixed, so a delegation counts from the next day
+// on. A validator is eligible for a block when it has the row and meets the stake
+// threshold; one that joins during the day earns from the next day.
 //
-// Each of the two amounts R, minted and cash, is split the same way:
+// Each of the two incomes P, the minted validator_amount + validator_top_up of the
+// day and the order fee cash, is divided in two parts:
+//   equal = floor(P * validator_equal_share_bps / 10000)
+//   stake = P - equal
+// The equal part is divided by blocks signed, so eligible validators that sign
+// alike get the same, and belongs to the validator alone. The stake part is
+// divided by blocks signed * weighted_stake, so accepting delegations raises a
+// validator's income instead of only sharing it out.
+//   minted_equal_amount = floor(equal * weight / validator_total_weight)
+//   minted_amount       = minted_equal_amount +
+//                         floor(stake * stake_weight / validator_total_stake_weight)
+// Cash is divided the same way per block among the signers (ValidatorCashPoolState).
+//
+// Delegators share in the stake part only. With R = minted_amount -
+// minted_equal_amount, and likewise for cash:
 //   gross     = floor(R * delegated_total / (self_stake + delegated_total))
 //   delegator = gross - ceil(gross * commission_bps / 10000)
-//   validator = R - delegator
-// and a delegator gets floor(delegator * shares / total_shares), with the shares
+// and the validator keeps everything else. delegator_cash is computed from the
+// running totals of the day and the difference is credited, not from each block
+// alone. A delegator gets floor(delegator * shares / total_shares), with the shares
 // of its stakebook DelegationCheckpoint in force on the day.
 //
-// When double signing forfeits the day before it matures, the whole
-// minted_amount, the delegators' part included, goes to the vault; cash already
-// credited is not touched.
+// When double signing forfeits the day before it matures, minted_amount -
+// delegator_minted goes to the vault. The delegators' part goes with it only when
+// forfeit_delegator_rewards was set in the day's DayRecord.params; otherwise they
+// claim it as usual. Cash already credited is not touched.
 message ValidatorDayReward {
   uint64 day = 1;
   string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -357,7 +389,8 @@ message ValidatorDayReward {
   shared.v1.Amount delegated_total = 5 [(gogoproto.nullable) = false];
   // Canonical decimal integer.
   string total_shares = 6;
-  // The validator's VALIDATOR reward of the day; zero until the day is closed.
+  // Minted reward of the validator and its delegators together; zero until the day
+  // is closed.
   shared.v1.Amount minted_amount = 7 [(gogoproto.nullable) = false];
   shared.v1.Amount delegator_minted = 8 [(gogoproto.nullable) = false];
   // Order fee cash credited during the day; it grows while the day is open.
@@ -368,6 +401,12 @@ message ValidatorDayReward {
   shared.v1.Amount delegator_minted_claimed = 11 [(gogoproto.nullable) = false];
   shared.v1.Amount delegator_cash_claimed = 12 [(gogoproto.nullable) = false];
   bool forfeited = 13;
+  // Stake the validator is weighted by: self_stake plus delegated_total, the latter
+  // counted up to the delegation cap.
+  shared.v1.Amount weighted_stake = 14 [(gogoproto.nullable) = false];
+  // Equal parts inside minted_amount and cash_amount.
+  shared.v1.Amount minted_equal_amount = 15 [(gogoproto.nullable) = false];
+  shared.v1.Amount cash_equal_amount = 16 [(gogoproto.nullable) = false];
 }
 
 // RewardClaimCursor is the next unpaid day of one delegator at one validator
@@ -382,9 +421,10 @@ message RewardClaimCursor {
 }
 
 // ValidatorCashPoolState holds the validator fee of settled orders until the end
-// of the block. There it is divided equally among the validators whose signatures
-// the block carries and that meet the stake threshold; the remainder, or everything when there is
-// none, waits for the next block.
+// of the block. There it is divided among the eligible validators whose signatures
+// the block carries: the equal part evenly, the rest by weighted_stake (see
+// ValidatorDayReward). The remainder, or everything when there is none, waits for
+// the next block.
 message ValidatorCashPoolState {
   shared.v1.Amount balance = 1 [(gogoproto.nullable) = false];
 }

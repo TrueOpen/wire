@@ -59,6 +59,19 @@ message EmissionParamsV1 {
   uint32 concentration_multiple_bps = 17;
   // Daily flow of one (gateway, model, worker) exempt from the limit.
   shared.v1.Amount concentration_exempt_amount = 18 [(gogoproto.nullable) = false];
+  // Part of the validators' minted reward and order fee cash that is divided evenly
+  // among eligible validators and not shared with delegators, in basis points; the
+  // rest follows the stake, delegations included. At most 10000. The economic model
+  // document sets the totals of both incomes but not this division. Intended
+  // genesis value 5000: it keeps an even base for running a node, the stated
+  // purpose of the daily floor, and still rewards a validator for the delegations
+  // it takes. It is a choice of this design, to be tuned by governance.
+  uint32 validator_equal_share_bps = 19;
+  // Whether double signing also forfeits the delegators' part of the minted reward
+  // of the day. Intended genesis value false: the economic model document takes the
+  // validator's own stake first and names no forfeit of delegator rewards. It does
+  // not change how delegated stake itself is slashed.
+  bool forfeit_delegator_rewards = 20;
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.
