@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 252643,
-      "sha256": "a13d737e46c757572a0ac232f47d477de9937c14e6b6ced953015c3d84afb4ae"
+      "bytes": 253674,
+      "sha256": "1b269d01e6a403ee0b7a266e29b0879b9b4ca7b775bb8069ccbbbc3053339e4b"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -601,6 +601,20 @@
       "contract_section": "P1 V1 IVC1 IVOP1V21 single-file anchor-opening.ivo binary header (worker_model model_id, 63-bit mod 2^63 seed wrap, fp32/bf16 tensor_dtype registration binding, step/z_final continuity, and blame attribution); docs/V1_AUDIT_MATERIAL.md",
       "bytes": 1118392,
       "sha256": "6f5d39e6ef6f580c397f808f9be5265e062c5e6fc2df1c62a20f790af9abf099"
+    },
+    {
+      "path": "hub/model_registration_deposit_amino_v1.json",
+      "origin": "wire",
+      "contract_section": "EIP-712 signing of MsgRefundModelRegistrationDeposit",
+      "bytes": 2815,
+      "sha256": "03d5e10cc940ee4b28be635dd60f863b2f54a3231bfe0281d06c8d98a243d3e7"
+    },
+    {
+      "path": "task/fee_rule_5_economics_v1.json",
+      "origin": "wire",
+      "contract_section": "Fee rule 5 admission maxima of a TaskOrderV3",
+      "bytes": 4912,
+      "sha256": "c10bc9e4be5c2c12ce9b740fbdd2379c03a8f31f5b537730ad19be748fd49b37"
     }
   ]
 }

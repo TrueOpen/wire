@@ -46,11 +46,25 @@ message EconomicsParamsV1 {
 
   // Unbonding time of a GPU node bond, in seconds. When positive it replaces
   // ServiceParamsV1.service_unbonding_period_blocks for new requests, so faster
-  // blocks do not shorten it.
+  // blocks do not shorten it: the chain writes UnbondingState.mature_time from it
+  // when the request is made.
   uint64 service_unbonding_seconds = 1;
   // Refundable deposit of a model registration. It is separate from
   // model_profile_registration_fee, which may be zero.
   shared.v1.Amount model_registration_deposit = 2 [(gogoproto.nullable) = false];
+  // Most MsgTreasurySpend may pay per spend year. A spend year is a chain
+  // constant of 365 UTC days counted from the genesis day, starting at year 0;
+  // an unused part is not carried over. The cap in force when the payment is
+  // made applies.
+  shared.v1.Amount treasury_annual_spend_cap = 3 [(gogoproto.nullable) = false];
+  // A proposal whose MsgTreasurySpend amounts add up to more than this needs the
+  // high vote tier. Zero puts every spend in the high tier.
+  shared.v1.Amount treasury_large_spend_amount = 4 [(gogoproto.nullable) = false];
+  // Least time a role fault receipt is kept, in seconds, next to
+  // ServiceParamsV1.record_retention_blocks: a receipt is pruned only when both
+  // have passed. It must be at least service_unbonding_seconds, so a bond cannot
+  // leave after the receipt a slash needs is gone.
+  uint64 role_fault_retention_seconds = 5;
 }
 
 // HubParamsMetaState is the authoritative Hub params version pointer. It is a

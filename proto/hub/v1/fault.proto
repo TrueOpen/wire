@@ -28,6 +28,10 @@ message RoleFaultState {
   optional bytes slash_summary_id = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 recorded_height = 10;
   RoleFaultStatus status = 11;
+  // UNIX seconds, the start of EconomicsParamsV1.role_fault_retention_seconds.
+  // Zero on a receipt written before that parameter was set; such a receipt is
+  // pruned by height alone.
+  uint64 recorded_time = 12;
 }
 
 // SlashSourceKind is the closed idempotency namespace for one unified service
@@ -78,7 +82,8 @@ enum SlashDestination {
 }
 
 // SlashSummaryState is the authoritative audit receipt for one execution of
-// the four-layer service slash waterfall. slash_summary_id is a Hash32 replay
+// the service slash waterfall: pending task earnings, active bond, unbonding
+// entries, claimable earnings and, last, bootstrap funds. slash_summary_id is a Hash32 replay
 // handle; source_kind/source_id/effect_index are the collection key.
 // SlashSummaryState defines the SlashSummaryState wire type.
 message SlashSummaryState {
@@ -102,6 +107,9 @@ message SlashSummaryState {
   uint32 unbonding_rows_visited = 16;
   uint64 applied_height = 17;
   uint64 bond_version = 18;
+  // Bootstrap funds taken as the last step. They are part of applied_amount but
+  // do not go to destination: they stay in the bootstrap pool account, frozen.
+  shared.v1.Amount bootstrap_debit = 19 [(gogoproto.nullable) = false];
 }
 
 // Jail and tombstone state are deliberately absent from this file. Jail is

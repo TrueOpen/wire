@@ -6,6 +6,7 @@ import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
+import "task/v1/fee_rule_5.proto";
 import "task/v1/result.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -306,7 +307,9 @@ enum SettlementItemKindV1 {
   SETTLEMENT_ITEM_KIND_V1_REFUND = 9;
   // Kinds 10-13 are fee rule 5 only. The gateway fee, to gateway_fee_payee.
   SETTLEMENT_ITEM_KIND_V1_GATEWAY_FEE = 10;
-  // The validator fee, sent to the validators' daily cash pool. No beneficiary.
+  // The validator fee, credited to the validators' cash pool of emission.v1 in
+  // the block the task settles; it does not wait for the daily rewards. No
+  // beneficiary.
   SETTLEMENT_ITEM_KIND_V1_VALIDATOR_FEE = 11;
   // The treasury part of the protocol fee. No beneficiary.
   SETTLEMENT_ITEM_KIND_V1_TREASURY_FEE = 12;
@@ -415,6 +418,12 @@ message TaskSettlementState {
   uint32 verify_share_bps = 50;
   shared.v1.Amount verify_pool_amount = 51 [(gogoproto.nullable) = false];
   string channel_address = 52 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Fee rule 5: what the task counted for emission before the daily model rules,
+  // and why a part or all of it did not. Both are fixed when the task is final,
+  // so a later whitelist change does not rewrite them. They are not part of the
+  // settlement plan and no hash covers them.
+  shared.v1.Amount emission_amount = 53 [(gogoproto.nullable) = false];
+  EmissionExclusionReasonV1 emission_exclusion_reason = 54;
 }
 
 // SettlementFactsRetainedState keeps the fixed audit inputs needed after

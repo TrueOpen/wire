@@ -18,9 +18,11 @@ enum DispatchBasisKindV1 {
   DISPATCH_BASIS_KIND_V1_UNSPECIFIED = 0;
   // By the verifiable draw of the dispatch record.
   DISPATCH_BASIS_KIND_V1_DRAWN = 1;
-  // By reference to an anchor task: same model, same worker, and itself drawn.
+  // By reference to an anchor task: itself drawn, and of the same payer, session,
+  // model, profile version and worker.
   DISPATCH_BASIS_KIND_V1_RENEWAL = 2;
-  // By the gateway, for example for cache affinity. The order settles as usual
+  // Kept with the worker of an earlier order, for example for cache affinity, and
+  // without a qualifying anchor. Never set in a message. The order settles as usual
   // and earns no emission.
   DISPATCH_BASIS_KIND_V1_COMMERCIAL = 3;
 }
@@ -36,7 +38,8 @@ enum EmissionExclusionReasonV1 {
   EMISSION_EXCLUSION_REASON_V1_NOT_PAID = 2;
   // The order was dispatched as COMMERCIAL.
   EMISSION_EXCLUSION_REASON_V1_COMMERCIAL = 3;
-  // The renewal group was over its time or amount limit.
+  // The renewal group was over its time or amount limit; for a renewal that
+  // crosses the amount limit, the part above it is excluded.
   EMISSION_EXCLUSION_REASON_V1_RENEWAL_LIMIT = 4;
   // The payer is a registered subsidy payer.
   EMISSION_EXCLUSION_REASON_V1_SUBSIDY_PAYER = 5;
@@ -45,12 +48,28 @@ enum EmissionExclusionReasonV1 {
 }
 
 // DispatchBasisV1 names how one order of a MsgRecordDispatch was dispatched. It
-// is outside the signed dispatch record, whose encoding does not change.
+// is outside the signed dispatch record, whose encoding does not change, so
+// nothing depends on it that the submitter could turn against the worker: the
+// chain derives the basis from the DispatchTicketV1, which the dispatching
+// gateway signed and the worker accepted.
+//
+//   - sticky_run_count 1: the draw chose the worker and the order is DRAWN. An
+//     entry for it is refused.
+//   - sticky_run_count above 1: the worker was kept from the order before, so the
+//     order is never DRAWN. It is the RENEWAL of the order at
+//     sticky_anchor_sequence of the same session when that order qualifies as its
+//     anchor. When it does not, the entry of this message may name another
+//     anchor; without a qualifying one the order is COMMERCIAL.
+//
+// The kind of an entry is therefore always RENEWAL: no submitter can declare an
+// order COMMERCIAL and so take its emission away. An anchor that does not qualify
+// never makes the record fail.
 message DispatchBasisV1 {
   bytes order_digest = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   DispatchBasisKindV1 kind = 2;
-  // The anchor task of a RENEWAL; empty otherwise. A renewal cannot be an
-  // anchor.
+  // The anchor task of a RENEWAL; empty otherwise. An anchor is DRAWN and has the
+  // payer, session, model, profile version and worker of this order. A renewal
+  // cannot be an anchor, and an order of another payer never is.
   bytes anchor_task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
@@ -65,17 +84,25 @@ message TaskDispatchBasisState {
   bool renewal_over_limit = 4;
 }
 
-// RenewalGroupState counts the renewals of one anchor task (key
-// anchor_task_id). The limits are TaskFeeParamsV1 fields 12-13.
+// RenewalGroupState counts one anchor task and its renewals (key
+// anchor_task_id). The limits are TaskFeeParamsV1 fields 12-13. A renewal must
+// match every identity field below; the payer and the session keep anyone from
+// renewing on a drawn order of somebody else.
 message RenewalGroupState {
   bytes anchor_task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // UNIX seconds the anchor task was recorded at.
   uint64 start_time = 4;
-  // Cumulative amount of the group's renewals.
+  // Cumulative net compute amount of the anchor task itself and its renewals. An
+  // order that is not final counts with its largest amount, so orders in flight
+  // cannot pass the limit together; finality replaces that by the actual amount.
   shared.v1.Amount used = 5 [(gogoproto.nullable) = false];
   uint32 renewal_count = 6;
+  // Payer, profile version and session of the anchor task.
+  string payer_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 profile_version = 8;
+  bytes session_id = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // ImmediatePaidState sums what one worker was paid at finality for one

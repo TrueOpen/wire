@@ -10,6 +10,7 @@ import "hub/v1/msg_identity.proto";
 import "hub/v1/msg_model_profile.proto";
 import "hub/v1/msg_registry.proto";
 import "hub/v1/msg_rewards.proto";
+import "hub/v1/msg_treasury.proto";
 import "hub/v1/msg_vrf.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
@@ -92,6 +93,13 @@ service Msg {
   // WithdrawModelSupport ends one model support declaration at once; the
   // operator or its current Cortex service address signs it (CHAINFIX1).
   rpc WithdrawModelSupport(MsgWithdrawModelSupport) returns (MsgWithdrawModelSupportResponse);
+  // RefundModelRegistrationDeposit pays a registration deposit back.
+  rpc RefundModelRegistrationDeposit(MsgRefundModelRegistrationDeposit) returns (MsgRefundModelRegistrationDepositResponse);
+  // TreasurySpend pays from the treasury; signed by the governance authority.
+  rpc TreasurySpend(MsgTreasurySpend) returns (MsgTreasurySpendResponse);
+  // ReplaceBuilderSet replaces the governed gateway list; signed by the
+  // governance authority.
+  rpc ReplaceBuilderSet(MsgReplaceBuilderSet) returns (MsgReplaceBuilderSetResponse);
 }
 
 // ExecuteTreasurySpendV1 deliberately has NO rpc here: the wire API

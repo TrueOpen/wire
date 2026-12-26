@@ -109,6 +109,9 @@ message MsgBeginServiceUnstakeResponse {
   uint64 mature_height = 2;
   shared.v1.Amount remaining_active_bond = 3 [(gogoproto.nullable) = false];
   shared.v1.MutationStatusV1 status = 4;
+  // UNIX seconds the entry matures at; zero when it matures by mature_height,
+  // which is zero otherwise.
+  uint64 mature_time = 5;
 }
 
 // UnbondingLocatorV1 selects unbondings by ID or bounded batch (9.6b).

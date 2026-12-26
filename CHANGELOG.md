@@ -13,13 +13,30 @@
 - `SettlementPlanV1` fields 29-42, `TaskSettlementState` fields 39-52 and
   `SettlementItemKindV1` 10-13. A fee rule 5 plan commits under the new domain
   `TRUEOPEN_SETTLEMENT_PLAN_V3`, over fields 1-19 and 29-42.
-- `MsgRecordDispatch.dispatch_bases` marks an order as drawn, as the renewal of
-  an anchor task, or as commercial. The signed order and dispatch record formats
+- An order counts as drawn, as the renewal of an anchor task, or as commercial.
+  The chain derives this from the signed dispatch ticket;
+  `MsgRecordDispatch.dispatch_bases` only names another anchor for a renewal and
+  cannot make an order commercial. The signed order and dispatch record formats
   do not change.
+- A renewal group is bound to the payer, session, model profile and worker of its
+  anchor (`RenewalGroupState` 7-9) and its limit includes the anchor order.
+- `TaskSettlementState` fields 53-54 keep the emission amount and the reason an
+  order was excluded.
+- The admission amounts of fee rule 5 are documented at `TaskOrderV3`, with `testdata/v1/task/fee_rule_5_economics_v1.json`.
 - `task/v1/fee_rule_5.proto`: renewal groups, amounts paid at finality,
   `EventImmediatePaid`, `EventImmediateClawedBack` and `Query/TaskFeeBreakdown`.
 - `HubParamsV2.economics` (18), framed from schema version 4: unbonding time in
-  seconds and the refundable model registration deposit.
+  seconds, the refundable model registration deposit, the yearly treasury cap, the
+  large spend line and the time role fault receipts are kept.
+- Service unbonding by time: `UnbondingState.mature_time` (9), also in the
+  response and the event. `RoleFaultState.recorded_time` (12).
+- `ServiceBondState.bond_floor_snapshots` (25): a raised bond floor does not reach
+  operators that joined earlier.
+- `ModelState` fields 17-18 and `MsgRefundModelRegistrationDeposit`.
+- `SlashSummaryState.bootstrap_debit` (19).
+- `MsgTreasurySpend` and `MsgReplaceBuilderSet`: governance messages that do not
+  depend on the proposal and so can wait in a timelock. From schema version 4 on
+  they replace `ExecuteTreasurySpendV1` and `ReplaceBuilderSetV1`.
 - Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
   `hub_params_v2_economics`. Existing vectors are unchanged.
 

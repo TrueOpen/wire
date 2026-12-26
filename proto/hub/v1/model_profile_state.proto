@@ -65,6 +65,16 @@ enum ProfileStatusSource {
   PROFILE_STATUS_SOURCE_EMERGENCY = 3;
 }
 
+// ModelRegistrationDepositStatus is the lifecycle of one registration deposit.
+enum ModelRegistrationDepositStatus {
+  // The model was registered without a deposit.
+  MODEL_REGISTRATION_DEPOSIT_STATUS_UNSPECIFIED = 0;
+  // Held by the Hub, apart from the treasury.
+  MODEL_REGISTRATION_DEPOSIT_STATUS_HELD = 1;
+  // Paid back to the proposer. Terminal.
+  MODEL_REGISTRATION_DEPOSIT_STATUS_REFUNDED = 2;
+}
+
 // ModelState is one registered model primary row.
 message ModelState {
   reserved 4;
@@ -88,6 +98,11 @@ message ModelState {
   uint64 pending_effective_height = 14;
   string provider = 15;
   string repo_id = 16;
+  // Deposit proposer_address paid at registration. It keeps the amount paid, so
+  // a later change of EconomicsParamsV1.model_registration_deposit does not
+  // change the refund.
+  shared.v1.Amount registration_deposit = 17 [(gogoproto.nullable) = false];
+  ModelRegistrationDepositStatus registration_deposit_status = 18;
 }
 
 // ProfileState is one registered model profile primary row.

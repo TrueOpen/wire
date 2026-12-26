@@ -124,6 +124,9 @@ message CurrentBuilderSetState {
 }
 
 // BuilderSetPendingReplacementState is the sole future-effective replacement.
+//
+// A replacement accepted from MsgReplaceBuilderSet has a zero proposal_id and
+// action_digest, and the BuilderSetState it becomes has no source_proposal_id.
 message BuilderSetPendingReplacementState {
   uint64 proposal_id = 1;
   bytes action_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -212,7 +215,8 @@ message BuilderFaultPruneIndex {
   bytes fault_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
-// ReplaceBuilderSetV1 is an internal x/gov action, not a public Tx Msg.
+// ReplaceBuilderSetV1 is an internal x/gov action, not a public Tx Msg. From Hub
+// parameter schema version 4 on it is refused; MsgReplaceBuilderSet replaces it.
 message ReplaceBuilderSetV1 {
   uint64 proposal_id = 1;
   uint64 expected_current_version = 2;
