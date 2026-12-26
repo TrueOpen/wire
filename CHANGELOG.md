@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Time limit for a failing Hub end-block step (`hub.v1`)
+
+- `HubParamsV2.max_end_block_step_failure_seconds` (19): how long one Hub
+  end-block step may fail in every block before the chain stops. Zero keeps the
+  older rule of 100 blocks in a row, whose length in time depends on the block
+  interval. Allowed and framed from schema version 4 on, like `economics`: bodies
+  below version 4 keep their commitment, and the unreleased vector
+  `hub_params_v2_economics` changes.
+
 ### Fee rule 5: protocol fee on top, by channel quota (`task.v1`, `hub.v1`)
 
 - `TaskFeeParamsV1` fields 10-15: gateway and validator parts of the protocol

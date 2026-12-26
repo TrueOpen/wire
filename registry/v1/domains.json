@@ -1613,7 +1613,7 @@
       "event": "110 hub_params_updated field 3",
       "query": "hub.v1.Query/Params",
       "contract_section": "Public wire domain TRUEOPEN_HUB_PARAMS_V2",
-      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames field 18 (economics); a body below 4 omits it and keeps its published commitment.",
+      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment.",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
       "supersedes": {
         "domain": "TRUEOPEN_HUB_PARAMS_V1",
