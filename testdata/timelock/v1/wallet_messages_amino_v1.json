@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/timelock/MsgCancelTimelocked\",\"value\":{\"canceller_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"operation_id\":\"7\",\"reason\":\"wrong recipient\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCancelTimelocked msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCancelTimelocked(TypeValue value,string type)TypeValue(string reason,string operation_id,string canceller_address)",
+      "hash_struct": "31684497ef6b6506d533230327220dcfdc14fb1ddc3ada4784b32aba65493459",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/timelock/MsgCancelTimelocked",
+          "value": {
+            "canceller_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "operation_id": "7",
+            "reason": "wrong recipient"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/timelock.v1.MsgCancelTimelocked",
+      "name": "cancel_timelocked",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "697d83e45b43fe658ea548976ca86ac7fde8c4b7611622a9d8529c33f224542c",
+      "signature_65": "82c4b9bfaeff1dfbcff4aaba9d8985c33b5ecb8eddac95f80ab2d978e2bb6b4854f7a36f03cac6aa7ac6d36d037a5c3c1e7135016d9ad9ae73883cce3b3afbac1b",
+      "signing_digest": "82ff2e68ba0e0790956e9277d967e5a8c242cc9d9de53a79a7a24f433c9b50db"
+    }
+  ],
+  "notes": [
+    "One case per message a wallet signs. canonical_amino_json is the SIGN_MODE_LEGACY_AMINO_JSON sign doc; message and encode_type are its EIP-712 projection, with msgs[0] as msg0.",
+    "A field at its zero value is omitted from the sign doc and from the type. uint32 fields and enums are JSON numbers and typed int64; uint64 fields are strings.",
+    "The key is 32 bytes of 0x01. Values are conformance examples, not network parameters."
+  ],
+  "schema": "trueopen-wallet-messages-amino-v1"
+}

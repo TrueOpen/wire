@@ -6,14 +6,14 @@ import "timelock/v1/msg.proto";
 
 option go_package = "github.com/TrueOpen/node/x/timelock/types";
 
-// Msg defines the timelock transactions. Every signer is the governance
-// authority, so a wallet never signs them directly.
+// Msg defines the timelock transactions. The governance authority signs all of
+// them except CancelTimelocked.
 service Msg {
   option (cosmos.msg.v1.service) = true;
 
   // QueueTimelocked queues messages for execution after the delay.
   rpc QueueTimelocked(MsgQueueTimelocked) returns (MsgQueueTimelockedResponse);
-  // CancelTimelocked cancels one queued operation.
+  // CancelTimelocked cancels one queued operation; signed by the canceller.
   rpc CancelTimelocked(MsgCancelTimelocked) returns (MsgCancelTimelockedResponse);
   // UpdateTimelockParams applies one governed parameter version.
   rpc UpdateTimelockParams(MsgUpdateTimelockParams) returns (MsgUpdateTimelockParamsResponse);
