@@ -442,6 +442,28 @@
       "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, the signer's current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
     },
     {
+      "domain": "TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "builder_operator_address",
+        "source_operator_address",
+        "issued_unix_ms",
+        "service_authorization_nonce"
+      ],
+      "producer": "Task Builder current Builder service key",
+      "consumers": "Task Builder (Nexus AuditReplicaService)",
+      "store": "not persisted (off-chain request authentication)",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, that source_operator_address is itself, that the signer is a selected Task Builder of the task with a current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
+    },
+    {
       "domain": "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
       "framing": "H_FIELDS_V1",
       "fields": [

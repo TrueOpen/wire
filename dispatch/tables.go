@@ -24,6 +24,16 @@ var protoTables = map[string]messageSpec{
 		7: {name: "service_authorization_nonce", kind: kindVarint},
 		8: {name: "service_signature", kind: kindBytes},
 	},
+	"nexus.v1.AuditReplicaRequestV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "task_id", kind: kindBytes, hash: true},
+		4: {name: "builder_operator_address", kind: kindString, address: true},
+		5: {name: "source_operator_address", kind: kindString, address: true},
+		6: {name: "issued_unix_ms", kind: kindVarint},
+		7: {name: "service_authorization_nonce", kind: kindVarint},
+		8: {name: "service_signature", kind: kindBytes},
+	},
 	"nexus.v1.AuditUploadConfirmRequestV1": {
 		1:  {name: "schema_version", kind: kindVarint, bits: 32},
 		2:  {name: "chain_id", kind: kindString},
@@ -613,6 +623,7 @@ var protoTables = map[string]messageSpec{
 var signingDomains = map[string]string{
 	"cortex.v1.FetchAuditKeyRequestV1":       "TRUEOPEN_C4_FETCH_KEY_REQUEST_V1",
 	"nexus.v1.AuditDownloadRequestV1":        "TRUEOPEN_C4_DOWNLOAD_REQUEST_V1",
+	"nexus.v1.AuditReplicaRequestV1":         "TRUEOPEN_C4_REPLICA_REQUEST_V1",
 	"nexus.v1.AuditUploadConfirmRequestV1":   "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
 	"nexus.v1.AuditUploadTicketRequestV1":    "TRUEOPEN_C4_UPLOAD_TICKET_REQUEST_V1",
 	"nexus.v1.SyncRequest":                   "TRUEOPEN_NEXUS_BUILDER_SYNC_V1",
