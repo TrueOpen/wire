@@ -1,0 +1,61 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/protobuf/any.proto";
+import "shared/v1/common.proto";
+import "timelock/v1/timelock.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// MsgQueueTimelocked wraps the messages of a proposal that must wait after it
+// passes. A nested MsgQueueTimelocked is rejected.
+message MsgQueueTimelocked {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/timelock/MsgQueueTimelocked";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  repeated google.protobuf.Any messages = 2;
+}
+
+// MsgQueueTimelockedResponse returns the operation and its execution time.
+message MsgQueueTimelockedResponse {
+  uint64 operation_id = 1;
+  uint64 executable_time = 2;
+}
+
+// MsgCancelTimelocked cancels an operation that is still queued.
+message MsgCancelTimelocked {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/timelock/MsgCancelTimelocked";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 operation_id = 2;
+}
+
+// MsgCancelTimelockedResponse reports the mutation.
+message MsgCancelTimelockedResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgUpdateTimelockParams applies one governed TimelockParamsV1 update.
+message MsgUpdateTimelockParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/timelock/MsgUpdateTimelockParams";
+
+  uint64 expected_version = 1;
+  TimelockParamsV1 params = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgUpdateTimelockParamsResponse returns the committed version.
+message MsgUpdateTimelockParamsResponse {
+  uint64 new_version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
