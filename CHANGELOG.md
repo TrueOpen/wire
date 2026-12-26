@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fee rule 5: protocol fee on top, by channel quota (`task.v1`, `hub.v1`)
+
+- `TaskFeeParamsV1` fields 10-15: gateway and validator parts of the protocol
+  fee, renewal group limits, immediate settlement switch and exposure limit. A
+  fee rule 2 body still frames fields 1-7 and a fee rule 3 body fields 1-9, so
+  every published commitment keeps its value. Version 4 is not used.
+- `TaskBudgetState` fields 25-32 freeze both protocol fee rates, the two parts,
+  the channel, the quota day and the reserved quota at admission.
+- `SettlementPlanV1` fields 29-42, `TaskSettlementState` fields 39-52 and
+  `SettlementItemKindV1` 10-13. A fee rule 5 plan commits under the new domain
+  `TRUEOPEN_SETTLEMENT_PLAN_V3`, over fields 1-19 and 29-42.
+- `MsgRecordDispatch.dispatch_bases` marks an order as drawn, as the renewal of
+  an anchor task, or as commercial. The signed order and dispatch record formats
+  do not change.
+- `task/v1/fee_rule_5.proto`: renewal groups, amounts paid at finality,
+  `EventImmediatePaid`, `EventImmediateClawedBack` and `Query/TaskFeeBreakdown`.
+- `HubParamsV2.economics` (18), framed from schema version 4: unbonding time in
+  seconds and the refundable model registration deposit.
+- Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
+  `hub_params_v2_economics`. Existing vectors are unchanged.
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,

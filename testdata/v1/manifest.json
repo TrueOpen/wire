@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 166656,
-      "sha256": "d6176862e92307639e3adeb34ca9e2ba1ef5ffbda2944ea368974e0361081625"
+      "bytes": 252643,
+      "sha256": "a13d737e46c757572a0ac232f47d477de9937c14e6b6ced953015c3d84afb4ae"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -278,8 +278,8 @@
       "path": "task/round_settlement_v1.json",
       "origin": "wire",
       "contract_section": "Public wire conformance vectors for task/round_settlement_v1.json",
-      "bytes": 141026,
-      "sha256": "e2848aa446c6cb56104cec59c4889f1b4655e54c90a89c6dacb493f93acc1585"
+      "bytes": 190111,
+      "sha256": "86697c25da6013c1229397f2572e0d43e99ce25150323aaa969ff887a71a8d1d"
     },
     {
       "path": "task/revenue_split_v1.json",

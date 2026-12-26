@@ -10,6 +10,11 @@ import "shared/v1/rest_encoding.proto";
 option go_package = "github.com/TrueOpen/node/x/hub/types";
 
 // HubParamsV2 is the single Hub parameter root.
+//
+// The TRUEOPEN_HUB_PARAMS_V2 frame depends on schema_version: a body below
+// version 4 frames fields 1-17 and leaves economics unset, so a parameter row
+// published before the field existed keeps its commitment; a version 4 body
+// frames fields 1-18.
 message HubParamsV2 {
   option (amino.name) = "trueopen/x/hub/HubParamsV2";
   option (gogoproto.equal) = true;
@@ -31,6 +36,21 @@ message HubParamsV2 {
   BridgeParamsV1 bridge = 15 [(gogoproto.nullable) = false];
   ModelParamsV1 model = 16 [(gogoproto.nullable) = false];
   DispatchWeightParamsV1 dispatch_weight = 17 [(gogoproto.nullable) = false];
+  // Present exactly when schema_version is 4 or higher.
+  EconomicsParamsV1 economics = 18;
+}
+
+// EconomicsParamsV1 groups the Hub side of the TO1 economic model.
+message EconomicsParamsV1 {
+  option (gogoproto.equal) = true;
+
+  // Unbonding time of a GPU node bond, in seconds. When positive it replaces
+  // ServiceParamsV1.service_unbonding_period_blocks for new requests, so faster
+  // blocks do not shorten it.
+  uint64 service_unbonding_seconds = 1;
+  // Refundable deposit of a model registration. It is separate from
+  // model_profile_registration_fee, which may be zero.
+  shared.v1.Amount model_registration_deposit = 2 [(gogoproto.nullable) = false];
 }
 
 // HubParamsMetaState is the authoritative Hub params version pointer. It is a

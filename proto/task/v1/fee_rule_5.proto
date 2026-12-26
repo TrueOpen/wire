@@ -1,0 +1,156 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// Fee rule 5 state: how an order was dispatched, whether it may earn emission,
+// and what a worker was paid before its batch settled. Every row below stays
+// absent on a chain whose fee rule is not 5.
+
+// DispatchBasisKindV1 tells how the worker of an order was chosen.
+enum DispatchBasisKindV1 {
+  // Unset; rejected in a message.
+  DISPATCH_BASIS_KIND_V1_UNSPECIFIED = 0;
+  // By the verifiable draw of the dispatch record.
+  DISPATCH_BASIS_KIND_V1_DRAWN = 1;
+  // By reference to an anchor task: same model, same worker, and itself drawn.
+  DISPATCH_BASIS_KIND_V1_RENEWAL = 2;
+  // By the gateway, for example for cache affinity. The order settles as usual
+  // and earns no emission.
+  DISPATCH_BASIS_KIND_V1_COMMERCIAL = 3;
+}
+
+// EmissionExclusionReasonV1 tells why an order, or a part of it, earns no
+// emission.
+enum EmissionExclusionReasonV1 {
+  // Nothing is excluded, or the order is not final.
+  EMISSION_EXCLUSION_REASON_V1_UNSPECIFIED = 0;
+  // The model profile is not on the whitelist, or not in its standard form.
+  EMISSION_EXCLUSION_REASON_V1_NOT_WHITELISTED = 1;
+  // The order did not end with a payment.
+  EMISSION_EXCLUSION_REASON_V1_NOT_PAID = 2;
+  // The order was dispatched as COMMERCIAL.
+  EMISSION_EXCLUSION_REASON_V1_COMMERCIAL = 3;
+  // The renewal group was over its time or amount limit.
+  EMISSION_EXCLUSION_REASON_V1_RENEWAL_LIMIT = 4;
+  // The payer is a registered subsidy payer.
+  EMISSION_EXCLUSION_REASON_V1_SUBSIDY_PAYER = 5;
+  // The part above the per-order limit is excluded.
+  EMISSION_EXCLUSION_REASON_V1_ORDER_LIMIT = 6;
+}
+
+// DispatchBasisV1 names how one order of a MsgRecordDispatch was dispatched. It
+// is outside the signed dispatch record, whose encoding does not change.
+message DispatchBasisV1 {
+  bytes order_digest = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  DispatchBasisKindV1 kind = 2;
+  // The anchor task of a RENEWAL; empty otherwise. A renewal cannot be an
+  // anchor.
+  bytes anchor_task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// TaskDispatchBasisState is the dispatch basis of one admitted task (key
+// task_id).
+message TaskDispatchBasisState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  DispatchBasisKindV1 kind = 2;
+  bytes anchor_task_id_or_zero32 = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Set when the renewal was over a limit of its group at admission. The order
+  // settles as usual and earns no emission.
+  bool renewal_over_limit = 4;
+}
+
+// RenewalGroupState counts the renewals of one anchor task (key
+// anchor_task_id). The limits are TaskFeeParamsV1 fields 12-13.
+message RenewalGroupState {
+  bytes anchor_task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // UNIX seconds the anchor task was recorded at.
+  uint64 start_time = 4;
+  // Cumulative amount of the group's renewals.
+  shared.v1.Amount used = 5 [(gogoproto.nullable) = false];
+  uint32 renewal_count = 6;
+}
+
+// ImmediatePaidState sums what one worker was paid at finality for one
+// settlement period (key (worker_address, period)). It is removed when the
+// period's publication window ends.
+message ImmediatePaidState {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // Part taken back from the worker's bond after the batch was forfeited.
+  shared.v1.Amount clawed_back = 4 [(gogoproto.nullable) = false];
+}
+
+// FeeRule5GenesisState carries the fee rule 5 stores.
+message FeeRule5GenesisState {
+  repeated TaskDispatchBasisState dispatch_bases = 1 [(gogoproto.nullable) = false];
+  repeated RenewalGroupState renewal_groups = 2 [(gogoproto.nullable) = false];
+  repeated ImmediatePaidState immediate_paid = 3 [(gogoproto.nullable) = false];
+}
+
+// EventImmediatePaid is emitted when a task is paid at finality instead of with
+// its batch.
+message EventImmediatePaid {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // Account the amount was paid from.
+  string source_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventImmediateClawedBack is emitted when the batch of a period is forfeited
+// and the part already paid is taken from the worker's bond.
+message EventImmediateClawedBack {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  string source_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string destination_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryTaskFeeBreakdownRequest names one task.
+message QueryTaskFeeBreakdownRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryTaskFeeBreakdownResponse returns the fees of one fee rule 5 task. Until
+// the task is settled the amounts are the upper bounds reserved at admission.
+message QueryTaskFeeBreakdownResponse {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bool settled = 2;
+  // The rates frozen at admission.
+  uint32 fee_in_quota_bps = 3;
+  uint32 fee_over_quota_bps = 4;
+  uint32 gateway_fee_bps = 5;
+  uint32 validator_fee_bps = 6;
+  uint32 verify_share_bps = 7;
+  // Net compute amount, its part inside the channel quota and the rest.
+  shared.v1.Amount compute_amount = 8 [(gogoproto.nullable) = false];
+  shared.v1.Amount in_quota_amount = 9 [(gogoproto.nullable) = false];
+  shared.v1.Amount over_quota_amount = 10 [(gogoproto.nullable) = false];
+  shared.v1.Amount inference_amount = 11 [(gogoproto.nullable) = false];
+  shared.v1.Amount verify_amount = 12 [(gogoproto.nullable) = false];
+  // The protocol fee and its three parts.
+  shared.v1.Amount protocol_fee = 13 [(gogoproto.nullable) = false];
+  shared.v1.Amount treasury_fee = 14 [(gogoproto.nullable) = false];
+  shared.v1.Amount gateway_fee = 15 [(gogoproto.nullable) = false];
+  shared.v1.Amount validator_fee = 16 [(gogoproto.nullable) = false];
+  shared.v1.Amount refund_amount = 17 [(gogoproto.nullable) = false];
+  // Channel the payer belonged to at admission; empty for none.
+  string channel_address = 18 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // UTC day the quota was taken from.
+  uint64 quota_day = 19;
+  DispatchBasisKindV1 dispatch_basis = 20;
+  // Amount counted for emission before the daily model rules; zero until final.
+  shared.v1.Amount emission_amount = 21 [(gogoproto.nullable) = false];
+  EmissionExclusionReasonV1 emission_exclusion_reason = 22;
+}
