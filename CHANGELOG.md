@@ -2,15 +2,14 @@
 
 ## Unreleased
 
-### Parameters for audit material never submitted
+### Parameters for the submission of audit material
 
 - `VerificationParamsV1` 193-198: `late_unsubmitted_rule`,
   `late_unsubmitted_slash_tier2_bps`, `late_unsubmitted_tombstone_count`,
   `late_unsubmitted_forfeit_batch`, `late_unsubmitted_jail_blocks`,
-  `late_submission_slash_bps`. Rule 0 keeps
-  the behaviour of v0.7.0; under rule 1 every consequence is a parameter and may
-  be zero. The fields enter the params hash only when one of them is set, so
-  existing parameter commitments do not change.
+  `late_submission_slash_bps`. Rule 0 keeps the behaviour of v0.7.0; rule 1
+  takes the values from the parameters. The fields enter the params hash only
+  when one of them is set, so existing parameter commitments do not change.
 - `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
 
 ## v0.7.0
