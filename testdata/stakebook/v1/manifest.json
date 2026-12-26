@@ -1,0 +1,17 @@
+{
+  "schema": "trueopen-wire-fixture-manifest-v1",
+  "status": "authoritative",
+  "notes": [
+    "Vectors of stakebook.v1, which releases withhold. tools/verify-stakebook checks them.",
+    "Every file is authored in this repository."
+  ],
+  "files": [
+    {
+      "path": "wallet_messages_amino_v1.json",
+      "origin": "wire",
+      "contract_section": "EIP-712 signing of the wallet messages of stakebook.v1",
+      "bytes": 33193,
+      "sha256": "aa7cc66c1ecd53406901a9efd6b87d37c3b2b49bc2deaa229d735d01d2339a57"
+    }
+  ]
+}

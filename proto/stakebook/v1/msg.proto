@@ -1,0 +1,301 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
+import "stakebook/v1/params.proto";
+import "stakebook/v1/stakebook.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// MsgDepositRealStake posts the signer's own TO1 for one role. When the holder
+// has bootstrap funds in that role, the same amount of them returns to the pool.
+message MsgDepositRealStake {
+  option (cosmos.msg.v1.signer) = "depositor_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgDepositRealStake";
+
+  string depositor_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // Channel that receives the stake; allowed only for the CHANNEL role. Empty
+  // means the signer.
+  string beneficiary_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgDepositRealStakeResponse returns the holder's stake after the deposit.
+message MsgDepositRealStakeResponse {
+  shared.v1.Amount real = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap_replaced = 3 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 4;
+}
+
+// MsgRequestUnbond starts the unbonding of real stake. The quota and voting
+// power of the amount end at once. The GPU role is rejected: that stake is
+// released with the hub module's own messages.
+message MsgRequestUnbond {
+  option (cosmos.msg.v1.signer) = "owner_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgRequestUnbond";
+
+  string owner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgRequestUnbondResponse returns the entry and the time it matures.
+message MsgRequestUnbondResponse {
+  uint64 unbonding_id = 1;
+  uint64 mature_time = 2;
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgWithdrawUnbonded pays the signer's matured entries, delegations included.
+message MsgWithdrawUnbonded {
+  option (cosmos.msg.v1.signer) = "owner_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgWithdrawUnbonded";
+
+  string owner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgWithdrawUnbondedResponse returns the paid amount.
+message MsgWithdrawUnbondedResponse {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  uint32 entries = 2;
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgProposePayer is signed by the channel. Nothing changes until the payer
+// accepts.
+message MsgProposePayer {
+  option (cosmos.msg.v1.signer) = "channel_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgProposePayer";
+
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgProposePayerResponse reports the mutation.
+message MsgProposePayerResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgAcceptPayer is signed by the payer. A payer that changes channels uses the
+// new quota from the next UTC day.
+message MsgAcceptPayer {
+  option (cosmos.msg.v1.signer) = "payer_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgAcceptPayer";
+
+  string payer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string channel_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgAcceptPayerResponse returns the day the binding takes effect.
+message MsgAcceptPayerResponse {
+  uint64 effective_day = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgUnbindPayer ends the binding and the offer between one payer and one channel.
+// The signer is one of the two. A payer may hold offers of several channels, so
+// the channel is always named; other bindings and offers do not change.
+message MsgUnbindPayer {
+  option (cosmos.msg.v1.signer) = "sender_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgUnbindPayer";
+
+  string sender_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string channel_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgUnbindPayerResponse reports the mutation.
+message MsgUnbindPayerResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgDelegate delegates TO1 to a validator, up to its delegation cap.
+message MsgDelegate {
+  option (cosmos.msg.v1.signer) = "delegator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgDelegate";
+
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgDelegateResponse returns the shares issued, as a canonical decimal integer.
+message MsgDelegateResponse {
+  string shares = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgUndelegate starts the unbonding of delegated TO1.
+message MsgUndelegate {
+  option (cosmos.msg.v1.signer) = "delegator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgUndelegate";
+
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgUndelegateResponse returns the entry and the time it matures.
+message MsgUndelegateResponse {
+  uint64 unbonding_id = 1;
+  uint64 mature_time = 2;
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgRedelegate moves delegated TO1 to another validator. It is rejected for an
+// amount that itself arrived by a redelegation which has not matured
+// (RedelegationEntry).
+message MsgRedelegate {
+  option (cosmos.msg.v1.signer) = "delegator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgRedelegate";
+
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string source_validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string destination_validator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgRedelegateResponse returns the shares issued by the destination.
+message MsgRedelegateResponse {
+  string shares = 1;
+  shared.v1.MutationStatusV1 status = 2;
+  // UNIX seconds until which the amount answers for the source validator.
+  uint64 mature_time = 3;
+}
+
+// MsgEditCommission sets a validator's commission. An increase applies after
+// commission_notice_days, a decrease at once.
+message MsgEditCommission {
+  option (cosmos.msg.v1.signer) = "validator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgEditCommission";
+
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 commission_bps = 2;
+}
+
+// MsgEditCommissionResponse returns the time the commission applies.
+message MsgEditCommissionResponse {
+  uint64 effective_time = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSetAutoCompound sets the part of matured rewards the signer keeps as real
+// stake in one role. Zero turns it off.
+message MsgSetAutoCompound {
+  option (cosmos.msg.v1.signer) = "owner_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgSetAutoCompound";
+
+  string owner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  uint32 auto_compound_bps = 3;
+}
+
+// MsgSetAutoCompoundResponse reports the mutation.
+message MsgSetAutoCompoundResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgAllocateBootstrap adds bootstrap funds to one slot or extends its expiry.
+// The signer must be bootstrap_operator_address.
+message MsgAllocateBootstrap {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgAllocateBootstrap";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 3;
+  // Added to the slot; zero only extends the expiry.
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // UTC day the slot expires at.
+  uint64 expiry_day = 5;
+}
+
+// MsgAllocateBootstrapResponse returns the slot after the allocation.
+message MsgAllocateBootstrapResponse {
+  uint64 allocation_id = 1;
+  shared.v1.Amount slot_amount = 2 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgRecallBootstrap returns bootstrap funds of one slot to the pool. The signer
+// must be bootstrap_operator_address.
+message MsgRecallBootstrap {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgRecallBootstrap";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 3;
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgRecallBootstrapResponse returns the slot after the recall.
+message MsgRecallBootstrapResponse {
+  shared.v1.Amount slot_amount = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgRemoveBlacklistEntry lets an address and its key hold bootstrap funds again,
+// for an entry that was made in error. It gives back nothing that was slashed.
+message MsgRemoveBlacklistEntry {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/stakebook/MsgRemoveBlacklistEntry";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // BlacklistEntry.address.
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Public reason, 1-256 bytes.
+  string reason = 3;
+}
+
+// MsgRemoveBlacklistEntryResponse reports the mutation.
+message MsgRemoveBlacklistEntryResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgUpdateStakebookParams applies one governed StakebookParamsV1 update.
+message MsgUpdateStakebookParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/stakebook/MsgUpdateStakebookParams";
+
+  uint64 expected_version = 1;
+  StakebookParamsV1 params = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgUpdateStakebookParamsResponse returns the committed version.
+message MsgUpdateStakebookParamsResponse {
+  uint64 new_version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}

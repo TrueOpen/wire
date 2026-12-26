@@ -1,0 +1,89 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "stakebook/v1/stakebook.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// RoleCap bounds the bootstrap funds of one role.
+message RoleCap {
+  option (gogoproto.equal) = true;
+
+  StakeRole role = 1;
+  shared.v1.Amount cap = 2 [(gogoproto.nullable) = false];
+  // Most one address may hold in the role; zero means only cap applies.
+  shared.v1.Amount per_address_cap = 3 [(gogoproto.nullable) = false];
+}
+
+// StakebookParamsV1 is the governed parameter root of stakes, channels,
+// delegation and bootstrap funds.
+message StakebookParamsV1 {
+  option (amino.name) = "trueopen/x/stakebook/StakebookParamsV1";
+  option (gogoproto.equal) = true;
+
+  // Parameter body schema version; 1 for this contract.
+  uint32 schema_version = 1;
+
+  // Channel stake needed per unit of daily in-quota flow.
+  uint32 channel_stake_multiple = 2;
+  // Protocol fee added to the net compute amount inside and outside the quota,
+  // in basis points. An order freezes both when it is admitted. fee_in_quota_bps
+  // must not exceed fee_over_quota_bps, and neither may be lower than
+  // gateway_fee_bps + validator_fee_bps of the task module's TaskFeeParamsV1. An
+  // update of either parameter set is checked against the current values of the
+  // other and is rejected when it breaks this; raise the fee first, or lower the
+  // parts first.
+  uint32 fee_in_quota_bps = 3;
+  uint32 fee_over_quota_bps = 4;
+  uint32 channel_unbond_days = 5;
+  // Real stake a channel needs for queue tiers 2 and 3.
+  shared.v1.Amount channel_tier2_min_real = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount channel_tier3_min_real = 7 [(gogoproto.nullable) = false];
+
+  // Governed average stake of one card. It is a fixed amount and never computed
+  // from live stakes.
+  shared.v1.Amount single_card_average_bond = 8 [(gogoproto.nullable) = false];
+  // Gateway and validator stake threshold as a multiple of the average.
+  uint32 operator_threshold_multiple = 9;
+  // At least 14; 21 is the intended value, the same as for validators.
+  uint32 gateway_unbond_days = 10;
+
+  uint32 validator_unbond_days = 11;
+  // Largest delegated total as a multiple of the validator's own stake.
+  uint32 delegation_cap_multiple = 12;
+  uint32 min_commission_bps = 13;
+  uint32 max_commission_bps = 14;
+  // Notice before a commission increase applies.
+  uint32 commission_notice_days = 15;
+
+  // Account that allocates and recalls bootstrap funds.
+  string bootstrap_operator_address = 16 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // At most one entry per role, ascending by role.
+  repeated RoleCap bootstrap_role_caps = 17 [(gogoproto.nullable) = false];
+  // Most the bootstrap operator may allocate per UTC day.
+  shared.v1.Amount bootstrap_daily_allocation_cap = 18 [(gogoproto.nullable) = false];
+  // Expired slots returned to the pool per block.
+  uint32 max_bootstrap_expiries_per_block = 19;
+  // Part of a slash paid to the Checker that proved it. Zero pays nothing.
+  uint32 checker_bounty_bps = 20;
+
+  VoteTierParams routine_tier = 21 [(gogoproto.nullable) = false];
+  VoteTierParams high_tier = 22 [(gogoproto.nullable) = false];
+  // Total real stake at which voting moves from equal validator votes to real
+  // stake. The change happens once and is not reversed.
+  shared.v1.Amount stake_voting_activation_total = 23 [(gogoproto.nullable) = false];
+  // Least voting power of an accepted vote.
+  shared.v1.Amount min_vote_power = 24 [(gogoproto.nullable) = false];
+}
+
+// StakebookParamsMetaState is written atomically with StakebookParamsV1.
+message StakebookParamsMetaState {
+  option (gogoproto.equal) = true;
+
+  uint64 params_version = 1;
+  uint64 updated_height = 2;
+}
