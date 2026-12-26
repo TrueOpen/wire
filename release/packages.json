@@ -21,6 +21,10 @@
     {
       "package": "cortex.v1",
       "reason": "Fields are not frozen. An open design decision still assigns Cortex further changes to chat_input - an output_decoding block, a tool_calling block, and manifest_version 3 - so a release that promised compatibility here would have to break it. Release once those fields have landed."
+    },
+    {
+      "package": "stakebook.v1",
+      "reason": "New in this change. Channel, gateway, validator and bootstrap stakes are not implemented by any chain release yet, and how a delegator claims its part of a validator reward still needs a field. Release once the chain module runs on a test network with these fields."
     }
   ]
 }

@@ -1,0 +1,42 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "stakebook/v1/msg.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// Msg defines the stake transactions. Messages signed by a wallet have flat
+// fields, one signer and no oneof, so the EIP-712 projection can render them.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  // DepositRealStake posts the signer's own TO1.
+  rpc DepositRealStake(MsgDepositRealStake) returns (MsgDepositRealStakeResponse);
+  // RequestUnbond starts the unbonding of real stake.
+  rpc RequestUnbond(MsgRequestUnbond) returns (MsgRequestUnbondResponse);
+  // WithdrawUnbonded pays the signer's matured unbonding entries.
+  rpc WithdrawUnbonded(MsgWithdrawUnbonded) returns (MsgWithdrawUnbondedResponse);
+  // ProposePayer offers a channel's quota to one payer address.
+  rpc ProposePayer(MsgProposePayer) returns (MsgProposePayerResponse);
+  // AcceptPayer completes the binding from the payer address.
+  rpc AcceptPayer(MsgAcceptPayer) returns (MsgAcceptPayerResponse);
+  // UnbindPayer ends a binding or withdraws an offer.
+  rpc UnbindPayer(MsgUnbindPayer) returns (MsgUnbindPayerResponse);
+  // Delegate delegates TO1 to a validator.
+  rpc Delegate(MsgDelegate) returns (MsgDelegateResponse);
+  // Undelegate starts the unbonding of delegated TO1.
+  rpc Undelegate(MsgUndelegate) returns (MsgUndelegateResponse);
+  // Redelegate moves delegated TO1 to another validator.
+  rpc Redelegate(MsgRedelegate) returns (MsgRedelegateResponse);
+  // EditCommission changes a validator's commission.
+  rpc EditCommission(MsgEditCommission) returns (MsgEditCommissionResponse);
+  // SetAutoCompound sets the part of matured rewards kept as stake.
+  rpc SetAutoCompound(MsgSetAutoCompound) returns (MsgSetAutoCompoundResponse);
+  // AllocateBootstrap allocates or extends bootstrap funds.
+  rpc AllocateBootstrap(MsgAllocateBootstrap) returns (MsgAllocateBootstrapResponse);
+  // RecallBootstrap returns bootstrap funds to the pool early.
+  rpc RecallBootstrap(MsgRecallBootstrap) returns (MsgRecallBootstrapResponse);
+  // UpdateStakebookParams applies one governed parameter version.
+  rpc UpdateStakebookParams(MsgUpdateStakebookParams) returns (MsgUpdateStakebookParamsResponse);
+}

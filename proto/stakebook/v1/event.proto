@@ -1,0 +1,151 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+import "stakebook/v1/stakebook.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// EventRealStakeDeposited is emitted once per deposit.
+message EventRealStakeDeposited {
+  string depositor_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string holder_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // Account that holds the stake.
+  string destination_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventUnbondRequested is emitted when stake or a delegation starts to unbond.
+message EventUnbondRequested {
+  string owner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // UNSPECIFIED for a delegation.
+  StakeRole role = 2;
+  // Set for a delegation.
+  string validator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 unbonding_id = 4;
+  shared.v1.Amount amount = 5 [(gogoproto.nullable) = false];
+  uint64 mature_time = 6;
+}
+
+// EventUnbondedWithdrawn is emitted once per withdrawal.
+message EventUnbondedWithdrawn {
+  string owner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  string source_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventPayerProposed is emitted when a channel offers its quota.
+message EventPayerProposed {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventPayerBound is emitted when a payer accepts.
+message EventPayerBound {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effective_day = 3;
+}
+
+// EventPayerUnbound is emitted when a binding or an offer ends.
+message EventPayerUnbound {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventChannelQuotaUsed is emitted when a settled order takes channel quota.
+message EventChannelQuotaUsed {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 day = 3;
+  bytes task_id = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount used = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount quota = 7 [(gogoproto.nullable) = false];
+}
+
+// EventBootstrapAllocated is emitted when a slot is allocated or extended.
+message EventBootstrapAllocated {
+  uint64 allocation_id = 1;
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  uint64 expiry_day = 5;
+}
+
+// EventBootstrapReplaced is emitted when real stake replaces bootstrap funds.
+message EventBootstrapReplaced {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // True when matured rewards paid for it, false for a deposit.
+  bool from_rewards = 4;
+  // Reward day; zero for a deposit.
+  uint64 day = 5;
+}
+
+// EventBootstrapRecalled is emitted when bootstrap funds return to the pool.
+message EventBootstrapRecalled {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // RECALLED or EXPIRED.
+  BootstrapActionKind action = 4;
+}
+
+// EventStakeSlashed is emitted once per slash, split by where it was taken.
+message EventStakeSlashed {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount real_amount = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount unbonding_amount = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegated_amount = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap_frozen_amount = 6 [(gogoproto.nullable) = false];
+  // Account that received everything but the frozen bootstrap part.
+  string destination_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventBlacklisted is emitted when an address is barred from bootstrap funds.
+message EventBlacklisted {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 2;
+}
+
+// EventDelegated is emitted once per delegation.
+message EventDelegated {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+}
+
+// EventRedelegated is emitted once per redelegation.
+message EventRedelegated {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string source_validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string destination_validator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+}
+
+// EventCommissionEdited is emitted when a commission change is accepted.
+message EventCommissionEdited {
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 old_commission_bps = 2;
+  uint32 new_commission_bps = 3;
+  uint64 effective_time = 4;
+}
+
+// EventStakeVotingActivated is emitted once, when voting moves to real stake.
+message EventStakeVotingActivated {
+  shared.v1.Amount total_real_stake = 1 [(gogoproto.nullable) = false];
+  uint64 height = 2;
+}
+
+// EventStakebookParamsUpdated is emitted when a parameter version takes effect.
+message EventStakebookParamsUpdated {
+  uint64 old_version = 1;
+  uint64 new_version = 2;
+}

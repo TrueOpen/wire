@@ -1,0 +1,341 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "shared/v1/amount.proto";
+import "stakebook/v1/params.proto";
+import "stakebook/v1/stakebook.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// Query defines the read-only stake queries.
+service Query {
+  // Params returns the current parameters.
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/params";
+  }
+  // Positions returns every TO1 position of one address.
+  rpc Positions(QueryPositionsRequest) returns (QueryPositionsResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/positions/{address}";
+  }
+  // Validators pages over the validators.
+  rpc Validators(QueryValidatorsRequest) returns (QueryValidatorsResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/validators";
+  }
+  // Delegations pages over one delegator's delegations.
+  rpc Delegations(QueryDelegationsRequest) returns (QueryDelegationsResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/delegations/{delegator_address}";
+  }
+  // DelegationCapacity returns how much more a validator can take.
+  rpc DelegationCapacity(QueryDelegationCapacityRequest) returns (QueryDelegationCapacityResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/delegation_capacity/{validator_address}";
+  }
+  // BondSlots returns real and bootstrap stake of one address and role.
+  rpc BondSlots(QueryBondSlotsRequest) returns (QueryBondSlotsResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/bond_slots/{address}/{role}";
+  }
+  // GatewayStake returns one gateway's stake.
+  rpc GatewayStake(QueryGatewayStakeRequest) returns (QueryGatewayStakeResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/gateway_stake/{gateway_address}";
+  }
+  // VotingPower returns one address's voting power by source.
+  rpc VotingPower(QueryVotingPowerRequest) returns (QueryVotingPowerResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/voting_power/{address}";
+  }
+  // ProposalTier returns the pass rule and stake tally of one proposal.
+  rpc ProposalTier(QueryProposalTierRequest) returns (QueryProposalTierResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/proposal_tier/{proposal_id}";
+  }
+  // ChannelSlot returns one channel's stake, quota and payers.
+  rpc ChannelSlot(QueryChannelSlotRequest) returns (QueryChannelSlotResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/channel_slot/{channel_address}";
+  }
+  // PayerChannel returns the channel of one payer.
+  rpc PayerChannel(QueryPayerChannelRequest) returns (QueryPayerChannelResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/payer_channel/{payer_address}";
+  }
+  // BootstrapSlot returns the bootstrap slots of one address.
+  rpc BootstrapSlot(QueryBootstrapSlotRequest) returns (QueryBootstrapSlotResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/bootstrap_slot/{address}";
+  }
+  // BootstrapPool returns the pool's book.
+  rpc BootstrapPool(QueryBootstrapPoolRequest) returns (QueryBootstrapPoolResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/bootstrap_pool";
+  }
+  // BootstrapHistory pages over the changes of the bootstrap book, newest first.
+  rpc BootstrapHistory(QueryBootstrapHistoryRequest) returns (QueryBootstrapHistoryResponse) {
+    option (google.api.http).get = "/TrueOpen/stakebook/v1/bootstrap_history";
+  }
+}
+
+// PayoutMode tells how a GPU node's order income is paid.
+enum PayoutMode {
+  // The role has no order income.
+  PAYOUT_MODE_UNSPECIFIED = 0;
+  // Paid when each order is final.
+  PAYOUT_MODE_IMMEDIATE = 1;
+  // Paid with the settlement batch.
+  PAYOUT_MODE_BATCH = 2;
+}
+
+// PayoutModeReason tells why income is paid with the batch.
+enum PayoutModeReason {
+  // Income is paid immediately, or the role has no order income.
+  PAYOUT_MODE_REASON_UNSPECIFIED = 0;
+  // Immediate settlement is turned off.
+  PAYOUT_MODE_REASON_DISABLED = 1;
+  // Real stake is below the standard line.
+  PAYOUT_MODE_REASON_BELOW_STANDARD = 2;
+  // The node is unbonding.
+  PAYOUT_MODE_REASON_UNBONDING = 3;
+  // The immediate exposure limit is reached.
+  PAYOUT_MODE_REASON_EXPOSURE_LIMIT = 4;
+}
+
+// QueryParamsRequest is the request for Query/Params.
+message QueryParamsRequest {}
+
+// QueryParamsResponse returns the parameters.
+message QueryParamsResponse {
+  StakebookParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  StakebookParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryPositionsRequest names one address.
+message QueryPositionsRequest {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// StakePosition is one address's stake in one role.
+message StakePosition {
+  StakeRole role = 1;
+  shared.v1.Amount real = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap = 3 [(gogoproto.nullable) = false];
+  repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
+}
+
+// QueryPositionsResponse returns every position. unbonding_total covers stakes
+// and delegations.
+message QueryPositionsResponse {
+  shared.v1.Amount available = 1 [(gogoproto.nullable) = false];
+  repeated StakePosition stakes = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegated_total = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount unbonding_total = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount claimable_earnings = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount claimable_rewards = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount pending_rewards = 7 [(gogoproto.nullable) = false];
+}
+
+// ValidatorView is one validator with its delegation room.
+message ValidatorView {
+  ValidatorStake stake = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegation_cap = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegation_remaining = 3 [(gogoproto.nullable) = false];
+  // Whether the stake is at or above the threshold rewards need.
+  bool meets_threshold = 4;
+}
+
+// QueryValidatorsRequest pages over the validators by address.
+message QueryValidatorsRequest {
+  // start_after resumes after this address (exclusive); empty starts at the beginning.
+  string start_after = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 2;
+}
+
+// QueryValidatorsResponse lists the validators.
+message QueryValidatorsResponse {
+  repeated ValidatorView validators = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; empty at the end.
+  string next = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryDelegationsRequest pages over one delegator's delegations.
+message QueryDelegationsRequest {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // start_after resumes after this validator (exclusive); empty starts at the beginning.
+  string start_after = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// DelegationView is one delegation with its current value.
+message DelegationView {
+  Delegation delegation = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount value = 2 [(gogoproto.nullable) = false];
+  repeated UnbondingEntry unbonding = 3 [(gogoproto.nullable) = false];
+}
+
+// QueryDelegationsResponse lists the delegations by validator.
+message QueryDelegationsResponse {
+  repeated DelegationView delegations = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; empty at the end.
+  string next = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryDelegationCapacityRequest names one validator.
+message QueryDelegationCapacityRequest {
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryDelegationCapacityResponse returns the validator's delegation room.
+message QueryDelegationCapacityResponse {
+  shared.v1.Amount cap = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegated_total = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount remaining = 3 [(gogoproto.nullable) = false];
+}
+
+// QueryBondSlotsRequest names one address and role.
+message QueryBondSlotsRequest {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+}
+
+// QueryBondSlotsResponse returns both slots and the standard line.
+message QueryBondSlotsResponse {
+  shared.v1.Amount real = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount standard_line = 3 [(gogoproto.nullable) = false];
+  // Real stake missing to the standard line.
+  shared.v1.Amount shortfall = 4 [(gogoproto.nullable) = false];
+  PayoutMode payout_mode = 5;
+  PayoutModeReason payout_mode_reason = 6;
+  uint32 auto_compound_bps = 7;
+}
+
+// QueryGatewayStakeRequest names one gateway.
+message QueryGatewayStakeRequest {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryGatewayStakeResponse returns the gateway's stake and threshold.
+message QueryGatewayStakeResponse {
+  GatewayStake stake = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount threshold = 2 [(gogoproto.nullable) = false];
+  bool meets_threshold = 3;
+}
+
+// VotingPowerSource names where voting power comes from.
+enum VotingPowerSource {
+  // Never returned.
+  VOTING_POWER_SOURCE_UNSPECIFIED = 0;
+  // Active GPU node stake.
+  VOTING_POWER_SOURCE_GPU = 1;
+  // Gateway stake.
+  VOTING_POWER_SOURCE_GATEWAY = 2;
+  // A validator's own stake.
+  VOTING_POWER_SOURCE_VALIDATOR_SELF = 3;
+  // Delegations given by the address.
+  VOTING_POWER_SOURCE_DELEGATION = 4;
+  // Delegations a validator votes for by default.
+  VOTING_POWER_SOURCE_DELEGATED_TO_VALIDATOR = 5;
+  // Channel stake.
+  VOTING_POWER_SOURCE_CHANNEL = 6;
+}
+
+// VotingPowerPart is the power from one source.
+message VotingPowerPart {
+  VotingPowerSource source = 1;
+  shared.v1.Amount power = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryVotingPowerRequest names one address.
+message QueryVotingPowerRequest {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Zero reads the current height; otherwise the proposal's snapshot.
+  uint64 proposal_id = 2;
+}
+
+// QueryVotingPowerResponse returns the power and its sources.
+message QueryVotingPowerResponse {
+  shared.v1.Amount power = 1 [(gogoproto.nullable) = false];
+  uint64 height = 2;
+  repeated VotingPowerPart parts = 3 [(gogoproto.nullable) = false];
+}
+
+// QueryProposalTierRequest names one governance proposal.
+message QueryProposalTierRequest {
+  uint64 proposal_id = 1;
+}
+
+// QueryProposalTierResponse returns the tier, its rule and the stake tally.
+message QueryProposalTierResponse {
+  ProposalVoteState vote = 1 [(gogoproto.nullable) = false];
+  VoteTierParams rule = 2 [(gogoproto.nullable) = false];
+  // UNIX seconds a passed proposal takes effect at; zero while unknown.
+  uint64 effective_time = 3;
+}
+
+// QueryChannelSlotRequest names one channel.
+message QueryChannelSlotRequest {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryChannelSlotResponse returns the channel's state for the current UTC day.
+message QueryChannelSlotResponse {
+  ChannelStake stake = 1 [(gogoproto.nullable) = false];
+  uint64 day = 2;
+  shared.v1.Amount quota = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount used = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount reserved = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount remaining = 6 [(gogoproto.nullable) = false];
+  QueueTier queue_tier = 7;
+  // UNIX seconds of the next UTC day.
+  uint64 next_reset_time = 8;
+  repeated PayerBinding payers = 9 [(gogoproto.nullable) = false];
+  repeated PayerProposal proposals = 10 [(gogoproto.nullable) = false];
+}
+
+// QueryPayerChannelRequest names one payer.
+message QueryPayerChannelRequest {
+  string payer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryPayerChannelResponse returns the binding. binding is unset when the payer
+// has no channel.
+message QueryPayerChannelResponse {
+  PayerBinding binding = 1;
+  repeated PayerProposal proposals = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryBootstrapSlotRequest names one address.
+message QueryBootstrapSlotRequest {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryBootstrapSlotResponse lists the address's slots by role.
+message QueryBootstrapSlotResponse {
+  repeated BootstrapSlot slots = 1 [(gogoproto.nullable) = false];
+  bool blacklisted = 2;
+}
+
+// QueryBootstrapPoolRequest is the request for Query/BootstrapPool.
+message QueryBootstrapPoolRequest {}
+
+// QueryBootstrapPoolResponse returns the pool.
+message QueryBootstrapPoolResponse {
+  BootstrapPool pool = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryBootstrapHistoryRequest pages over the history.
+message QueryBootstrapHistoryRequest {
+  // Empty returns every address.
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // start_before resumes below this sequence (exclusive); zero starts at the newest.
+  uint64 start_before = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryBootstrapHistoryResponse lists the changes.
+message QueryBootstrapHistoryResponse {
+  repeated BootstrapHistoryEntry entries = 1 [(gogoproto.nullable) = false];
+  // next is the start_before of the following page; zero at the end.
+  uint64 next = 2;
+}

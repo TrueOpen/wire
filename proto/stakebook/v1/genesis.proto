@@ -1,0 +1,40 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "stakebook/v1/params.proto";
+import "stakebook/v1/stakebook.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// GenesisState contains every stakebook primary state needed for an exact
+// export and import round trip.
+message GenesisState {
+  StakebookParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  StakebookParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
+  repeated ChannelStake channel_stakes = 3 [(gogoproto.nullable) = false];
+  repeated ChannelDayUsage channel_day_usages = 4 [(gogoproto.nullable) = false];
+  repeated PayerBinding payer_bindings = 5 [(gogoproto.nullable) = false];
+  repeated PayerProposal payer_proposals = 6 [(gogoproto.nullable) = false];
+  repeated BootstrapSlot bootstrap_slots = 7 [(gogoproto.nullable) = false];
+  BootstrapPool bootstrap_pool = 8 [(gogoproto.nullable) = false];
+  repeated BootstrapHistoryEntry bootstrap_history = 9 [(gogoproto.nullable) = false];
+  repeated BlacklistEntry blacklist = 10 [(gogoproto.nullable) = false];
+  repeated GatewayStake gateway_stakes = 11 [(gogoproto.nullable) = false];
+  repeated ValidatorStake validator_stakes = 12 [(gogoproto.nullable) = false];
+  repeated Delegation delegations = 13 [(gogoproto.nullable) = false];
+  repeated DelegationUnbonding delegation_unbondings = 14 [(gogoproto.nullable) = false];
+  repeated AutoCompoundSetting auto_compound_settings = 15 [(gogoproto.nullable) = false];
+  repeated VotingCheckpoint voting_checkpoints = 16 [(gogoproto.nullable) = false];
+  repeated VotingTotalCheckpoint voting_total_checkpoints = 17 [(gogoproto.nullable) = false];
+  repeated ProposalVoteState proposal_votes = 18 [(gogoproto.nullable) = false];
+  // True once voting has moved to real stake.
+  bool stake_voting_active = 19;
+  uint64 next_unbonding_id = 20;
+  uint64 next_allocation_id = 21;
+  uint64 next_history_sequence = 22;
+}

@@ -1,0 +1,253 @@
+syntax = "proto3";
+package stakebook.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/stakebook/types";
+
+// StakeRole names what a stake is posted for.
+enum StakeRole {
+  // Never stored.
+  STAKE_ROLE_UNSPECIFIED = 0;
+  // GPU node, for inference or checks. The real stake is held by the hub
+  // module; only the bootstrap slot is kept here.
+  STAKE_ROLE_GPU = 1;
+  // Validator.
+  STAKE_ROLE_VALIDATOR = 2;
+  // Gateway.
+  STAKE_ROLE_GATEWAY = 3;
+  // Channel.
+  STAKE_ROLE_CHANNEL = 4;
+}
+
+// QueueTier is a channel's queue tier. The chain only publishes it; gateways
+// apply it.
+enum QueueTier {
+  // Never returned.
+  QUEUE_TIER_UNSPECIFIED = 0;
+  // No channel, or the part of an order above the quota.
+  QUEUE_TIER_P3 = 1;
+  // A channel with stake below the P1 line.
+  QUEUE_TIER_P2 = 2;
+  // Real stake at or above channel_tier2_min_real.
+  QUEUE_TIER_P1 = 3;
+  // Real stake at or above channel_tier3_min_real.
+  QUEUE_TIER_P0 = 4;
+}
+
+// BootstrapActionKind names one change of the bootstrap book.
+enum BootstrapActionKind {
+  // Never stored.
+  BOOTSTRAP_ACTION_KIND_UNSPECIFIED = 0;
+  // Allocated or extended by the bootstrap operator.
+  BOOTSTRAP_ACTION_KIND_ALLOCATED = 1;
+  // Replaced by the holder's own stake or matured rewards.
+  BOOTSTRAP_ACTION_KIND_REPLACED = 2;
+  // Recalled by the bootstrap operator.
+  BOOTSTRAP_ACTION_KIND_RECALLED = 3;
+  // Returned to the pool at expiry.
+  BOOTSTRAP_ACTION_KIND_EXPIRED = 4;
+  // Taken by a slash and frozen in the pool.
+  BOOTSTRAP_ACTION_KIND_SLASHED = 5;
+}
+
+// VoteTier is the pass rule a proposal falls under.
+enum VoteTier {
+  // Never stored.
+  VOTE_TIER_UNSPECIFIED = 0;
+  // Routine proposal.
+  VOTE_TIER_ROUTINE = 1;
+  // High threshold proposal.
+  VOTE_TIER_HIGH = 2;
+}
+
+// UnbondingEntry is one amount on its way out. It gives no quota, no voting
+// power and no reward, and can still be slashed.
+message UnbondingEntry {
+  uint64 id = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  // UNIX seconds.
+  uint64 start_time = 3;
+  uint64 mature_time = 4;
+}
+
+// ChannelStake is the stake of one channel.
+message ChannelStake {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount real = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap = 3 [(gogoproto.nullable) = false];
+  // Ascending by id.
+  repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
+}
+
+// ChannelDayUsage counts one channel's quota on one UTC day. It does not reset
+// when the stake changes. Only the current and the previous day are kept.
+message ChannelDayUsage {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 day = 2;
+  // Quota taken by settled orders.
+  shared.v1.Amount used = 3 [(gogoproto.nullable) = false];
+  // Quota held by admitted orders that are not settled.
+  shared.v1.Amount reserved = 4 [(gogoproto.nullable) = false];
+  // Highest quota of the day; used plus reserved never exceeds it.
+  shared.v1.Amount highest_quota = 5 [(gogoproto.nullable) = false];
+}
+
+// PayerBinding assigns one payer address to one channel. A new channel applies
+// from effective_day; until then the previous one stays in force.
+message PayerBinding {
+  string payer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Empty when the payer leaves its channel.
+  string channel_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effective_day = 3;
+  // Channel in force before effective_day; empty when there was none.
+  string previous_channel_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// PayerProposal is a channel's offer that the payer has not accepted.
+message PayerProposal {
+  string channel_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 proposed_height = 3;
+}
+
+// BootstrapSlot is bootstrap funding credited to one address and role. The
+// coins stay in the pool account; the holder can neither withdraw nor transfer
+// them, and they give no voting power.
+message BootstrapSlot {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // UTC day the slot returns to the pool. The return waits until the holder has
+  // no unfinished order or check.
+  uint64 expiry_day = 4;
+  uint64 allocation_id = 5;
+}
+
+// BootstrapRoleUsage is the allocated amount of one role.
+message BootstrapRoleUsage {
+  StakeRole role = 1;
+  shared.v1.Amount allocated = 2 [(gogoproto.nullable) = false];
+}
+
+// BootstrapPool is the pool's book. available + allocated + frozen equals the
+// balance of the pool account.
+message BootstrapPool {
+  shared.v1.Amount available = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount allocated = 2 [(gogoproto.nullable) = false];
+  // Taken back by slashes; never paid out.
+  shared.v1.Amount frozen = 3 [(gogoproto.nullable) = false];
+  // Ascending by role.
+  repeated BootstrapRoleUsage role_usage = 4 [(gogoproto.nullable) = false];
+  // UTC day allocated_on_day belongs to.
+  uint64 allocation_day = 5;
+  shared.v1.Amount allocated_on_day = 6 [(gogoproto.nullable) = false];
+}
+
+// BootstrapHistoryEntry is one change of the bootstrap book.
+message BootstrapHistoryEntry {
+  uint64 sequence = 1;
+  BootstrapActionKind action = 2;
+  string address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 4;
+  shared.v1.Amount amount = 5 [(gogoproto.nullable) = false];
+  // Slot balance after the change.
+  shared.v1.Amount slot_after = 6 [(gogoproto.nullable) = false];
+  uint64 allocation_id = 7;
+  uint64 height = 8;
+  uint64 time = 9;
+}
+
+// BlacklistEntry bars an address and a key from bootstrap funds.
+message BlacklistEntry {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // SHA-256 of the account public key; zero when the key is unknown.
+  bytes key_fingerprint = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reason = 3;
+  uint64 added_height = 4;
+}
+
+// GatewayStake is the stake of one gateway. Gateways take no delegation.
+message GatewayStake {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount real = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap = 3 [(gogoproto.nullable) = false];
+  // Ascending by id.
+  repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
+}
+
+// ValidatorStake is the TO1 stake of one validator. It does not set consensus
+// power, which stays equal per validator.
+message ValidatorStake {
+  // Account address of the validator operator.
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount self_real = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount self_bootstrap = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount delegated_total = 4 [(gogoproto.nullable) = false];
+  // Sum of Delegation.shares, as a canonical decimal integer.
+  string total_shares = 5;
+  uint32 commission_bps = 6;
+  // Announced increase; both fields are zero when none is pending.
+  uint32 pending_commission_bps = 7;
+  uint64 pending_commission_time = 8;
+  // Own stake on its way out, ascending by id.
+  repeated UnbondingEntry unbonding = 9 [(gogoproto.nullable) = false];
+  // Set once the validator left the active set in an orderly exit.
+  bool exited = 10;
+}
+
+// Delegation is one delegator's share of a validator's delegated total.
+message Delegation {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Canonical decimal integer.
+  string shares = 3;
+}
+
+// DelegationUnbonding lists one delegator's amounts leaving one validator.
+message DelegationUnbonding {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Ascending by id.
+  repeated UnbondingEntry entries = 3 [(gogoproto.nullable) = false];
+}
+
+// AutoCompoundSetting is the part of matured rewards one address keeps as
+// stake. Bootstrap funds are always replaced first, whatever this says.
+message AutoCompoundSetting {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  StakeRole role = 2;
+  uint32 auto_compound_bps = 3;
+}
+
+// VotingCheckpoint is the voting power of one address from height on. Unbonding
+// amounts, bootstrap funds and unclaimed rewards are not counted.
+message VotingCheckpoint {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 2;
+  shared.v1.Amount power = 3 [(gogoproto.nullable) = false];
+}
+
+// VotingTotalCheckpoint is the total voting power from height on.
+message VotingTotalCheckpoint {
+  uint64 height = 1;
+  shared.v1.Amount power = 2 [(gogoproto.nullable) = false];
+}
+
+// ProposalVoteState is the running stake tally of one governance proposal.
+message ProposalVoteState {
+  uint64 proposal_id = 1;
+  VoteTier tier = 2;
+  // Height the voting power is read at.
+  uint64 snapshot_height = 3;
+  shared.v1.Amount total_power = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount yes_power = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount no_power = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount abstain_power = 7 [(gogoproto.nullable) = false];
+  shared.v1.Amount veto_power = 8 [(gogoproto.nullable) = false];
+  // False while equal validator votes decide.
+  bool stake_voting = 9;
+}
