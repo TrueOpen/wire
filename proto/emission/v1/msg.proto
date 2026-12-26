@@ -29,7 +29,8 @@ message MsgClaimVestedResponse {
 }
 
 // MsgProposeBeneficiary names the address that may take over one grant. It
-// replaces an earlier pending proposal and moves nothing by itself.
+// replaces an earlier pending proposal and moves nothing by itself. The waiting
+// time gives the owner of a stolen key a chance to replace the proposal.
 message MsgProposeBeneficiary {
   option (cosmos.msg.v1.signer) = "beneficiary_address";
   option (amino.name) = "trueopen/x/emission/MsgProposeBeneficiary";
@@ -45,7 +46,8 @@ message MsgProposeBeneficiaryResponse {
 }
 
 // MsgAcceptBeneficiary is signed by the proposed address, which proves it is
-// controlled before the grant moves to it.
+// controlled before the grant moves to it. Refused before
+// VestingGrant.pending_effective_time and from pending_expiry_time on.
 message MsgAcceptBeneficiary {
   option (cosmos.msg.v1.signer) = "new_beneficiary_address";
   option (amino.name) = "trueopen/x/emission/MsgAcceptBeneficiary";

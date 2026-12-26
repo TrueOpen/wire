@@ -9,6 +9,8 @@
   governance sets the parameter.
 - `DayRecord.closed_day` (31) and `matured_day` (32): the claim period of a day
   can be counted from when its rewards matured, not from the calendar alone.
+- A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,
+  `EmissionParamsV1` fields 21-22 and `EventBeneficiaryProposed` fields 4-5.
 - The paged queries of `stakebook.v1` say what they do: a limit above 200 means
   200, rows are in the order of the address bytes, and only an empty next value
   ends a list.
