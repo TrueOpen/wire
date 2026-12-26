@@ -1,0 +1,305 @@
+{
+  "cases": [
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgClaimVested\",\"value\":{\"beneficiary_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"grant_id\":\"3\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgClaimVested msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgClaimVested(TypeValue value,string type)TypeValue(string grant_id,string beneficiary_address)",
+      "hash_struct": "0c5297611d330ceb3f314e79284d3e08a60fcf5d5441780841fc021dd5356951",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgClaimVested",
+          "value": {
+            "beneficiary_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "grant_id": "3"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgClaimVested",
+      "name": "claim_vested",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "d93ebcdf6913ebe03339929c6a2a9da98db07923b7770106685ce35912d368ae",
+      "signature_65": "f335138c7964d3540fc6c8dedc094943ce0e5fc9d39acbdede54596885940b2a23dd4070c44b9f857aacc40a551ecc2c00788088b6cd3388205a8207f6af04621b",
+      "signing_digest": "53cfb8b0b3dc4605f329f15e165f57e371f08e0f5cb4df67b861be8db4ab73cd"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgProposeBeneficiary\",\"value\":{\"beneficiary_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"grant_id\":\"3\",\"new_beneficiary_address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgProposeBeneficiary msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgProposeBeneficiary(TypeValue value,string type)TypeValue(string new_beneficiary_address,string grant_id,string beneficiary_address)",
+      "hash_struct": "e08c9146a8ea02087d209503a3bf05498f293c53b7cf937b51518b196bf247fd",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgProposeBeneficiary",
+          "value": {
+            "beneficiary_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "grant_id": "3",
+            "new_beneficiary_address": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgProposeBeneficiary",
+      "name": "propose_beneficiary",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "0caae1937c7177dbe9c5681c82a5972f2fa84446ee15385d5913b43b0d4bdd9a",
+      "signature_65": "ea2ccbd10c4c97fe3adae218759f18b2239169894be003e3c68521155abe3a923acb9b34e2558449cccb05f1c8c108d635a2ab754698002eeba5b9d1a0cb18b71b",
+      "signing_digest": "f70be7e99e7e14950eb28169318e542a499319743533dbfadb27bc4562846191"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgAcceptBeneficiary\",\"value\":{\"grant_id\":\"3\",\"new_beneficiary_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgAcceptBeneficiary msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgAcceptBeneficiary(TypeValue value,string type)TypeValue(string new_beneficiary_address,string grant_id)",
+      "hash_struct": "3e133698e05d0a1dbd247d376cde235d2695bb1d2b2911bd20210cf959e4b1f4",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgAcceptBeneficiary",
+          "value": {
+            "grant_id": "3",
+            "new_beneficiary_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgAcceptBeneficiary",
+      "name": "accept_beneficiary",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "bb99edb58bc8bcf86e8a17be42f451de9d2c70d1064e7fb0f06e985468505cd7",
+      "signature_65": "ec1fbca3da00cb210cd54a95fa6c58108e0cec386154b0ae07d95045538ff28d11dc746ac13896a1dc99b56518215c4acd43effbff57d4a5af4b5b93b264a6c11c",
+      "signing_digest": "6571bcc3af15999957032e1c27bded112befea87acd80cfc6bc914b4cf90b47a"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgClaimRewards\",\"value\":{\"claimer_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"max_days\":30}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgClaimRewards msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgClaimRewards(TypeValue value,string type)TypeValue(int64 max_days,string claimer_address)",
+      "hash_struct": "e8733b313850b3ae39ef445de2ce8c086d4ef7b21e1e68adb20cacb3fce3329d",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgClaimRewards",
+          "value": {
+            "claimer_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "max_days": 30
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgClaimRewards",
+      "name": "claim_rewards",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "91e6b0c1b80bba62a35a07b2411299bcc7c2173887770dc2b144a792a7934c13",
+      "signature_65": "c6d6cb38360d5c3b5c7c3692de1946bc4b3bbe1ee7e8f55ca67ac615c2e81b6319376b39345975670de423979835dbc3f0f0b6237ddb7c32294f77ff5f51fb1f1c",
+      "signing_digest": "032dd15960c4f01db337ccccead3fe6d9c4c041adea5a491bb58a7592b9ba406"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgClaimRewards\",\"value\":{\"claimer_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgClaimRewards msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgClaimRewards(TypeValue value,string type)TypeValue(string claimer_address)",
+      "hash_struct": "b9d9053f1afd81608670854d0bc0c7354558a7116dd59075fefd3902bf3a277e",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgClaimRewards",
+          "value": {
+            "claimer_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgClaimRewards",
+      "name": "claim_rewards_default_days",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "7a8c8205fbe7054da8a6020d7835005ed5cbd8a4cda04c2821b6ad400b02d3fa",
+      "signature_65": "3ccef060cc0094bff38c53b7e85e4b338c911c602b20358311401510e14d9d6a64d01b9718aece1961e297b9e6de5fb10dccb24aedf842ef8d071cc3140b082f1c",
+      "signing_digest": "b5f8301eb11ed30c6d49d8eeece516906e33147c8dcafa7634d842aae247d821"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgProposeBuilderPayee\",\"value\":{\"category\":3,\"new_payee_address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"payee_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgProposeBuilderPayee msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgProposeBuilderPayee(TypeValue value,string type)TypeValue(string payee_address,string new_payee_address,int64 category)",
+      "hash_struct": "4395d0d381080d7faae45ddf409b2ea3dbe52a5ed045f74a2ff1e5039e1542cc",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgProposeBuilderPayee",
+          "value": {
+            "category": 3,
+            "new_payee_address": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+            "payee_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgProposeBuilderPayee",
+      "name": "propose_builder_payee",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "07f2da8f595286b5a02673ecf3b210764acb684940a590caec45e7663de9a049",
+      "signature_65": "d29e1c2f88c1c56b01e863995ba6ce3dacd4a0c7f281d4eae8f313067735793650955ffbd05ae3033e5d4791a6bcd5f2220b05affe9241ef692d31f6b758f5241b",
+      "signing_digest": "25238525c1516f8218b9771fbabc566c6b930e7afa382516cc5cc1c26d461fd7"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/emission/MsgAcceptBuilderPayee\",\"value\":{\"category\":3,\"new_payee_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgAcceptBuilderPayee msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgAcceptBuilderPayee(TypeValue value,string type)TypeValue(string new_payee_address,int64 category)",
+      "hash_struct": "187dfd8e9755e6e6a6f4e5fb9723483d9559f4d5d2ed9435ae80938fb0b32c67",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/emission/MsgAcceptBuilderPayee",
+          "value": {
+            "category": 3,
+            "new_payee_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/emission.v1.MsgAcceptBuilderPayee",
+      "name": "accept_builder_payee",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "4543ad2407a637276ae4f6cd30ac129320950ec9fd277e4235eab7ed9363d1cd",
+      "signature_65": "c1cf5034512a9ce1790aefea51a4a6fd1fb349878d0c568d0f8a2aa2702dd631745aa8624139e9034136f522ce021cc3e64c2d3595f6111a5e46c654f36bc2441b",
+      "signing_digest": "e43b04d3b75648e6b1a935086fba77b2dfdd8be0bfeaeabc8b2c7468df414c2c"
+    }
+  ],
+  "notes": [
+    "One case per message a wallet signs. canonical_amino_json is the SIGN_MODE_LEGACY_AMINO_JSON sign doc; message and encode_type are its EIP-712 projection, with msgs[0] as msg0.",
+    "A field at its zero value is omitted from the sign doc and from the type. uint32 fields and enums are JSON numbers and typed int64; uint64 fields are strings.",
+    "The key is 32 bytes of 0x01. Values are conformance examples, not network parameters."
+  ],
+  "schema": "trueopen-wallet-messages-amino-v1"
+}

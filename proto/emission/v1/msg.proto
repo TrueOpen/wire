@@ -1,0 +1,196 @@
+syntax = "proto3";
+package emission.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "emission/v1/emission.proto";
+import "emission/v1/params.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// MsgClaimVested pays everything one grant has released and not yet paid.
+message MsgClaimVested {
+  option (cosmos.msg.v1.signer) = "beneficiary_address";
+  option (amino.name) = "trueopen/x/emission/MsgClaimVested";
+
+  string beneficiary_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 grant_id = 2;
+}
+
+// MsgClaimVestedResponse returns the paid amount and the new cumulative total.
+message MsgClaimVestedResponse {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount released = 2 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgProposeBeneficiary names the address that may take over one grant. It
+// replaces an earlier pending proposal and moves nothing by itself.
+message MsgProposeBeneficiary {
+  option (cosmos.msg.v1.signer) = "beneficiary_address";
+  option (amino.name) = "trueopen/x/emission/MsgProposeBeneficiary";
+
+  string beneficiary_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 grant_id = 2;
+  string new_beneficiary_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgProposeBeneficiaryResponse reports the mutation.
+message MsgProposeBeneficiaryResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgAcceptBeneficiary is signed by the proposed address, which proves it is
+// controlled before the grant moves to it.
+message MsgAcceptBeneficiary {
+  option (cosmos.msg.v1.signer) = "new_beneficiary_address";
+  option (amino.name) = "trueopen/x/emission/MsgAcceptBeneficiary";
+
+  string new_beneficiary_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 grant_id = 2;
+}
+
+// MsgAcceptBeneficiaryResponse reports the mutation.
+message MsgAcceptBeneficiaryResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgProposeBuilderPayee names the address that may take over the daily builder
+// payments of one category. It replaces an earlier pending proposal; the signer
+// keeps being paid until the new address accepts.
+message MsgProposeBuilderPayee {
+  option (cosmos.msg.v1.signer) = "payee_address";
+  option (amino.name) = "trueopen/x/emission/MsgProposeBuilderPayee";
+
+  string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  BuilderCategory category = 2;
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgProposeBuilderPayeeResponse reports the mutation.
+message MsgProposeBuilderPayeeResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgAcceptBuilderPayee is signed by the proposed address, which proves it is
+// controlled. Days that mature from then on are paid to it.
+message MsgAcceptBuilderPayee {
+  option (cosmos.msg.v1.signer) = "new_payee_address";
+  option (amino.name) = "trueopen/x/emission/MsgAcceptBuilderPayee";
+
+  string new_payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  BuilderCategory category = 2;
+}
+
+// MsgAcceptBuilderPayeeResponse reports the mutation.
+message MsgAcceptBuilderPayeeResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgClaimRewards pays the signer's matured rewards of every role, and the order
+// fee cash it can claim as a validator or a delegator.
+message MsgClaimRewards {
+  option (cosmos.msg.v1.signer) = "claimer_address";
+  option (amino.name) = "trueopen/x/emission/MsgClaimRewards";
+
+  string claimer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Largest number of reward days to claim; bounded by max_claim_days.
+  uint32 max_days = 2;
+}
+
+// MsgClaimRewardsResponse returns what was paid. days_remaining is non-zero when
+// a further claim has more to pay. amount includes cash_amount.
+message MsgClaimRewardsResponse {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  uint32 days_claimed = 2;
+  uint32 days_remaining = 3;
+  shared.v1.MutationStatusV1 status = 4;
+  // Part of amount that is order fee cash and was not minted.
+  shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
+}
+
+// MsgUpdateEmissionParams applies one governed EmissionParamsV1 update from the
+// next UTC day.
+message MsgUpdateEmissionParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/emission/MsgUpdateEmissionParams";
+
+  uint64 expected_version = 1;
+  EmissionParamsV1 params = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Replaces BucketState.validator_floor from the same day; it decays from then
+  // on. Unset leaves the current value as it is.
+  shared.v1.Amount validator_floor = 4;
+}
+
+// MsgUpdateEmissionParamsResponse returns the committed version.
+message MsgUpdateEmissionParamsResponse {
+  uint64 new_version = 1;
+  uint64 effective_day = 2;
+  shared.v1.MutationStatusV1 status = 3;
+}
+
+// MsgSetWhitelistEntry adds or replaces the entry of one model profile from the
+// next UTC day. An entry is turned off by its status, not deleted. A second
+// message for the same profile on the same day replaces the waiting entry.
+message MsgSetWhitelistEntry {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/emission/MsgSetWhitelistEntry";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  WhitelistEntry entry = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgSetWhitelistEntryResponse reports the mutation.
+message MsgSetWhitelistEntryResponse {
+  shared.v1.MutationStatusV1 status = 1;
+  uint64 effective_day = 2;
+}
+
+// MsgSetSubsidyPayer registers a payer whose orders earn no emission, or removes
+// it when registered is false.
+message MsgSetSubsidyPayer {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/emission/MsgSetSubsidyPayer";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool registered = 3;
+}
+
+// MsgSetSubsidyPayerResponse reports the mutation.
+message MsgSetSubsidyPayerResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgSpendOverflowVault pays from the sealed vault. It is rejected when the
+// spend year's total would exceed overflow_annual_spend_cap.
+message MsgSpendOverflowVault {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/emission/MsgSpendOverflowVault";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // Public purpose of the payment.
+  string purpose = 4;
+}
+
+// MsgSpendOverflowVaultResponse returns the total spent in the spend year.
+message MsgSpendOverflowVaultResponse {
+  shared.v1.Amount spent_in_year = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}

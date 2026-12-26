@@ -1,0 +1,48 @@
+syntax = "proto3";
+package emission.v1;
+
+import "amino/amino.proto";
+import "emission/v1/emission.proto";
+import "emission/v1/params.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// GenesisState contains every emission primary state needed for an exact
+// export and import round trip. InitGenesis rejects a state whose allocations
+// do not add up to the bank supply.
+message GenesisState {
+  EmissionParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  EmissionParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
+  // Accepted update that applies from its effective_day; unset when none.
+  EmissionParamsV1 next_params = 3;
+  EmissionParamsMetaState next_params_meta = 4;
+  MintLedger mint_ledger = 5 [(gogoproto.nullable) = false];
+  repeated VestingGrant vesting_grants = 6 [(gogoproto.nullable) = false];
+  BucketState bucket = 7 [(gogoproto.nullable) = false];
+  repeated DayRecord day_records = 8 [(gogoproto.nullable) = false];
+  repeated DayModelFlow day_model_flows = 9 [(gogoproto.nullable) = false];
+  repeated DayPayeeWeight day_payee_weights = 10 [(gogoproto.nullable) = false];
+  repeated DayDispatchFlow day_dispatch_flows = 11 [(gogoproto.nullable) = false];
+  repeated DayModelSamples day_model_samples = 12 [(gogoproto.nullable) = false];
+  repeated DayPayerSamples day_payer_samples = 13 [(gogoproto.nullable) = false];
+  repeated WhitelistEntry whitelist = 14 [(gogoproto.nullable) = false];
+  repeated SubsidyPayer subsidy_payers = 15 [(gogoproto.nullable) = false];
+  OverflowVaultState overflow_vault = 16 [(gogoproto.nullable) = false];
+  // Accepted BucketState.validator_floor that applies with next_params.
+  shared.v1.Amount next_validator_floor = 17;
+  // Ascending by category.
+  repeated BuilderPayee builder_payees = 18 [(gogoproto.nullable) = false];
+  // Accepted whitelist entries that apply from their effective_day.
+  repeated WhitelistEntry pending_whitelist = 19 [(gogoproto.nullable) = false];
+  repeated RewardBalance reward_balances = 20 [(gogoproto.nullable) = false];
+  repeated RewardSweepState reward_sweeps = 21 [(gogoproto.nullable) = false];
+  repeated ValidatorDayReward validator_day_rewards = 22 [(gogoproto.nullable) = false];
+  repeated RewardClaimCursor reward_claim_cursors = 23 [(gogoproto.nullable) = false];
+  ValidatorCashPoolState validator_cash_pool = 24 [(gogoproto.nullable) = false];
+  repeated ValidatorCashBalance validator_cash_balances = 25 [(gogoproto.nullable) = false];
+}

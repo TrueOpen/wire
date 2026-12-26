@@ -1,0 +1,35 @@
+syntax = "proto3";
+package emission.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "emission/v1/msg.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// Msg defines the emission transactions. Messages signed by a wallet have flat
+// fields, one signer and no oneof, so the EIP-712 projection can render them.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  // ClaimVested pays the released part of one vesting grant.
+  rpc ClaimVested(MsgClaimVested) returns (MsgClaimVestedResponse);
+  // ProposeBeneficiary names a new beneficiary of one grant.
+  rpc ProposeBeneficiary(MsgProposeBeneficiary) returns (MsgProposeBeneficiaryResponse);
+  // AcceptBeneficiary completes the change from the new address.
+  rpc AcceptBeneficiary(MsgAcceptBeneficiary) returns (MsgAcceptBeneficiaryResponse);
+  // ProposeBuilderPayee names a new payee of one builder category.
+  rpc ProposeBuilderPayee(MsgProposeBuilderPayee) returns (MsgProposeBuilderPayeeResponse);
+  // AcceptBuilderPayee completes the change from the new address.
+  rpc AcceptBuilderPayee(MsgAcceptBuilderPayee) returns (MsgAcceptBuilderPayeeResponse);
+  // ClaimRewards pays the signer's matured rewards, oldest day first, and its
+  // order fee cash.
+  rpc ClaimRewards(MsgClaimRewards) returns (MsgClaimRewardsResponse);
+  // UpdateEmissionParams applies one governed parameter version.
+  rpc UpdateEmissionParams(MsgUpdateEmissionParams) returns (MsgUpdateEmissionParamsResponse);
+  // SetWhitelistEntry adds or replaces one whitelist entry.
+  rpc SetWhitelistEntry(MsgSetWhitelistEntry) returns (MsgSetWhitelistEntryResponse);
+  // SetSubsidyPayer registers or removes one subsidy payer.
+  rpc SetSubsidyPayer(MsgSetSubsidyPayer) returns (MsgSetSubsidyPayerResponse);
+  // SpendOverflowVault pays from the sealed vault within the annual cap.
+  rpc SpendOverflowVault(MsgSpendOverflowVault) returns (MsgSpendOverflowVaultResponse);
+}
