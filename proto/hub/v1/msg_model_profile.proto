@@ -73,6 +73,12 @@ message MsgRefundModelRegistrationDepositResponse {
 // model is REGISTERED: nodes and users of an ACTIVE model are not cut off, and a
 // frozen model is left to governance. It is final, as every DELISTED status; it
 // blocks nobody else, because model_id contains the proposer address.
+//
+// Delisting only stops new orders. An order accepted before it runs, is checked and
+// settles as if the model were still registered: whether a node may serve or check
+// it is judged by the support declarations and status at the time the order was
+// accepted. The support declarations of the model are removed only after its last
+// accepted order is final.
 // EventModelStateChanged reports it with MODEL_STATUS_SOURCE_PROPOSER.
 message MsgDelistModel {
   option (cosmos.msg.v1.signer) = "proposer_address";
