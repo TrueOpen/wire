@@ -72,6 +72,11 @@ message EmissionParamsV1 {
   // validator's own stake first and names no forfeit of delegator rewards. It does
   // not change how delegated stake itself is slashed.
   bool forfeit_delegator_rewards = 20;
+  // Change of a vesting beneficiary: how long after the proposal it can be
+  // accepted, and how long after the proposal it lapses. The second is the
+  // larger one.
+  uint64 beneficiary_change_delay_seconds = 21;
+  uint64 beneficiary_change_expiry_seconds = 22;
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.

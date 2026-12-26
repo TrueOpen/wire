@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
+
+- `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
+  (25): funds a slash froze keep taking a part of their role's cap unless
+  governance sets the parameter.
+- `DayRecord` fields 31-34 count the days the chain ran, so that a halt does not
+  shorten the wait before a day's rewards are minted or the period to claim them.
+- `RewardDebt`, `GenesisState.reward_debts` (26), `EventRewardDebtChanged`,
+  `QueryRewardsResponse.outstanding_debt` (6) and
+  `TaskSettlementState.emission_day` (55): an order revoked after its rewards were
+  minted is taken off later rewards.
+- `EventLedgerStepFailed`, and `rows_withheld` (6) in `MsgClaimRewardsResponse` and
+  `EventRewardClaimed`.
+- A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,
+  `EmissionParamsV1` fields 21-22 and `EventBeneficiaryProposed` fields 4-5.
+- The paged queries of `stakebook.v1` say what they do: a limit above 200 means
+  200, rows are in the order of the address bytes, and only an empty next value
+  ends a list.
+
 ### Bond funders, and state the economic model could not export (`hub.v1`, `stakebook.v1`, `task.v1`)
 
 - `MsgRegisterBondFunder` records an account that funds an operator's bond in
