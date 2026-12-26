@@ -123,6 +123,9 @@ message FeeRule5GenesisState {
   repeated TaskDispatchBasisState dispatch_bases = 1 [(gogoproto.nullable) = false];
   repeated RenewalGroupState renewal_groups = 2 [(gogoproto.nullable) = false];
   repeated ImmediatePaidState immediate_paid = 3 [(gogoproto.nullable) = false];
+  // Validator fees that already are in the validator cash account and that
+  // emission.v1 has not booked yet. The next settlement books them.
+  shared.v1.Amount unbooked_validator_cash = 4 [(gogoproto.nullable) = false];
 }
 
 // EventImmediatePaid is emitted when a task is paid at finality instead of with

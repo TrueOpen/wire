@@ -41,4 +41,7 @@ message GenesisState {
   // Ascending by id. The ids come from next_unbonding_id.
   repeated RedelegationEntry redelegations = 24 [(gogoproto.nullable) = false];
   repeated ProposalValidatorVoteState proposal_validator_votes = 25 [(gogoproto.nullable) = false];
+  // Ascending by address and role, one row for each gateway and validator that
+  // meets the operator threshold.
+  repeated OperatorFloor operator_floors = 26 [(gogoproto.nullable) = false];
 }

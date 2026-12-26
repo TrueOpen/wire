@@ -24,9 +24,10 @@ message ServiceBondState {
   uint32 normal_action_count_since_jail = 10;
   uint64 last_stake_height = 11;
   uint64 last_unstake_height = 12;
-  // Accounts that funded the bond: the signer of the first stake message and
-  // of later top-ups from other accounts, at most four. A Verifier whose bond
-  // shares a funder with a Worker's bond is not drawn to audit that Worker.
+  // Accounts that funded the bond, ascending, at most four, recorded with
+  // MsgRegisterBondFunder. Operators that share a funder count as one entity: a
+  // Verifier whose bond shares a funder with a Worker's bond is not drawn to audit
+  // that Worker. Cleared when the operator exits.
   repeated string bond_funder_addresses = 13 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // The operator is not a Worker dispatch candidate while this is set. It may
   // finish tasks already assigned and may still be drawn as a Verifier.

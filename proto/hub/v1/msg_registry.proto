@@ -95,6 +95,35 @@ message MsgStakeServiceResponse {
   shared.v1.MutationStatusV1 status = 5;
 }
 
+// MsgRegisterBondFunder records an account that funds the operator's bond in
+// ServiceBondState.bond_funder_addresses. Both accounts must sign: with one
+// signature alone, an operator could name a stranger's account or a funder could
+// attach itself to a stranger's node, and unrelated operators would then count as
+// one entity. Registering is voluntary. The record cannot be withdrawn while the
+// bond lives. Repeating a recorded pair changes nothing. The first signer pays
+// the transaction fee. Needs Hub parameter schema version 4.
+message MsgRegisterBondFunder {
+  option (cosmos.msg.v1.signer) = "operator_address";
+  option (cosmos.msg.v1.signer) = "funder_address";
+  option (amino.name) = "trueopen/x/hub/MsgRegisterBondFunder";
+
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // A user account other than the operator. Module accounts are rejected.
+  string funder_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgRegisterBondFunderResponse returns the funders after the message.
+message MsgRegisterBondFunderResponse {
+  repeated string bond_funder_addresses = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// EventBondFunderRegistered is emitted once per recorded pair.
+message EventBondFunderRegistered {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string funder_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
 // MsgBeginServiceUnstake starts a slashable service-bond unbonding entry.
 message MsgBeginServiceUnstake {
   option (cosmos.msg.v1.signer) = "operator_address";
