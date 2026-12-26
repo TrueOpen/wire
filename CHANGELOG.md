@@ -12,7 +12,8 @@
 - `RewardDebt`, `GenesisState.reward_debts` (26), `EventRewardDebtChanged`,
   `QueryRewardsResponse.outstanding_debt` (6) and
   `TaskSettlementState.emission_day` (55): an order revoked after its rewards were
-  minted is taken off later rewards.
+  minted is taken off later rewards. `RewardDebt.day` and `role` (3-4) name the
+  one reward that pays a debt of a day that was closed but not yet minted.
 - `EventLedgerStepFailed`, and `rows_withheld` (6) in `MsgClaimRewardsResponse` and
   `EventRewardClaimed`.
 - A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,

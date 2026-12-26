@@ -195,7 +195,7 @@ message QueryRewardsResponse {
   shared.v1.Amount total_pending = 4 [(gogoproto.nullable) = false];
   // Order fee cash that can be claimed now; not part of total_claimable.
   shared.v1.Amount claimable_cash = 5 [(gogoproto.nullable) = false];
-  // RewardDebt of the address, not taken off the amounts above.
+  // Sum of the RewardDebt rows of the address, not taken off the amounts above.
   shared.v1.Amount outstanding_debt = 6 [(gogoproto.nullable) = false];
 }
 

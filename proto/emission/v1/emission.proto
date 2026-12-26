@@ -524,9 +524,14 @@ message OverflowVaultState {
 }
 
 // RewardDebt is what one address owes because an order it was rewarded for was
-// revoked after its rewards were minted (key payee_address). Later rewards of the
-// address pay it off, into the sealed vault. A row at zero is removed.
+// revoked too late to change the closed day (key payee_address, day, role). It is
+// taken off rewards into the sealed vault. A row at zero is removed.
 message RewardDebt {
   string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  // Both set: the day was closed but not minted, and only the reward of that day
+  // and role pays the debt. Both unset: the reward was already minted, and any
+  // later reward of the address pays it. One without the other is invalid.
+  uint64 day = 3;
+  RewardRole role = 4;
 }
