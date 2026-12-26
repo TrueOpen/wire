@@ -49,8 +49,9 @@ enum TreasurySourceKind {
 // TreasuryState is the protocol treasury balance and its monotonic version.
 //
 // V1 has no maintenance-rate controller and no automatic infrastructure
-// reward: the wire API restricts Treasury outflow to x/gov approved
-// typed TreasurySpend items, and unspent budget simply stays here. The
+// reward: the wire API restricts Treasury outflow to governance, through typed
+// TreasurySpend items or, from Hub parameter schema version 4 on,
+// MsgTreasurySpend. Unspent budget simply stays here. The
 // block-end invariant of this contract requires this balance to equal the treasury
 // module account balance.
 // TreasuryState defines the TreasuryState wire type.
@@ -117,6 +118,26 @@ message TreasurySpendEpochCleanupCursorState {
   optional string last_recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 visited_count = 4;
   uint64 deleted_count = 5;
+}
+
+// TreasurySpendRecordState is one executed MsgTreasurySpend (key sequence).
+message TreasurySpendRecordState {
+  uint64 sequence = 1;
+  string recipient_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  TreasuryPurposeCode purpose_code = 4;
+  string memo = 5;
+  uint64 spend_year = 6;
+  uint64 executed_height = 7;
+  uint64 treasury_version_after = 8;
+}
+
+// TreasurySpendYearState sums what MsgTreasurySpend paid in the current spend
+// year. It restarts from zero in a new year.
+message TreasurySpendYearState {
+  // floor((UTC day - genesis UTC day) / 365).
+  uint64 spend_year = 1;
+  shared.v1.Amount spent_amount = 2 [(gogoproto.nullable) = false];
 }
 
 // ExecuteTreasurySpendV1 is the internal typed governance action of

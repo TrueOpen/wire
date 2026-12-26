@@ -1,0 +1,146 @@
+{
+  "schema": "trueopen-task-fee-rule-5-economics-v1",
+  "contract": "Fee rule 5 admission maxima of a TaskOrderV3",
+  "notes": [
+    "compute_max = floor(max_output_tokens * price_bid / 1000000), verify_max = floor(compute_max * verify_ratio_bps / 10000), worker_max = compute_max - verify_max, order_value = compute_max, protocol_fee_max = floor(compute_max * max(fee_in_quota_bps, fee_over_quota_bps) / 10000), required_max_fee = order_value + protocol_fee_max + tx_fee_reserve. Each product uses a 128-bit intermediate and one floor; every result must fit in u64.",
+    "The rates are conformance examples, not network defaults."
+  ],
+  "cases": [
+    {
+      "name": "exact_budget",
+      "note": "max_fee equals order_value + protocol_fee_max + tx_fee_reserve. The verify share is inside order_value.",
+      "inputs": {
+        "max_output_tokens": "1000000",
+        "price_bid": "100000000",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "1000",
+        "max_fee": "121001000"
+      },
+      "expect": "accept",
+      "compute_max": "100000000",
+      "verify_max": "2000000",
+      "worker_max": "98000000",
+      "order_value": "100000000",
+      "protocol_fee_max": "21000000",
+      "required_max_fee": "121001000"
+    },
+    {
+      "name": "one_short",
+      "note": "One atomic unit below exact_budget.",
+      "inputs": {
+        "max_output_tokens": "1000000",
+        "price_bid": "100000000",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "1000",
+        "max_fee": "121000999"
+      },
+      "expect": "reject"
+    },
+    {
+      "name": "in_quota_budget_is_not_enough",
+      "note": "A budget computed with the in-quota rate. Admission always reserves the over-quota rate.",
+      "inputs": {
+        "max_output_tokens": "1000000",
+        "price_bid": "100000000",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "1000",
+        "max_fee": "106001000"
+      },
+      "expect": "reject"
+    },
+    {
+      "name": "verify_added_on_top_is_not_needed",
+      "note": "The inputs of exact_budget with the fee rule 2 and 3 formula for max_fee, which adds the verify share. It is more than needed and is accepted; the refund returns the rest.",
+      "inputs": {
+        "max_output_tokens": "1000000",
+        "price_bid": "100000000",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "1000",
+        "max_fee": "123001000"
+      },
+      "expect": "accept",
+      "compute_max": "100000000",
+      "verify_max": "2000000",
+      "worker_max": "98000000",
+      "order_value": "100000000",
+      "protocol_fee_max": "21000000",
+      "required_max_fee": "121001000"
+    },
+    {
+      "name": "floors",
+      "note": "Every division rounds down, and worker_max takes the remainder of the verify share.",
+      "inputs": {
+        "max_output_tokens": "333",
+        "price_bid": "1000001",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "0",
+        "max_fee": "1000"
+      },
+      "expect": "accept",
+      "compute_max": "333",
+      "verify_max": "6",
+      "worker_max": "327",
+      "order_value": "333",
+      "protocol_fee_max": "69",
+      "required_max_fee": "402"
+    },
+    {
+      "name": "no_verify_share",
+      "note": "A zero verify_ratio_bps leaves the whole compute amount to the Worker.",
+      "inputs": {
+        "max_output_tokens": "1200",
+        "price_bid": "100000000",
+        "verify_ratio_bps": 0,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "0",
+        "max_fee": "145200"
+      },
+      "expect": "accept",
+      "compute_max": "120000",
+      "verify_max": "0",
+      "worker_max": "120000",
+      "order_value": "120000",
+      "protocol_fee_max": "25200",
+      "required_max_fee": "145200"
+    },
+    {
+      "name": "dust_order",
+      "note": "compute_max rounds down to zero.",
+      "inputs": {
+        "max_output_tokens": "1",
+        "price_bid": "999999",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "0",
+        "max_fee": "1000"
+      },
+      "expect": "reject"
+    },
+    {
+      "name": "u64_overflow",
+      "note": "order_value fits in u64 and the required budget does not.",
+      "inputs": {
+        "max_output_tokens": "1000000",
+        "price_bid": "18446744073709551615",
+        "verify_ratio_bps": 200,
+        "fee_in_quota_bps": 600,
+        "fee_over_quota_bps": 2100,
+        "tx_fee_reserve": "0",
+        "max_fee": "18446744073709551615"
+      },
+      "expect": "reject"
+    }
+  ]
+}

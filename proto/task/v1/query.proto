@@ -5,6 +5,7 @@ package task.v1;
 import "google/api/annotations.proto";
 import "task/v1/anchor.proto";
 import "task/v1/anchor_panel.proto";
+import "task/v1/fee_rule_5.proto";
 import "task/v1/query_dispatch.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
@@ -22,6 +23,11 @@ service Query {
   // Params returns Task parameters.
   rpc Params(QueryTaskParamsRequest) returns (QueryTaskParamsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/params";
+  }
+  // TaskFeeBreakdown returns the fees of one fee rule 5 task and whether it
+  // earns emission.
+  rpc TaskFeeBreakdown(QueryTaskFeeBreakdownRequest) returns (QueryTaskFeeBreakdownResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/task_fee_breakdown/{task_id}";
   }
   // Task returns the composite view of one task.
   rpc Task(QueryTaskRequest) returns (QueryTaskResponse) {

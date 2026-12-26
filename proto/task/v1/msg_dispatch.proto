@@ -11,6 +11,7 @@ import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
 import "task/v1/dispatch_state.proto";
+import "task/v1/fee_rule_5.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/msg_verification.proto";
 
@@ -29,6 +30,12 @@ message MsgRecordDispatch {
   // under the order's key, is refused. Used only when the task's frozen
   // input_token_tolerance is non-zero.
   repeated OrderInputTokensAttestationV1 input_tokens_attestations = 3;
+  // Fee rule 5: how orders of this message were dispatched, matched to an entry
+  // by order_digest. The basis follows from the order's ticket and an entry
+  // is only needed to name another anchor; see DispatchBasisV1. An entry that
+  // names no order of this message is refused, and the field must be empty under
+  // another fee rule.
+  repeated DispatchBasisV1 dispatch_bases = 4;
 }
 // MsgRecordDispatchResponse returns one result in input order. object_id is
 // dispatch_record_entry_digest for dispatch, takeover_entry_digest for takeover;

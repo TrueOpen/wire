@@ -2,7 +2,9 @@ syntax = "proto3";
 package hub.v1;
 
 import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
 import "hub/v1/common.proto";
+import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 
@@ -54,6 +56,20 @@ message ServiceBondState {
   // Declared in-flight verification cap; 0 inherits
   // default_verifier_max_concurrent.
   uint32 max_concurrent_verifications = 24;
+  // Bond floors frozen for this operator, ascending by resource_tier.
+  repeated BondFloorSnapshotV1 bond_floor_snapshots = 25 [(gogoproto.nullable) = false];
+}
+
+// BondFloorSnapshotV1 is the bond floor one operator joined a resource tier at.
+// It is written when the operator first meets WorkerBondFloorV1.min_bond of the
+// tier. From then on the floor that applies to the operator is the lower of this
+// and the current parameter, so a raised parameter reaches new operators only
+// and never asks an earlier one for more. The row ends when the operator exits
+// with its whole bond; a later return takes the parameter of that time.
+message BondFloorSnapshotV1 {
+  uint32 resource_tier = 1;
+  shared.v1.Amount min_bond = 2 [(gogoproto.nullable) = false];
+  uint64 snapshot_height = 3;
 }
 
 // ServiceRoleLockV1 is the one role an operator may hold under the V1
@@ -82,7 +98,8 @@ message WorkerQuotaState {
   uint64 updated_height = 5;
 }
 
-// UnbondingState is one open or matured service unbonding entry (6.4).
+// UnbondingState is one open or matured service unbonding entry (6.4). An entry
+// matures by time when mature_time is set and by mature_height otherwise.
 message UnbondingState {
   reserved 7;
   reserved "pending_slash_hold";
@@ -91,9 +108,14 @@ message UnbondingState {
   string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 amount = 3;
   uint64 request_height = 4;
+  // Zero when mature_time is set.
   uint64 mature_height = 5;
   UnbondingStatus status = 6;
   uint64 slash_applied_amount = 8;
+  // UNIX seconds the entry matures at, fixed when the request is made: request
+  // time + EconomicsParamsV1.service_unbonding_seconds. Zero for an entry that
+  // matures by height, which includes every entry written before this field.
+  uint64 mature_time = 9;
 }
 
 // UnbondingReceiptState is the terminal receipt of one withdrawn or slashed unbonding (6.4).

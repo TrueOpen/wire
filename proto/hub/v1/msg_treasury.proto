@@ -1,0 +1,85 @@
+syntax = "proto3";
+package hub.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "hub/v1/treasury.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/hub/types";
+
+// The two messages below replace the typed governance contents
+// ExecuteTreasurySpendV1 and ReplaceBuilderSetV1, which only execute in the
+// block their proposal passes in and so cannot wait in a timelock. The messages
+// read nothing from a proposal: the governance authority signs them, and they
+// run whenever they are routed. HubParamsV2.schema_version decides which of them
+// apply: below 4 the messages are refused, from 4 on the two contents are, so there
+// is no way around the delay.
+
+// MsgTreasurySpend pays from the protocol treasury. It is rejected when the
+// amount is zero or above the balance, when the spend year's total would exceed
+// EconomicsParamsV1.treasury_annual_spend_cap, or when a treasury_spend_limit_*
+// parameter would be exceeded; the per-proposal limit applies to each message.
+// Every execution is a payment of its own: there is no replay key.
+message MsgTreasurySpend {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/hub/MsgTreasurySpend";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  TreasuryPurposeCode purpose_code = 4;
+  // Public purpose of the payment, UTF-8, 1-256 bytes.
+  string memo = 5;
+}
+
+// MsgTreasurySpendResponse returns the record and the treasury after the payment.
+message MsgTreasurySpendResponse {
+  uint64 spend_sequence = 1;
+  shared.v1.Amount treasury_balance = 2 [(gogoproto.nullable) = false];
+  uint64 treasury_version = 3;
+  shared.v1.Amount spent_in_year = 4 [(gogoproto.nullable) = false];
+}
+
+// EventTreasurySpent is emitted once per executed MsgTreasurySpend.
+message EventTreasurySpent {
+  uint64 spend_sequence = 1;
+  string source_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  TreasuryPurposeCode purpose_code = 5;
+  string memo = 6;
+  uint64 treasury_version = 7;
+}
+
+// MsgReplaceBuilderSet replaces the governed gateway list as a whole. A list
+// that no longer matches the expected version and hash is not replaced, and at
+// most one replacement can be pending.
+message MsgReplaceBuilderSet {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/hub/MsgReplaceBuilderSet";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 expected_current_version = 2;
+  bytes expected_current_set_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string next_builder_set_id = 4;
+  // Ascending by address bytes, without duplicates.
+  repeated string members = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Blocks between the execution of this message and the height the new list
+  // applies from; at least builder_set_update_lead_blocks. It is relative
+  // because the execution height is unknown when the proposal is written.
+  uint64 effective_delay_blocks = 6;
+}
+
+// MsgReplaceBuilderSetResponse returns the accepted replacement.
+message MsgReplaceBuilderSetResponse {
+  uint64 next_builder_set_version = 1;
+  bytes next_builder_set_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 effective_height = 3;
+}

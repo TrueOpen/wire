@@ -302,6 +302,26 @@ message TaskBudgetState {
   string routing_fee_payee = 23 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // The model's registered proposer_address at admission.
   string model_revenue_payee = 24 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Fields 25-32 are written at admission under fee rule 5 and stay zero or
+  // empty under fee rules 2 and 3. Under fee rule 5 worker_max + verify_max is
+  // the largest net compute amount and verify_max is the part of it that
+  // verify_ratio_bps_snapshot gives, rounded down. routing_fee_payee is the
+  // gateway that receives the gateway fee. maintenance_rate_bps_snapshot, fields
+  // 19-22 and field 24 are zero or empty.
+  uint32 fee_in_quota_bps_snapshot = 25;
+  uint32 fee_over_quota_bps_snapshot = 26;
+  uint32 gateway_fee_bps_snapshot = 27;
+  uint32 validator_fee_bps_snapshot = 28;
+  // Protocol fee reserved on top of the largest net compute amount. The whole
+  // amount is reserved at the over-quota rate, because the quota left when the
+  // order is recorded is unknown to its signer; the excess is refunded.
+  shared.v1.Amount protocol_fee_max = 29 [(gogoproto.nullable) = false];
+  // Channel of the payer; empty for none.
+  string channel_address = 30 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // UTC day and amount of channel quota reserved for the task. Settlement uses
+  // at most this amount and returns the rest only within the same day.
+  uint64 quota_day = 31;
+  shared.v1.Amount quota_reserved = 32 [(gogoproto.nullable) = false];
 }
 
 // SessionKeyGrantV1 registers a delegated order/request signer for one session.

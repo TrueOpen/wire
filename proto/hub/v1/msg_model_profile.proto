@@ -7,6 +7,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "hub/v1/model_profile_state.proto";
 import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
 import "shared/v1/model_profile.proto";
 import "shared/v1/rest_encoding.proto";
 
@@ -29,6 +30,9 @@ message MsgRegisterModelProfileResponse {
   bool idempotent_replay = 4;
   uint64 registered_height = 5;
   shared.v1.Amount registration_fee_paid = 6 [(gogoproto.nullable) = false];
+  // Refundable deposit taken with the first profile of a model; zero for a later
+  // version.
+  shared.v1.Amount registration_deposit_paid = 7 [(gogoproto.nullable) = false];
 }
 
 // MsgSetModelAuditConfig sets the V1 protocol audit configuration of one
@@ -43,3 +47,58 @@ message MsgSetModelAuditConfig {
 
 // MsgSetModelAuditConfigResponse is empty.
 message MsgSetModelAuditConfigResponse {}
+
+// MsgRefundModelRegistrationDeposit pays the whole registration deposit of one
+// model back to its proposer, once. It is accepted when the model is ACTIVE or
+// DELISTED and has been so for EconomicsParamsV1.model_deposit_hold_seconds without
+// interruption (ModelState.status_since_time), at the parameter value of the time
+// of the message. The model itself does not change.
+message MsgRefundModelRegistrationDeposit {
+  option (cosmos.msg.v1.signer) = "proposer_address";
+  option (amino.name) = "trueopen/x/hub/MsgRefundModelRegistrationDeposit";
+
+  // ModelState.proposer_address.
+  string proposer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgRefundModelRegistrationDepositResponse returns the paid amount.
+message MsgRefundModelRegistrationDepositResponse {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgDelistModel delists a model its own proposer registered, so that a model
+// nobody supports does not keep the deposit forever. It is accepted only while the
+// model is REGISTERED: nodes and users of an ACTIVE model are not cut off, and a
+// frozen model is left to governance. It is final, as every DELISTED status; it
+// blocks nobody else, because model_id contains the proposer address.
+//
+// Delisting only stops new orders. An order accepted before it runs, is checked and
+// settles as if the model were still registered: whether a node may serve or check
+// it is judged by the support declarations and status at the time the order was
+// accepted. The support declarations of the model are removed only after its last
+// accepted order is final.
+// EventModelStateChanged reports it with MODEL_STATUS_SOURCE_PROPOSER.
+message MsgDelistModel {
+  option (cosmos.msg.v1.signer) = "proposer_address";
+  option (amino.name) = "trueopen/x/hub/MsgDelistModel";
+
+  // ModelState.proposer_address.
+  string proposer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgDelistModelResponse returns when the deposit can be refunded.
+message MsgDelistModelResponse {
+  // UNIX seconds, at the current parameter value.
+  uint64 deposit_refundable_time = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// EventModelRegistrationDepositRefunded is emitted once per refund.
+message EventModelRegistrationDepositRefunded {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string proposer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+}
