@@ -5,6 +5,7 @@ package task.v1;
 import "google/api/annotations.proto";
 import "task/v1/anchor.proto";
 import "task/v1/anchor_panel.proto";
+import "task/v1/fee_rule_v4.proto";
 import "task/v1/query_dispatch.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
@@ -22,6 +23,15 @@ service Query {
   // Params returns Task parameters.
   rpc Params(QueryTaskParamsRequest) returns (QueryTaskParamsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/params";
+  }
+  // PendingFeeChange returns the fee rule 4 rate change waiting out its
+  // notice, if any.
+  rpc PendingFeeChange(QueryPendingFeeChangeRequest) returns (QueryPendingFeeChangeResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/pending_fee_change";
+  }
+  // BuilderTee returns a Builder's TEE record (fee rule 4).
+  rpc BuilderTee(QueryBuilderTeeRequest) returns (QueryBuilderTeeResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/builder_tee/{builder_address}";
   }
   // Task returns the composite view of one task.
   rpc Task(QueryTaskRequest) returns (QueryTaskResponse) {
