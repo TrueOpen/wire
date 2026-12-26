@@ -1,0 +1,57 @@
+syntax = "proto3";
+package custody.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "custody/v1/custody.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// EventCustodyProposed is emitted when a proposal is created.
+message EventCustodyProposed {
+  uint64 custody_id = 1;
+  uint64 proposal_id = 2;
+  CustodyActionKind kind = 3;
+  string proposer_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string action_hash = 5;
+}
+
+// EventCustodyApproved is emitted once per approval.
+message EventCustodyApproved {
+  uint64 custody_id = 1;
+  uint64 proposal_id = 2;
+  string member_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 approval_count = 4;
+  uint32 threshold = 5;
+  // Zero unless the approval started the delay.
+  uint64 executable_time = 6;
+}
+
+// EventCustodyExecuted is emitted when an action is executed.
+message EventCustodyExecuted {
+  uint64 custody_id = 1;
+  uint64 proposal_id = 2;
+  CustodyActionKind kind = 3;
+  // Zero when the action moves no funds.
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  string source_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Empty when the action moves no funds.
+  string destination_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventCustodyProposalClosed is emitted when a proposal ends without execution.
+message EventCustodyProposalClosed {
+  uint64 custody_id = 1;
+  uint64 proposal_id = 2;
+  CustodyProposalStatus status = 3;
+  string reason = 4;
+}
+
+// EventCustodyHotWithdrawn is emitted once per hot withdrawal.
+message EventCustodyHotWithdrawn {
+  uint64 custody_id = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  string source_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string destination_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}

@@ -1,0 +1,573 @@
+{
+  "schema": "trueopen-custody-action-hash-v1",
+  "domain": "TRUEOPEN_CUSTODY_ACTION_V1",
+  "notes": [
+    "action_hash is CustodyProposal.action_hash and MsgCustodyApprove.action_hash. The approve case of wallet_messages_amino_v1.json approves the transfer case.",
+    "Values are conformance examples, not network parameters."
+  ],
+  "cases": [
+    {
+      "name": "transfer",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+          "name": "recipient_address",
+          "type": "address"
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "10000000000000"
+            }
+          ],
+          "name": "amount",
+          "type": "frame"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d30000000000000016000000000000000e3130303030303030303030303030",
+      "action_hash": "2f12f662038cd5762b66428d23ad8dc37cb9dba8dbbf5dc31742027055c9708f"
+    },
+    {
+      "name": "allocate_bootstrap",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+          "name": "address",
+          "type": "address"
+        },
+        {
+          "name": "role",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "300000000000"
+            }
+          ],
+          "name": "amount",
+          "type": "frame"
+        },
+        {
+          "name": "expiry_day",
+          "type": "uint64",
+          "value": 21000
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000020000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d30000000000000004000000010000000000000014000000000000000c33303030303030303030303000000000000000080000000000005208",
+      "action_hash": "dbc24ee47e461794056efeb50eec3258a88b74839dbdb1d03f85bb51ec924c7d"
+    },
+    {
+      "name": "recall_bootstrap",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 3
+        },
+        {
+          "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+          "name": "address",
+          "type": "address"
+        },
+        {
+          "name": "role",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "300000000000"
+            }
+          ],
+          "name": "amount",
+          "type": "frame"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000030000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d30000000000000004000000010000000000000014000000000000000c333030303030303030303030",
+      "action_hash": "cc5449815f74de463757649e1c62a6ae29e68025ac99b1c5a04c5f230de5fb98"
+    },
+    {
+      "name": "claim_vested",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 4
+        },
+        {
+          "name": "grant_id",
+          "type": "uint64",
+          "value": 1
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000000400000000000000080000000000000001",
+      "action_hash": "605cdc3667f537ca92ae1ade2d11e0362d6197e2e4bf2603dbb20901c6c20923"
+    },
+    {
+      "name": "beneficiary_propose",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 5
+        },
+        {
+          "name": "grant_id",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "step",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "fields": [
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "new_beneficiary_address",
+              "type": "address"
+            }
+          ],
+          "name": "new_beneficiary_address",
+          "present": true,
+          "type": "optional"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000000500000000000000080000000000000001000000000000000400000001000000000000001d010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+      "action_hash": "8da93ee38d4eb79e6994e92e4ce39c76b0971de6f1e81506de54dd592ea222bc"
+    },
+    {
+      "name": "beneficiary_accept",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 5
+        },
+        {
+          "name": "grant_id",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "step",
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "name": "new_beneficiary_address",
+          "present": false,
+          "type": "optional"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000000500000000000000080000000000000001000000000000000400000002000000000000000100",
+      "action_hash": "4eb666f5e1b7853c666330dd142fb027e146270d0199d566abd6b8d4ee6d03b7"
+    },
+    {
+      "name": "set_members",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 6
+        },
+        {
+          "name": "member_addresses",
+          "type": "frame",
+          "fields": [
+            {
+              "name": "element_count",
+              "type": "uint32",
+              "value": 3
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "0",
+              "type": "address"
+            },
+            {
+              "bech32": "trueopen1xvenxvenxvenxvenxvenxvenxvenxven7n5qcc",
+              "hex": "3333333333333333333333333333333333333333",
+              "name": "1",
+              "type": "address"
+            },
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "2",
+              "type": "address"
+            }
+          ]
+        },
+        {
+          "name": "threshold",
+          "type": "uint32",
+          "value": 2
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b00000000000000080000000000000001000000000000000400000006000000000000006000000000000000040000000300000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000001433333333333333333333333333333333333333330000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3000000000000000400000002",
+      "action_hash": "79833fe8b63708a5fe0e3db6c25fa62096df4b36ad668cd5604e2a48db690c8f"
+    },
+    {
+      "name": "set_limits",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 7
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "10000000000000"
+            }
+          ],
+          "name": "daily_limit",
+          "type": "frame"
+        },
+        {
+          "name": "unlimited_daily",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "delay_seconds",
+          "type": "uint64",
+          "value": 172800
+        },
+        {
+          "name": "proposal_lifetime_seconds",
+          "type": "uint64",
+          "value": 1209600
+        },
+        {
+          "fields": [
+            {
+              "bech32": "trueopen1xvenxvenxvenxvenxvenxvenxvenxven7n5qcc",
+              "hex": "3333333333333333333333333333333333333333",
+              "name": "hot_operator_address",
+              "type": "address"
+            }
+          ],
+          "name": "hot_operator_address",
+          "present": true,
+          "type": "optional"
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "10500000000"
+            }
+          ],
+          "name": "hot_daily_limit",
+          "type": "frame"
+        },
+        {
+          "name": "hot_destination_addresses",
+          "type": "frame",
+          "fields": [
+            {
+              "name": "element_count",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "0",
+              "type": "address"
+            }
+          ]
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000070000000000000016000000000000000e31303030303030303030303030300000000000000001000000000000000008000000000002a30000000000000000080000000000127500000000000000001d01000000000000001433333333333333333333333333333333333333330000000000000013000000000000000b313035303030303030303000000000000000280000000000000004000000010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+      "action_hash": "166158e037863530fe801a40f78b6031e8f46790b7ba32128c8f9883312e28c0"
+    },
+    {
+      "name": "builder_payee_propose",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 8
+        },
+        {
+          "name": "category",
+          "type": "enum",
+          "value": 3
+        },
+        {
+          "name": "step",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "fields": [
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "new_payee_address",
+              "type": "address"
+            }
+          ],
+          "name": "new_payee_address",
+          "present": true,
+          "type": "optional"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b00000000000000080000000000000001000000000000000400000008000000000000000400000003000000000000000400000001000000000000001d010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+      "action_hash": "e9db23f2f03cbb93b930aaf87be2b61063ac6f1be1a194151bce7c7868efc31b"
+    },
+    {
+      "name": "cancel_timelocked",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 9
+        },
+        {
+          "name": "operation_id",
+          "type": "uint64",
+          "value": 7
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "wrong recipient"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000000900000000000000080000000000000007000000000000000f77726f6e6720726563697069656e74",
+      "action_hash": "5464cc34e280d4ed2c554618b6bc27afd6d6dc13dc3a54c8cbdb0b9d27ee4d09"
+    }
+  ]
+}

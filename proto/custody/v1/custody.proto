@@ -1,0 +1,252 @@
+syntax = "proto3";
+package custody.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// CustodyActionKind is the closed list of things a custody account can do.
+// There is no action that executes an arbitrary message.
+enum CustodyActionKind {
+  // Never stored.
+  CUSTODY_ACTION_KIND_UNSPECIFIED = 0;
+  // Transfer TO1.
+  CUSTODY_ACTION_KIND_TRANSFER = 1;
+  // Allocate or extend bootstrap funds.
+  CUSTODY_ACTION_KIND_ALLOCATE_BOOTSTRAP = 2;
+  // Recall bootstrap funds.
+  CUSTODY_ACTION_KIND_RECALL_BOOTSTRAP = 3;
+  // Claim a vesting grant.
+  CUSTODY_ACTION_KIND_CLAIM_VESTED = 4;
+  // Propose or accept the beneficiary of a vesting grant.
+  CUSTODY_ACTION_KIND_BENEFICIARY = 5;
+  // Change the members and the threshold.
+  CUSTODY_ACTION_KIND_SET_MEMBERS = 6;
+  // Change the limits, the delay and the hot withdrawal settings.
+  CUSTODY_ACTION_KIND_SET_LIMITS = 7;
+  // Propose or accept the payee of a category of the daily builder emission.
+  CUSTODY_ACTION_KIND_BUILDER_PAYEE = 8;
+  // Cancel one operation waiting in the timelock. It has no delay.
+  CUSTODY_ACTION_KIND_CANCEL_TIMELOCKED = 9;
+}
+
+// CustodyProposalStatus is the lifecycle of one proposal.
+enum CustodyProposalStatus {
+  // Never stored.
+  CUSTODY_PROPOSAL_STATUS_UNSPECIFIED = 0;
+  // Collecting approvals.
+  CUSTODY_PROPOSAL_STATUS_OPEN = 1;
+  // Approved and waiting for executable_time.
+  CUSTODY_PROPOSAL_STATUS_WAITING = 2;
+  // Executed.
+  CUSTODY_PROPOSAL_STATUS_EXECUTED = 3;
+  // Cancelled by the members.
+  CUSTODY_PROPOSAL_STATUS_CANCELLED = 4;
+  // Not executed before expires_at.
+  CUSTODY_PROPOSAL_STATUS_EXPIRED = 5;
+  // The members changed after the proposal was created.
+  CUSTODY_PROPOSAL_STATUS_VOIDED = 6;
+  // The action was rejected at execution and nothing was applied.
+  CUSTODY_PROPOSAL_STATUS_FAILED = 7;
+}
+
+// CustodyStakeRole names the role of a bootstrap slot. The numeric values are
+// those of stakebook.v1.StakeRole; this package does not import that one.
+enum CustodyStakeRole {
+  // Rejected.
+  CUSTODY_STAKE_ROLE_UNSPECIFIED = 0;
+  // GPU node.
+  CUSTODY_STAKE_ROLE_GPU = 1;
+  // Validator.
+  CUSTODY_STAKE_ROLE_VALIDATOR = 2;
+  // Gateway.
+  CUSTODY_STAKE_ROLE_GATEWAY = 3;
+  // Channel.
+  CUSTODY_STAKE_ROLE_CHANNEL = 4;
+}
+
+// CustodyBeneficiaryStep names a step of a two-step beneficiary change.
+enum CustodyBeneficiaryStep {
+  // Rejected.
+  CUSTODY_BENEFICIARY_STEP_UNSPECIFIED = 0;
+  // Propose a new beneficiary of a grant this account holds.
+  CUSTODY_BENEFICIARY_STEP_PROPOSE = 1;
+  // Accept a grant proposed to this account.
+  CUSTODY_BENEFICIARY_STEP_ACCEPT = 2;
+}
+
+// CustodyBuilderCategory names a category of the daily builder emission. The
+// numeric values are those of emission.v1.BuilderCategory; this package does not
+// import that one.
+enum CustodyBuilderCategory {
+  // Rejected.
+  CUSTODY_BUILDER_CATEGORY_UNSPECIFIED = 0;
+  // Team.
+  CUSTODY_BUILDER_CATEGORY_TEAM = 1;
+  // Investors.
+  CUSTODY_BUILDER_CATEGORY_INVESTOR = 2;
+  // Foundation.
+  CUSTODY_BUILDER_CATEGORY_FOUNDATION = 3;
+}
+
+// CustodyLimits are the spending rules of one account.
+message CustodyLimits {
+  // Transfers within this amount per UTC day need no delay. Zero means every
+  // transfer waits.
+  shared.v1.Amount daily_limit = 1 [(gogoproto.nullable) = false];
+  // When true no transfer waits, and daily_limit must be zero.
+  bool unlimited_daily = 2;
+  // Delay of a transfer above the limit, of every settings change, and of the
+  // PROPOSE step of BENEFICIARY and BUILDER_PAYEE, which gives away more than any
+  // transfer. At least 172800 (48 hours), a chain constant: zero or a lower value
+  // is rejected, at genesis too. The delay in force when the threshold is reached
+  // applies.
+  uint64 delay_seconds = 3;
+  // Time a proposal stays open; must be greater than delay_seconds.
+  uint64 proposal_lifetime_seconds = 4;
+  // Key that may withdraw without approvals. Empty turns hot withdrawals off.
+  string hot_operator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount hot_daily_limit = 6 [(gogoproto.nullable) = false];
+  // The only addresses a hot withdrawal can pay, ascending.
+  repeated string hot_destination_addresses = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// Custody is an account without a private key that its members control together.
+// Its address is derived from the module name and the id. It cannot stake and
+// has no voting power. Accounts are created at genesis.
+message Custody {
+  uint64 id = 1;
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Public name of the account.
+  string name = 3;
+  // Ascending, without duplicates.
+  repeated string member_addresses = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 threshold = 5;
+  // Raised by every member or threshold change. A proposal made under an older
+  // version is void.
+  uint64 member_version = 6;
+  CustodyLimits limits = 7 [(gogoproto.nullable) = false];
+  // Actions the account may propose, ascending. SET_MEMBERS and SET_LIMITS are
+  // always allowed and are not listed.
+  repeated CustodyActionKind allowed_actions = 8;
+}
+
+// CustodyTransfer is the content of a TRANSFER proposal.
+message CustodyTransfer {
+  string recipient_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+}
+
+// CustodyAllocateBootstrap is the content of an ALLOCATE_BOOTSTRAP proposal.
+message CustodyAllocateBootstrap {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  CustodyStakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  uint64 expiry_day = 4;
+}
+
+// CustodyRecallBootstrap is the content of a RECALL_BOOTSTRAP proposal.
+message CustodyRecallBootstrap {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  CustodyStakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+}
+
+// CustodyClaimVested is the content of a CLAIM_VESTED proposal.
+message CustodyClaimVested {
+  uint64 grant_id = 1;
+}
+
+// CustodyBeneficiary is the content of a BENEFICIARY proposal.
+message CustodyBeneficiary {
+  uint64 grant_id = 1;
+  CustodyBeneficiaryStep step = 2;
+  // Set for PROPOSE only.
+  string new_beneficiary_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// CustodyBuilderPayee is the content of a BUILDER_PAYEE proposal.
+message CustodyBuilderPayee {
+  CustodyBuilderCategory category = 1;
+  CustodyBeneficiaryStep step = 2;
+  // Set for PROPOSE only.
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// CustodyCancelTimelocked is the content of a CANCEL_TIMELOCKED proposal.
+message CustodyCancelTimelocked {
+  uint64 operation_id = 1;
+  string reason = 2;
+}
+
+// CustodySetMembers is the content of a SET_MEMBERS proposal.
+message CustodySetMembers {
+  repeated string member_addresses = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 threshold = 2;
+}
+
+// CustodyAction is the stored content of one proposal. No signed message
+// contains it.
+message CustodyAction {
+  // content holds the fields of the proposal's action kind.
+  oneof content {
+    CustodyTransfer transfer = 1;
+    CustodyAllocateBootstrap allocate_bootstrap = 2;
+    CustodyRecallBootstrap recall_bootstrap = 3;
+    CustodyClaimVested claim_vested = 4;
+    CustodyBeneficiary beneficiary = 5;
+    CustodySetMembers set_members = 6;
+    CustodyLimits set_limits = 7;
+    CustodyBuilderPayee builder_payee = 8;
+    CustodyCancelTimelocked cancel_timelocked = 9;
+  }
+}
+
+// CustodyProposal is one action waiting for approvals.
+message CustodyProposal {
+  uint64 id = 1;
+  uint64 custody_id = 2;
+  CustodyActionKind kind = 3;
+  CustodyAction action = 4 [(gogoproto.nullable) = false];
+  CustodyProposalStatus status = 5;
+  string proposer_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Members that approved, the proposer included, in approval order.
+  repeated string approval_addresses = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Members that voted to cancel. One is enough to cancel, except for a
+  // SET_MEMBERS or CANCEL_TIMELOCKED proposal, which needs the threshold, so that
+  // one member can neither protect its seat nor disable the timelock's brake.
+  repeated string cancel_addresses = 8 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 member_version = 9;
+  // UNIX seconds.
+  uint64 created_time = 10;
+  // Zero until the threshold is reached.
+  uint64 executable_time = 11;
+  uint64 expires_time = 12;
+  uint64 finished_height = 13;
+  // Set when status is FAILED.
+  string failure_reason = 14;
+  // Digest of the proposal under TRUEOPEN_CUSTODY_ACTION_V1 (registry/v1), 64
+  // lowercase hex digits. It covers the chain, the account, the id, the member
+  // version, the kind and every field of the action. An approval repeats it.
+  string action_hash = 15;
+}
+
+// CustodyDayUsage counts what left one account on one UTC day.
+message CustodyDayUsage {
+  uint64 custody_id = 1;
+  uint64 day = 2;
+  shared.v1.Amount normal_used = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount hot_used = 4 [(gogoproto.nullable) = false];
+}
+
+// CustodyTotals supports the check that the balance equals received minus paid.
+// received counts every credit of the account, whoever sent it and by whatever
+// message, a plain bank transfer included; the chain books it where coins enter the
+// account, not in the custody messages.
+message CustodyTotals {
+  uint64 custody_id = 1;
+  shared.v1.Amount received = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount paid = 3 [(gogoproto.nullable) = false];
+}

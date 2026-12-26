@@ -701,6 +701,102 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "domain": "TRUEOPEN_CUSTODY_ACTION_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "custody_id",
+        "proposal_id",
+        "member_version",
+        "kind"
+      ],
+      "discriminator": "kind",
+      "variants": [
+        {
+          "key": "kind=1",
+          "fields": [
+            "recipient_address",
+            "amount"
+          ]
+        },
+        {
+          "key": "kind=2",
+          "fields": [
+            "address",
+            "role",
+            "amount",
+            "expiry_day"
+          ]
+        },
+        {
+          "key": "kind=3",
+          "fields": [
+            "address",
+            "role",
+            "amount"
+          ]
+        },
+        {
+          "key": "kind=4",
+          "fields": [
+            "grant_id"
+          ]
+        },
+        {
+          "key": "kind=5",
+          "fields": [
+            "grant_id",
+            "step",
+            "new_beneficiary_address"
+          ]
+        },
+        {
+          "key": "kind=6",
+          "fields": [
+            "member_addresses",
+            "threshold"
+          ]
+        },
+        {
+          "key": "kind=7",
+          "fields": [
+            "daily_limit",
+            "unlimited_daily",
+            "delay_seconds",
+            "proposal_lifetime_seconds",
+            "hot_operator_address",
+            "hot_daily_limit",
+            "hot_destination_addresses"
+          ]
+        },
+        {
+          "key": "kind=8",
+          "fields": [
+            "category",
+            "step",
+            "new_payee_address"
+          ]
+        },
+        {
+          "key": "kind=9",
+          "fields": [
+            "operation_id",
+            "reason"
+          ]
+        }
+      ],
+      "registration_review": "https://github.com/TrueOpen/wire/pull/86",
+      "producer": "Custody Keeper when a proposal is created",
+      "consumers": "Custody Keeper MsgCustodyApprove check, members and their wallets",
+      "store": "CustodyProposal.action_hash",
+      "event": "EventCustodyProposed",
+      "query": "custody.v1.Query/CustodyProposal",
+      "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+    },
+    {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
