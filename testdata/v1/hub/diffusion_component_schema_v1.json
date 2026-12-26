@@ -1,0 +1,77 @@
+{
+  "schema": "trueopen.hub.diffusion_component_schema.v1",
+  "source": "docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md",
+  "domain": "TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1",
+  "framing": "H_V1",
+  "cases": [
+    {
+      "name": "image_generation_p1",
+      "task_types": [
+        "IMAGE_GENERATION"
+      ],
+      "component_schema": {
+        "input": {
+          "encoding": "UTF-8",
+          "format": "JSON",
+          "required": true,
+          "spec": "ANCHOR_DIFFUSION_STEP_SAMPLING_V1_S4_2"
+        },
+        "outputs": [
+          {
+            "format": "PNG",
+            "modality": "IMAGE",
+            "task_type": "IMAGE_GENERATION"
+          }
+        ]
+      },
+      "canonical_json_utf8": "{\"input\":{\"encoding\":\"UTF-8\",\"format\":\"JSON\",\"required\":true,\"spec\":\"ANCHOR_DIFFUSION_STEP_SAMPLING_V1_S4_2\"},\"outputs\":[{\"format\":\"PNG\",\"modality\":\"IMAGE\",\"task_type\":\"IMAGE_GENERATION\"}]}",
+      "schema_hash": "0x030219a8b91b26197f17fda5f49a89aeb2a5822da15e08131b2d208f3f2b1b53"
+    },
+    {
+      "name": "video_generation",
+      "task_types": [
+        "VIDEO_GENERATION"
+      ],
+      "component_schema": {
+        "input": {
+          "encoding": "UTF-8",
+          "format": "JSON",
+          "required": true,
+          "spec": "ANCHOR_DIFFUSION_STEP_SAMPLING_V1_S4_2"
+        },
+        "outputs": [
+          {
+            "format": "MP4",
+            "modality": "VIDEO",
+            "task_type": "VIDEO_GENERATION"
+          }
+        ]
+      },
+      "canonical_json_utf8": "{\"input\":{\"encoding\":\"UTF-8\",\"format\":\"JSON\",\"required\":true,\"spec\":\"ANCHOR_DIFFUSION_STEP_SAMPLING_V1_S4_2\"},\"outputs\":[{\"format\":\"MP4\",\"modality\":\"VIDEO\",\"task_type\":\"VIDEO_GENERATION\"}]}",
+      "schema_hash": "0xfe68d88c2291d818a924e104a35590716cd46e92adc67fbbc2d38b39f68d8de7"
+    },
+    {
+      "name": "speech_generation",
+      "task_types": [
+        "SPEECH_GENERATION"
+      ],
+      "component_schema": {
+        "input": {
+          "encoding": "UTF-8",
+          "format": "JSON",
+          "required": true,
+          "spec": "ANCHOR_SPEECH_GENERATION_V1_S3"
+        },
+        "outputs": [
+          {
+            "format": "WAV",
+            "modality": "AUDIO",
+            "task_type": "SPEECH_GENERATION"
+          }
+        ]
+      },
+      "canonical_json_utf8": "{\"input\":{\"encoding\":\"UTF-8\",\"format\":\"JSON\",\"required\":true,\"spec\":\"ANCHOR_SPEECH_GENERATION_V1_S3\"},\"outputs\":[{\"format\":\"WAV\",\"modality\":\"AUDIO\",\"task_type\":\"SPEECH_GENERATION\"}]}",
+      "schema_hash": "0x8cb814c2cac993b3d77f9edb9bb6e30cd5eab093b27aef2f01a7e9f26811af9a"
+    }
+  ]
+}

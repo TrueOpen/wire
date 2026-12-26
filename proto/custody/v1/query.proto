@@ -1,0 +1,84 @@
+syntax = "proto3";
+package custody.v1;
+
+import "custody/v1/custody.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// Query defines the read-only custody queries.
+service Query {
+  // Custody returns one account.
+  rpc Custody(QueryCustodyRequest) returns (QueryCustodyResponse) {
+    option (google.api.http).get = "/TrueOpen/custody/v1/custody/{custody_id}";
+  }
+  // Custodies returns every account.
+  rpc Custodies(QueryCustodiesRequest) returns (QueryCustodiesResponse) {
+    option (google.api.http).get = "/TrueOpen/custody/v1/custodies";
+  }
+  // CustodyProposal returns one proposal.
+  rpc CustodyProposal(QueryCustodyProposalRequest) returns (QueryCustodyProposalResponse) {
+    option (google.api.http).get = "/TrueOpen/custody/v1/proposal/{proposal_id}";
+  }
+  // CustodyProposals pages over the proposals, newest first.
+  rpc CustodyProposals(QueryCustodyProposalsRequest) returns (QueryCustodyProposalsResponse) {
+    option (google.api.http).get = "/TrueOpen/custody/v1/proposals";
+  }
+}
+
+// CustodyView is one account with its balance and today's usage.
+message CustodyView {
+  Custody custody = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount balance = 2 [(gogoproto.nullable) = false];
+  CustodyDayUsage day_usage = 3 [(gogoproto.nullable) = false];
+  CustodyTotals totals = 4 [(gogoproto.nullable) = false];
+}
+
+// QueryCustodyRequest names one account.
+message QueryCustodyRequest {
+  uint64 custody_id = 1;
+}
+
+// QueryCustodyResponse returns the account.
+message QueryCustodyResponse {
+  CustodyView custody = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryCustodiesRequest is the request for Query/Custodies.
+message QueryCustodiesRequest {}
+
+// QueryCustodiesResponse lists the accounts by id.
+message QueryCustodiesResponse {
+  repeated CustodyView custodies = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryCustodyProposalRequest names one proposal.
+message QueryCustodyProposalRequest {
+  uint64 proposal_id = 1;
+}
+
+// QueryCustodyProposalResponse returns the proposal.
+message QueryCustodyProposalResponse {
+  CustodyProposal proposal = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryCustodyProposalsRequest pages over the proposals.
+message QueryCustodyProposalsRequest {
+  // Zero returns the proposals of every account.
+  uint64 custody_id = 1;
+  // UNSPECIFIED returns every status.
+  CustodyProposalStatus status = 2;
+  // start_before resumes below this id (exclusive); zero starts at the newest.
+  uint64 start_before = 3;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 4;
+}
+
+// QueryCustodyProposalsResponse lists the proposals.
+message QueryCustodyProposalsResponse {
+  repeated CustodyProposal proposals = 1 [(gogoproto.nullable) = false];
+  // next is the start_before of the following page; zero at the end.
+  uint64 next = 2;
+}

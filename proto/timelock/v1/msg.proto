@@ -1,0 +1,71 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/protobuf/any.proto";
+import "shared/v1/common.proto";
+import "timelock/v1/timelock.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// MsgQueueTimelocked wraps the messages of a proposal that must wait after it
+// passes. It is rejected when a message is a nested MsgQueueTimelocked, is not
+// signed by the governance authority alone, or is a legacy proposal content
+// (cosmos.gov.v1.MsgExecLegacyContent, also around the typed contents of hub.v1):
+// those execute only in the block their proposal passes in, so they would always
+// fail after the delay. Use hub.v1.MsgTreasurySpend and hub.v1.MsgReplaceBuilderSet
+// for treasury payments and the gateway list.
+message MsgQueueTimelocked {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/timelock/MsgQueueTimelocked";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  repeated google.protobuf.Any messages = 2;
+}
+
+// MsgQueueTimelockedResponse returns the operation and its execution time.
+message MsgQueueTimelockedResponse {
+  uint64 operation_id = 1;
+  uint64 executable_time = 2;
+}
+
+// MsgCancelTimelocked cancels an operation that is still queued, at once and
+// without a vote. The signer must be TimelockParamsV1.canceller_address at the time
+// of the message. An operation with not_cancellable set is refused. A cancelled
+// operation is final; governance may queue the same messages again.
+message MsgCancelTimelocked {
+  option (cosmos.msg.v1.signer) = "canceller_address";
+  option (amino.name) = "trueopen/x/timelock/MsgCancelTimelocked";
+
+  string canceller_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 operation_id = 2;
+  // Public reason, 1-256 bytes.
+  string reason = 3;
+}
+
+// MsgCancelTimelockedResponse reports the mutation.
+message MsgCancelTimelockedResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgUpdateTimelockParams applies one governed TimelockParamsV1 update.
+message MsgUpdateTimelockParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/timelock/MsgUpdateTimelockParams";
+
+  uint64 expected_version = 1;
+  TimelockParamsV1 params = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  string authority = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgUpdateTimelockParamsResponse returns the committed version.
+message MsgUpdateTimelockParamsResponse {
+  uint64 new_version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}

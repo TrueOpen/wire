@@ -1,0 +1,15 @@
+syntax = "proto3";
+package emission.v1;
+
+import "cosmos/app/v1alpha1/module.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// Module is the config object for the emission module.
+message Module {
+  option (cosmos.app.v1alpha1.module) = {go_import: "github.com/TrueOpen/node/x/emission/module"};
+
+  // authority defines the custom module authority.
+  // If not set, defaults to the governance module.
+  string authority = 1;
+}

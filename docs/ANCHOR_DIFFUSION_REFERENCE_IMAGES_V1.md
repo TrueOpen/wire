@@ -151,3 +151,51 @@ checker (`imgvid-check tests/klein/ref_vectors.py`) for a small test entry (64x6
 references, at most 2000 bytes): 36 input cases with the first rule broken (or
 the accepted seed, guidance and the SHA-256 of each decoded reference) and 7
 request cases (W, spec, reference count). Readers must agree on every case.
+
+## 7. P1 V1 `IVC1` `img2img` effective steps and order parameters
+
+Entries that opt into the P1 V1 `IVC1` deferred-opening rules (without altering
+existing `imgvid-ref-v1` or `imgvid-lora-v1` entries and vectors) apply the
+following input, request and step-sampling rules:
+
+1. **Order input parameters**:
+   - `negative_prompt`: `null` selects the entry's registered
+     `default_negative_prompt`; `""` passes an explicit empty string verbatim to
+     the text encoders (never coerced to `null`).
+   - `strength_milli`: optional JSON integer in `(0, 1000]` when
+     `len(reference_images) == 1` (`img2img`), defaulting to the entry's
+     registered `default_strength_milli` (`750`) when omitted; forbidden when
+     `len(reference_images) == 0` (`txt2img`).
+   - `guidance_milli`: required to match the entry's registered range (`[7000,
+     7000]` for P1 `Illustrious-XL 2.0`).
+   - `mask` / multiple reference images: `mask` inpainting and
+     `len(reference_images) > 1` are refused.
+   - Output encoding: locked to metadata-stripped `PNG` (or the multi-image PNG
+     bundle when `n > 1`).
+2. **`img2img` effective denoise step derivation and `S < 2` refusal**:
+   - For `txt2img` (`len(reference_images) == 0`),
+     `effective_scheduler_steps = steps` and `effective_denoise_steps = steps`.
+   - For `img2img` (`len(reference_images) == 1`), let
+     `strength = float64(strength_milli_used) / 1000.0` (IEEE 754 binary64).
+     First run `ensure_min_denoise_steps(steps, strength, max_steps)`:
+     - if `int(steps * strength) >= 1`, keep `(eff_steps, eff_strength) =
+       (steps, strength)`;
+     - otherwise let `step_cap = max(steps, max_steps)`; if
+       `int(step_cap * strength) >= 1`, set
+       `eff_steps = max(steps, min(step_cap, ceil(1.0 / strength)))` (plus `1`
+       when `int(eff_steps * strength) < 1` and `eff_steps < step_cap`), else
+       `eff_steps = step_cap`; while `int(eff_steps * eff_strength) < 1` and
+       `eff_strength < 1.0`, advance `eff_strength` to
+       `min(1.0, max(nextafter(1.0 / float64(eff_steps), +inf), nextafter(eff_strength, +inf)))`.
+     Then `get_timesteps` sets
+     `init_timestep = min(int(eff_steps * eff_strength), eff_steps)`,
+     `t_start = max(eff_steps - init_timestep, 0)`, and
+     `effective_denoise_steps = eff_steps - t_start`.
+   - **`CheckInput` refusal**: whenever `effective_denoise_steps < 2`, the order
+     is refused at `CheckInput` / request construction with
+     `effective_steps_too_few`.
+   - **Step sampling**: Verifiers map the panel's two raw `u64` positions with
+     `SampleFromRaw(positions, effective_denoise_steps)` (`half = floor(S / 2)`,
+     `s0 = p0 mod half`, `s1 = half + p1 mod (S - half)` for
+     `S = effective_denoise_steps`), never `requested_steps`.
+   - Vectors: `testdata/v1/task/p1_effective_steps_v21.json`.

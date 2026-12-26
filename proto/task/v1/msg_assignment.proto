@@ -103,8 +103,8 @@ message GenerationParamsV1 {
 // the Keeper verifies the signature with feeDenom set to its current
 // business_denom, so a signature over any other string fails.
 //
-// order_value is derived with one floor per step, all in u64 with a 128-bit
-// intermediate: worker_max = floor(max_output_tokens * price_bid / 1000000),
+// Under fee rules 2 and 3 order_value is derived with one floor per step, all in
+// u64 with a 128-bit intermediate: worker_max = floor(max_output_tokens * price_bid / 1000000),
 // verify_max = floor(worker_max * verify_ratio_bps / 10000) with the profile's
 // PricingProfile.verify_ratio_bps, order_value = worker_max + verify_max. Fee
 // rule 3 adds two maxima that max_fee must also cover but that are not part of
@@ -121,6 +121,19 @@ message GenerationParamsV1 {
 // signed before a rate increase is refused unless its max_fee also covers the
 // maxima at the new rates. A client that wants its order to survive an
 // announced increase reserves max_fee for the higher rate.
+//
+// Under fee rule 5 the verify share is inside the net compute amount and the
+// protocol fee is on top of it, so nothing is added to order_value:
+// compute_max = floor(max_output_tokens * price_bid / 1000000), verify_max =
+// floor(compute_max * verify_ratio_bps / 10000), worker_max = compute_max -
+// verify_max, order_value = compute_max, and protocol_fee_max =
+// floor(compute_max * the higher of fee_in_quota_bps and fee_over_quota_bps /
+// 10000). max_fee must cover order_value + protocol_fee_max + tx_fee_reserve; the
+// other rejections above apply unchanged. The signer always reserves the
+// over-quota rate, because other orders may use the channel quota first; what
+// settlement does not charge is refunded. price_bid is therefore the net price
+// per million units including the verify share and without the protocol fee.
+// Vectors are in testdata/v1/task/fee_rule_5_economics_v1.json.
 // TaskOrderV3 defines the TaskOrderV3 wire type.
 message TaskOrderV3 {
   // Always 3; earlier order domains are not accepted by fresh Genesis.

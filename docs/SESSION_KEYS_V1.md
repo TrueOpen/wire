@@ -122,9 +122,26 @@ The no-grant registered-key branch checks session existence/status, owner and
 recovered key, then expiry, then the method allowlist. SDK requests resolve the
 envelope session; Task Data requests resolve this Builder's local Task record
 and allow only OUTPUT Metadata/Fetch. Missing local identity or unavailable
-chain state rejects. Positive and negative cache entries carry read heights
+chain state rejects, with the one exception below. Positive and negative cache entries carry read heights
 and a configured block expiry; disconnect clears the cache, and authorization
 events invalidate it. Apply ingress rate limits to cache misses.
+
+A selected Task Builder that did not take the order has no local Task record but
+may store the delivered OUTPUT. It may answer OUTPUT Metadata/Fetch, and nothing
+else, when all of the following hold:
+
+- it stores an OUTPUT under exactly the requested object ref: session_id,
+  task_id, task_hash and content_hash;
+- the no-grant registered-key checks above pass for the requested session;
+- the Task record on chain, read by task_id alone, names that session as its
+  session_id and requester_address as its user_address.
+
+Holding the object proves only that it exists, never whose it is: ownership comes
+from the chain's Task and session records, and no session or user value of the
+request may fill a field missing from them. A Task that is unknown to the chain
+or cannot be read, or a record without its session or user, rejects. INPUT and
+evidence objects stay unavailable to a registered key. The request bytes, their
+digests and the error codes do not change.
 
 OpenTask prechecks delegated orders before input storage, but Keeper is final
 authority. A later local assignment rejection may emit RECORD_REJECTED; it is

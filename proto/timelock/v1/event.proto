@@ -1,0 +1,39 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "cosmos_proto/cosmos.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// EventOperationQueued is emitted when an operation is queued.
+message EventOperationQueued {
+  uint64 operation_id = 1;
+  uint64 executable_time = 2;
+  // Type URLs of the messages, in order.
+  repeated string message_type_urls = 3;
+}
+
+// EventOperationExecuted is emitted when every message was executed.
+message EventOperationExecuted {
+  uint64 operation_id = 1;
+}
+
+// EventOperationFailed is emitted when a message failed and nothing was applied.
+message EventOperationFailed {
+  uint64 operation_id = 1;
+  uint32 failed_message_index = 2;
+  string failure_reason = 3;
+}
+
+// EventOperationCancelled is emitted when a queued operation is cancelled.
+message EventOperationCancelled {
+  uint64 operation_id = 1;
+  string cancelled_by_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 3;
+}
+
+// EventTimelockParamsUpdated is emitted when a parameter version takes effect.
+message EventTimelockParamsUpdated {
+  uint64 old_version = 1;
+  uint64 new_version = 2;
+}

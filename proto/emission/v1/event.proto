@@ -1,0 +1,187 @@
+syntax = "proto3";
+package emission.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "emission/v1/emission.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// EventMinted is emitted once per mint.
+message EventMinted {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  MintSource source = 2;
+  // Account that received the coins.
+  string destination_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Reward day; zero at genesis.
+  uint64 day = 4;
+}
+
+// EventDayClosed is emitted once when a UTC day is closed.
+message EventDayClosed {
+  uint64 day = 1;
+  DayStatus status = 2;
+  shared.v1.Amount qualified_flow = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount pay = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount gpu_amount = 5 [(gogoproto.nullable) = false];
+  // Validator pool including the floor top-up.
+  shared.v1.Amount validator_amount = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount gateway_amount = 7 [(gogoproto.nullable) = false];
+  shared.v1.Amount builder_amount = 8 [(gogoproto.nullable) = false];
+  shared.v1.Amount overflow = 9 [(gogoproto.nullable) = false];
+  shared.v1.Amount water_after = 10 [(gogoproto.nullable) = false];
+}
+
+// EventDaySettlementFailed is emitted for each failed attempt to settle a day.
+// Nothing is minted, and the next block tries the same day again.
+message EventDaySettlementFailed {
+  uint64 day = 1;
+  uint32 failed_attempts = 2;
+  string reason = 3;
+}
+
+// EventLedgerStepFailed is emitted when one step on a settled day, or on one row
+// of it, failed. What the step wrote is undone, and it is tried again later.
+message EventLedgerStepFailed {
+  uint64 day = 1;
+  // Name of the step, such as "mature" or "expire".
+  string step = 2;
+  // Both unset when the step is not about one row.
+  string payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 4;
+  uint32 failed_attempts = 5;
+  string reason = 6;
+}
+
+// EventRewardMatured is emitted once when a day's rewards are minted.
+message EventRewardMatured {
+  uint64 day = 1;
+  shared.v1.Amount gpu_amount = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount validator_amount = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount gateway_amount = 4 [(gogoproto.nullable) = false];
+  // Module account the rewards are paid from.
+  string source_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventRewardForfeited is emitted once per forfeited reward row.
+message EventRewardForfeited {
+  uint64 day = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  string destination_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventRewardExpired is emitted when an unclaimed reward moves to the vault.
+message EventRewardExpired {
+  uint64 day = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  string destination_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventRewardClaimed is emitted once per successful claim.
+message EventRewardClaimed {
+  string claimer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  uint32 days_claimed = 3;
+  string source_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Part of amount that is order fee cash.
+  shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
+  // Rows that could not be paid this time and stay owed.
+  uint32 rows_withheld = 6;
+}
+
+// EventRewardDebtChanged is emitted when a debt grows or later rewards pay a part
+// of it. day is the reward day the change belongs to.
+message EventRewardDebtChanged {
+  string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 day = 2;
+  shared.v1.Amount added = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount collected = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount outstanding = 5 [(gogoproto.nullable) = false];
+}
+
+// EventVestingReleased is emitted once per successful vesting claim.
+message EventVestingReleased {
+  uint64 grant_id = 1;
+  string beneficiary_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount released = 4 [(gogoproto.nullable) = false];
+  string source_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventBeneficiaryProposed is emitted when a new beneficiary is named.
+message EventBeneficiaryProposed {
+  uint64 grant_id = 1;
+  string beneficiary_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_beneficiary_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // VestingGrant.pending_effective_time and pending_expiry_time.
+  uint64 effective_time = 4;
+  uint64 expiry_time = 5;
+}
+
+// EventBeneficiaryChanged is emitted when the new beneficiary accepts.
+message EventBeneficiaryChanged {
+  uint64 grant_id = 1;
+  string old_beneficiary_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_beneficiary_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventWhitelistEntrySet is emitted when a whitelist entry is written.
+message EventWhitelistEntrySet {
+  WhitelistEntry entry = 1 [(gogoproto.nullable) = false];
+}
+
+// EventSubsidyPayerSet is emitted when a subsidy payer is registered or removed.
+message EventSubsidyPayerSet {
+  string payer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool registered = 2;
+}
+
+// EventOverflowVaultSpent is emitted once per payment from the vault.
+message EventOverflowVaultSpent {
+  string source_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  string purpose = 4;
+}
+
+// EventEmissionParamsUpdated is emitted when a parameter version is accepted.
+message EventEmissionParamsUpdated {
+  uint64 old_version = 1;
+  uint64 new_version = 2;
+  uint64 effective_day = 3;
+}
+
+// EventBuilderPaid is emitted once per category when a day matures.
+message EventBuilderPaid {
+  uint64 day = 1;
+  BuilderCategory category = 2;
+  string payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+}
+
+// EventBuilderPayeeProposed is emitted when a new builder payee is named.
+message EventBuilderPayeeProposed {
+  BuilderCategory category = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventBuilderPayeeChanged is emitted when the new builder payee accepts.
+message EventBuilderPayeeChanged {
+  BuilderCategory category = 1;
+  string old_payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventValidatorCashCredited is emitted when a block's validator fees are
+// divided.
+message EventValidatorCashCredited {
+  uint64 day = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  uint32 validator_count = 3;
+}

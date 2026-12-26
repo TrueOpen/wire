@@ -701,6 +701,102 @@
       "preimage_diverges_from_contract": false
     },
     {
+      "domain": "TRUEOPEN_CUSTODY_ACTION_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "custody_id",
+        "proposal_id",
+        "member_version",
+        "kind"
+      ],
+      "discriminator": "kind",
+      "variants": [
+        {
+          "key": "kind=1",
+          "fields": [
+            "recipient_address",
+            "amount"
+          ]
+        },
+        {
+          "key": "kind=2",
+          "fields": [
+            "address",
+            "role",
+            "amount",
+            "expiry_day"
+          ]
+        },
+        {
+          "key": "kind=3",
+          "fields": [
+            "address",
+            "role",
+            "amount"
+          ]
+        },
+        {
+          "key": "kind=4",
+          "fields": [
+            "grant_id"
+          ]
+        },
+        {
+          "key": "kind=5",
+          "fields": [
+            "grant_id",
+            "step",
+            "new_beneficiary_address"
+          ]
+        },
+        {
+          "key": "kind=6",
+          "fields": [
+            "member_addresses",
+            "threshold"
+          ]
+        },
+        {
+          "key": "kind=7",
+          "fields": [
+            "daily_limit",
+            "unlimited_daily",
+            "delay_seconds",
+            "proposal_lifetime_seconds",
+            "hot_operator_address",
+            "hot_daily_limit",
+            "hot_destination_addresses"
+          ]
+        },
+        {
+          "key": "kind=8",
+          "fields": [
+            "category",
+            "step",
+            "new_payee_address"
+          ]
+        },
+        {
+          "key": "kind=9",
+          "fields": [
+            "operation_id",
+            "reason"
+          ]
+        }
+      ],
+      "registration_review": "https://github.com/TrueOpen/wire/pull/86",
+      "producer": "Custody Keeper when a proposal is created",
+      "consumers": "Custody Keeper MsgCustodyApprove check, members and their wallets",
+      "store": "CustodyProposal.action_hash",
+      "event": "EventCustodyProposed",
+      "query": "custody.v1.Query/CustodyProposal",
+      "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+    },
+    {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -801,6 +897,22 @@
       "contract_section": "Public wire domain TRUEOPEN_DATA_UNAVAILABLE_REPORT_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "domain": "TRUEOPEN_DIFFUSION_COMPONENT_SCHEMA_V1",
+      "framing": "H_V1",
+      "fields": [
+        "canonical_json_v1(DiffusionComponentSchemaV1)"
+      ],
+      "producer": "model registrant SDK / profile builder, for a profile whose runtime_class is DIFFUSION_STEP_SAMPLE_V1",
+      "consumers": "Hub registration (as ProfileState.schema_hash) and model-serving clients",
+      "store": "ProfileState.schema_hash",
+      "event": "3 model_profile_registered",
+      "query": "QueryProfile",
+      "contract_section": "docs/ANCHOR_DIFFUSION_STEP_SAMPLING_V1.md section 2.1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Computes ProfileState.schema_hash for diffusion and speech profiles (IMAGE_GENERATION, VIDEO_GENERATION, SPEECH_GENERATION) over canonical JSON {\"input\":...,\"outputs\":[...]} with outputs ordered by ascending TaskType."
     },
     {
       "domain": "TRUEOPEN_DIFFUSION_MODEL_MANIFEST_V1",
@@ -1501,7 +1613,7 @@
       "event": "110 hub_params_updated field 3",
       "query": "hub.v1.Query/Params",
       "contract_section": "Public wire domain TRUEOPEN_HUB_PARAMS_V2",
-      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted.",
+      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment.",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
       "supersedes": {
         "domain": "TRUEOPEN_HUB_PARAMS_V1",
@@ -3194,7 +3306,31 @@
       "contract_section": "Public wire domain TRUEOPEN_SETTLEMENT_PLAN_V2",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "canonical SettlementPlanV1 rule 3 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(worker_verify_share_gross), Amount(worker_verify_share_maintenance), Amount(unpaid_seat_total), u32_be(routing_fee_bps), raw20(routing_fee_payee), Amount(routing_fee), u32_be(model_revenue_bps), raw20(model_revenue_payee), Amount(model_revenue). Both payees must be present. A plan built without an infer receipt frames the four snapshot fields (rates and payees) from the task budget and zero for the rest. The SettlementItemV1 list is derived from the plan and is not committed."
+      "note": "canonical SettlementPlanV1 rule 3 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(worker_verify_share_gross), Amount(worker_verify_share_maintenance), Amount(unpaid_seat_total), u32_be(routing_fee_bps), raw20(routing_fee_payee), Amount(routing_fee), u32_be(model_revenue_bps), raw20(model_revenue_payee), Amount(model_revenue). Both payees must be present. A plan built without an infer receipt frames the four snapshot fields (rates and payees) from the task budget and zero for the rest. The SettlementItemV1 list is derived from the plan and is not committed. Only fee_rule_version 3 plans commit under this domain, with SettlementPlanV1 fields 29-42 zero or empty; a fee_rule_version 5 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V3. Settlements already committed under this domain keep their hash.",
+      "superseded_by": "TRUEOPEN_SETTLEMENT_PLAN_V3"
+    },
+    {
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V3",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "settlement_id",
+        "canonical SettlementPlanV1 rule 5"
+      ],
+      "registration_review": "https://github.com/TrueOpen/wire/pull/82",
+      "supersedes": {
+        "domain": "TRUEOPEN_SETTLEMENT_PLAN_V2",
+        "registered": true
+      },
+      "producer": "Task Keeper BuildSettlementPlan for a fee_rule_version 5 task, and the settlement of a task that fails before its infer receipt",
+      "consumers": "TaskSettlementState, QuerySettlement, the settled event and auditors",
+      "store": "TaskSettlementState.settlement_plan_hash",
+      "event": "task_settled",
+      "query": "QuerySettlement",
+      "contract_section": "Public wire domain TRUEOPEN_SETTLEMENT_PLAN_V3",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "canonical SettlementPlanV1 rule 5 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(compute_amount), Amount(in_quota_amount), u32_be(fee_in_quota_bps), u32_be(fee_over_quota_bps), Amount(protocol_fee), u32_be(gateway_fee_bps), raw20(gateway_fee_payee), Amount(gateway_fee), u32_be(validator_fee_bps), Amount(validator_fee), Amount(treasury_fee), u32_be(verify_share_bps), Amount(verify_pool_amount), optional(raw20(channel_address)). gateway_fee_payee must be present. SettlementPlanV1 fields 20-28 are not framed and must be zero or empty. A plan built without an infer receipt frames the snapshot fields (rates, gateway, channel) from the task budget and zero for the amounts. The SettlementItemV1 list is derived from the plan and is not committed. No plan commits with fee_rule_version 4."
     },
     {
       "domain": "TRUEOPEN_SET_BRIDGE_FREEZE_V1",
@@ -3708,7 +3844,7 @@
       "contract_section": "Public wire domain TRUEOPEN_TASK_PARAMS_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7 and fee_rule_version 3 frames fields 1-9. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
+      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7, fee_rule_version 3 frames fields 1-9, and fee_rule_version 5 frames fields 1-15. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
     },
     {
       "domain": "TRUEOPEN_TASK_ROUND_SUMMARY_V1",

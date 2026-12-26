@@ -147,6 +147,90 @@ p0 = uint64_be(d[0:8]),  p1 = uint64_be(d[8:16])
 - Vectors: `testdata/v1/task/v1_step_sample_positions_v1.json`; shared code
   `dispatch.V1StepSamplePositions`.
 
+### P1 `IVC1` deferred opening (`IVOP1V21`) and `MM7AnchorTree`
+
+For P1 image diffusion profiles (`anchor_tree_version = "ivc1_p1_v21"`) using
+`IVC1` deferred opening under V1 C4 material bundles (with zero on-chain or
+protobuf changes):
+
+1. **`MM7AnchorTree` layout** (`leafCount = steps * calls_per_step + steps + 2 >= 6`,
+   RFC 6962 section 2.1 Merkle tree, odd nodes promoted without duplication):
+   - `leaves[0]` (`0x06`, scoped strictly to P1 `IVC1` `MM7AnchorTree` entries):
+     `SHA-256(0x00 || "IVC1" || 0x06 || u32_be(len(request_id)) || request_id || u32_be(0) || SHA-256(order_input_bytes))`,
+     where `order_input_bytes` is the raw on-chain order `input` bytes
+     (`input.bin`);
+   - `leaves[1 .. leafCount - 2]` (`0x05`, semantics unchanged):
+     `SHA-256(0x00 || "IVC1" || 0x05 || u32_be(len(request_id)) || request_id || u32_be(i) || SHA-256(anchor-opening.ivo))`
+     for each `i` in `1 .. leafCount - 2`;
+   - `leaves[leafCount - 1]` (`0x04`):
+     `FileLeafHash(request_id, delivered_bytes)` (`output.bin`), verifiable by
+     the Task Builder against the receipt's anchor root via its RFC 6962 audit
+     path.
+2. **Single `anchor-opening.ivo` (`IVOP1V21`) binary layout**:
+   - The C4 tar bundle holds `input.bin`, `output.bin` and a single binary
+     `anchor-opening.ivo`:
+     `ascii("IVOP1V21")` (8 bytes) || `u32_be(header_len)` (4 bytes) ||
+     `header_json` (`header_len` bytes of UTF-8 deterministic key-sorted compact
+     JSON, preserving full 63-bit integer seeds without IEEE-754 float64
+     truncation) || `tensor_payload` (contiguous little-endian raw tensor
+     slices).
+   - **Top-level `header_json` members** (all required):
+     - `"schema"`: `"trueopen.p1.ivo.v2_1"`;
+     - `"tensor_dtype"`: `"fp32"` (4-byte IEEE-754 binary32 little-endian,
+       `fp32_le`) or `"bf16"` (2-byte bfloat16 little-endian, `bf16_le`).
+       **Binding and blame rule**: the authoritative dtype is the registered
+       entry's `"dtype"`. Missing `"tensor_dtype"` or
+       `opening.tensor_dtype != entry.dtype` is a Worker opening fault (`FAIL`);
+       if a Verifier's own runtime pipeline dtype differs from `entry.dtype`,
+       the Verifier must report a local Verifier fault (`VERIFIER_FAIL` / exit
+       code 2) and never penalize the Worker;
+     - `"order_id"`: 64-character lowercase hex task/request ID;
+     - `"model_id"`: non-empty string equal to the registered entry's
+       `"worker_model"` (e.g. `"illustrious-xl"`), never the 64-character hex
+       `registration_hash`;
+     - `"n"`: integer image count (`1 <= n <= 4`);
+     - `"width"`, `"height"`: integer pixel dimensions (multiples of 8; latent
+       shape `[1, 4, height / 8, width / 8]`);
+     - `"mode"`: `"txt2img"` or `"img2img"`;
+     - `"requested_steps"`, `"effective_scheduler_steps"`,
+       `"effective_denoise_steps"`: integers (`effective_denoise_steps >= 2`);
+     - `"strength_milli"`: `null` for `"txt2img"`, integer in `(0, 1000]` for
+       `"img2img"`;
+     - `"guidance_milli"`: integer (`7000` for P1);
+     - `"negative_prompt"`: `string` (including `""`) or `null`;
+     - `"committed_loras"`: ordered array of `{"sha256": <hex64>, "scale_milli": <int>}`
+       matching the order's resolved LoRA list;
+     - `"file_sha256"`: 64-character lowercase hex SHA-256 of `output.bin`;
+     - `"images"`: array of `n` objects (`img_idx = 0 .. n - 1`), each holding:
+       - `"img_idx"` (`int`), `"seed"` (`int`, `0 <= seed_0 <= 2^63 - 1`,
+         per-image `seed_m = (seed_0 + m) mod 2^63`), `"png_sha256"` (`hex64`);
+       - `"x_in_0"`: slice descriptor of initial latent `x_in[m, 0]`;
+       - `"steps"`: array of `effective_denoise_steps` objects
+         (`step_idx = 0 .. S - 1`), each holding `"step_idx"` (`int`),
+         `"timestep"` (`int`), `"x_in_sha256"` (`hex64`), `"eps_cfg"` (slice
+         descriptor of CFG-combined UNet output), `"x0_pred_sha256"` (`hex64`
+         SHA-256 of little-endian `scheduler.model_outputs[-1]`), and
+         `"x_next_sha256"` (`hex64`);
+       - `"z_final"`: slice descriptor of final latent `z_final[m]`.
+   - **Slice descriptor object** (`x_in_0`, `eps_cfg`, `z_final`):
+     `{"dtype": <tensor_dtype>, "length": <byte_len>, "offset": <byte_offset>, "sha256": <hex64>, "shape": [1, 4, H/8, W/8]}`,
+     where `offset` is relative to the start of `tensor_payload`
+     (`12 + header_len`), slices are tightly packed without gaps or overlaps,
+     `length = 4 * (H / 8) * (W / 8) * (4 if fp32 else 2)`, and the trajectory
+     hashes satisfy `steps[0].x_in_sha256 == x_in_0.sha256`,
+     `steps[s].x_next_sha256 == steps[s+1].x_in_sha256`, and
+     `steps[S-1].x_next_sha256 == z_final.sha256`.
+3. **`img2img` effective step count (`S`)**:
+   - Raw positions `(p0, p1)` are mapped via
+     `SampleFromRaw(positions, effective_denoise_steps)` where
+     `S = effective_denoise_steps` is derived by `ensure_min_denoise_steps` and
+     `get_timesteps` (`docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md` section 7);
+     any order with `effective_denoise_steps < 2` is refused at `CheckInput`
+     (`effective_steps_too_few`).
+4. **Vectors**: `testdata/v1/task/p1_mm7_anchor_tree_v21.json`,
+   `testdata/v1/task/p1_effective_steps_v21.json` and
+   `testdata/v1/task/p1_ivop1v21_opening_v21.json`.
+
 ## Manual outage declarations
 
 `MsgSetInfraOutage` keeps one row per declarer
