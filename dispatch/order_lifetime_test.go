@@ -40,7 +40,7 @@ func TestPublishedOrderLifetimeBoundaries(t *testing.T) {
 func TestProtocolWindowsKeepThePreviousProofGeneration(t *testing.T) {
 	limits := ProtocolRotationWindowHardLimitsV1()
 	interval, err := ServiceKeyRotationInterval(limits)
-	if err != nil || interval != 9601 {
+	if err != nil || interval != 14401 {
 		t.Fatal(interval, err)
 	}
 	retention, err := PoolBodyRetentionBlocks(limits)
@@ -50,14 +50,20 @@ func TestProtocolWindowsKeepThePreviousProofGeneration(t *testing.T) {
 	for _, row := range []struct {
 		height, evidence uint64
 		allowed          bool
-	}{{19600, 0, false}, {19601, 0, true}, {19601, 1, false}} {
+	}{{24400, 0, false}, {24401, 0, true}, {24401, 1, false}} {
 		allowed, err := CanRegisterServiceKeyRotation(row.height, 10000, row.evidence, limits)
 		if err != nil || allowed != row.allowed {
 			t.Fatal(row, allowed, err)
 		}
 	}
+	// Node refuses a dispatch record retention that does not exceed this sum,
+	// and running networks have 28800 in their stored parameters.
+	if sum := limits.DispatchCompensationClaimWindowBlocks + limits.DispatchCompensationRebuttalBlocks +
+		limits.DispatchChallengeWindowBlocks + limits.DispatchChallengeResponseBlocks; sum >= 28800 {
+		t.Fatal("the proof windows outgrow the deployed record retention", sum)
+	}
 	limits.RecordDeadlineBlocks = 1
-	if ProtocolRotationWindowHardLimitsV1().RecordDeadlineBlocks != 600 {
+	if ProtocolRotationWindowHardLimitsV1().RecordDeadlineBlocks != 900 {
 		t.Fatal("caller mutation changed protocol limits")
 	}
 }

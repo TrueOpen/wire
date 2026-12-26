@@ -236,8 +236,8 @@
       "path": "task/order_lifetime_v1.json",
       "origin": "wire",
       "contract_section": "Frozen order lifetime, expiry inclusivity and usable-height boundaries",
-      "bytes": 3631,
-      "sha256": "81ee9849d5bda25bb934e1fdd10693bc2e85ece8f357added3e979fcb1a0df6f"
+      "bytes": 3635,
+      "sha256": "187e30530feab2910f1569bbd54b0e11ed466e152db8184ab6b0761a80ab937a"
     },
     {
       "path": "task/output_chunk_equivocation_v1.json",
