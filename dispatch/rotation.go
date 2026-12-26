@@ -18,13 +18,18 @@ type RotationWindowHardLimits struct {
 // ProtocolRotationWindowHardLimitsV1 returns the immutable fresh-network limits.
 // Network parameters may be shorter. Protection and retention use these limits
 // so a later governance increase cannot invalidate already signed material.
+//
+// They leave governance room to keep the nominal times (five-minute recording,
+// one-hour claim and challenge, fifteen-minute answers) down to a block time of
+// a third of a second. Dispatch record retention must exceed the sum of the
+// four proof windows, 27000 here; networks run with 28800.
 func ProtocolRotationWindowHardLimitsV1() RotationWindowHardLimits {
 	return RotationWindowHardLimits{
-		RecordDeadlineBlocks:                  600,
-		DispatchCompensationClaimWindowBlocks: 7200,
-		DispatchCompensationRebuttalBlocks:    1800,
-		DispatchChallengeWindowBlocks:         7200,
-		DispatchChallengeResponseBlocks:       1800,
+		RecordDeadlineBlocks:                  900,
+		DispatchCompensationClaimWindowBlocks: 10800,
+		DispatchCompensationRebuttalBlocks:    2700,
+		DispatchChallengeWindowBlocks:         10800,
+		DispatchChallengeResponseBlocks:       2700,
 	}
 }
 
