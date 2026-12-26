@@ -64,8 +64,8 @@ message EmissionParamsV1 {
   // rest follows the stake, delegations included. At most 10000. The economic model
   // document sets the totals of both incomes but not this division. Intended
   // genesis value 5000: it keeps an even base for running a node, the stated
-  // purpose of the daily floor, and still rewards a validator for the delegations
-  // it takes. It is a choice of this design, to be tuned by governance.
+  // purpose of the daily floor, and lets the rest follow the delegations a validator
+  // takes. It is a choice of this design, to be tuned by governance.
   uint32 validator_equal_share_bps = 19;
   // Whether double signing also forfeits the delegators' part of the minted reward
   // of the day. Intended genesis value false: the economic model document takes the

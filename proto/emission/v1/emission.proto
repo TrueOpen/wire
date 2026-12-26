@@ -360,8 +360,9 @@ message RewardSweepState {
 //   stake = P - equal
 // The equal part is divided by blocks signed, so eligible validators that sign
 // alike get the same, and belongs to the validator alone. The stake part is
-// divided by blocks signed * weighted_stake, so accepting delegations raises a
-// validator's income instead of only sharing it out.
+// divided by blocks signed * weighted_stake, so delegations raise the validator's
+// share of it. Whether they also raise what the validator keeps for itself depends
+// on the number of validators, their delegations and its commission.
 //   minted_equal_amount = floor(equal * weight / validator_total_weight)
 //   minted_amount       = minted_equal_amount +
 //                         floor(stake * stake_weight / validator_total_stake_weight)
