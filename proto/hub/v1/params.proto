@@ -38,6 +38,16 @@ message HubParamsV2 {
   DispatchWeightParamsV1 dispatch_weight = 17 [(gogoproto.nullable) = false];
   // Present exactly when schema_version is 4 or higher.
   EconomicsParamsV1 economics = 18;
+  // How long one Hub end-block step may fail in every block before the chain
+  // stops, in seconds of block time. The rows a failing step skips stay unpaid or
+  // unpruned, so a step that never recovers has to stop the chain in the end; the
+  // time lets operators replace the binary first. One block adds at most 60
+  // seconds, so time in which the chain made no blocks does not count.
+  //
+  // Zero keeps the older rule: 100 failing blocks in a row. Otherwise the value is
+  // 3600 to 2592000. Intended genesis value 432000 (5 days). It must be zero when
+  // schema_version is below 4, and is framed in params_hash from version 4 on.
+  uint64 max_end_block_step_failure_seconds = 19;
 }
 
 // EconomicsParamsV1 groups the Hub side of the TO1 economic model.
