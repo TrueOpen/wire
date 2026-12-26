@@ -24,6 +24,10 @@ service Msg {
   rpc CustodyClaimVested(MsgCustodyClaimVested) returns (MsgCustodyClaimVestedResponse);
   // CustodyBeneficiary proposes one step of a beneficiary change.
   rpc CustodyBeneficiary(MsgCustodyBeneficiary) returns (MsgCustodyBeneficiaryResponse);
+  // CustodyBuilderPayee proposes one step of a builder payee change.
+  rpc CustodyBuilderPayee(MsgCustodyBuilderPayee) returns (MsgCustodyBuilderPayeeResponse);
+  // CustodyCancelTimelocked proposes to cancel a timelocked operation.
+  rpc CustodyCancelTimelocked(MsgCustodyCancelTimelocked) returns (MsgCustodyCancelTimelockedResponse);
   // CustodySetMembers proposes new members and a new threshold.
   rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
   // CustodySetLimits proposes new limits.
