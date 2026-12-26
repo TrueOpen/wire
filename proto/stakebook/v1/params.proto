@@ -9,17 +9,6 @@ import "stakebook/v1/stakebook.proto";
 
 option go_package = "github.com/TrueOpen/node/x/stakebook/types";
 
-// VoteTierParams is the pass rule of one proposal tier.
-message VoteTierParams {
-  option (gogoproto.equal) = true;
-
-  // Least voting power that must take part, in basis points of the snapshot.
-  uint32 quorum_bps = 1;
-  // Yes share of the non-abstaining votes that must be exceeded, as a fraction.
-  uint32 threshold_numerator = 2;
-  uint32 threshold_denominator = 3;
-}
-
 // RoleCap bounds the bootstrap funds of one role.
 message RoleCap {
   option (gogoproto.equal) = true;
@@ -42,7 +31,12 @@ message StakebookParamsV1 {
   // Channel stake needed per unit of daily in-quota flow.
   uint32 channel_stake_multiple = 2;
   // Protocol fee added to the net compute amount inside and outside the quota,
-  // in basis points. An order freezes both when it is admitted.
+  // in basis points. An order freezes both when it is admitted. fee_in_quota_bps
+  // must not exceed fee_over_quota_bps, and neither may be lower than
+  // gateway_fee_bps + validator_fee_bps of the task module's TaskFeeParamsV1. An
+  // update of either parameter set is checked against the current values of the
+  // other and is rejected when it breaks this; raise the fee first, or lower the
+  // parts first.
   uint32 fee_in_quota_bps = 3;
   uint32 fee_over_quota_bps = 4;
   uint32 channel_unbond_days = 5;
@@ -55,6 +49,7 @@ message StakebookParamsV1 {
   shared.v1.Amount single_card_average_bond = 8 [(gogoproto.nullable) = false];
   // Gateway and validator stake threshold as a multiple of the average.
   uint32 operator_threshold_multiple = 9;
+  // At least 14; 21 is the intended value, the same as for validators.
   uint32 gateway_unbond_days = 10;
 
   uint32 validator_unbond_days = 11;

@@ -64,8 +64,38 @@ enum VoteTier {
   VOTE_TIER_HIGH = 2;
 }
 
+// VotingPowerSource names where voting power comes from.
+enum VotingPowerSource {
+  // Never returned.
+  VOTING_POWER_SOURCE_UNSPECIFIED = 0;
+  // Active GPU node stake.
+  VOTING_POWER_SOURCE_GPU = 1;
+  // Gateway stake.
+  VOTING_POWER_SOURCE_GATEWAY = 2;
+  // A validator's own stake.
+  VOTING_POWER_SOURCE_VALIDATOR_SELF = 3;
+  // Delegations given by the address.
+  VOTING_POWER_SOURCE_DELEGATION = 4;
+  // Delegations a validator votes for by default.
+  VOTING_POWER_SOURCE_DELEGATED_TO_VALIDATOR = 5;
+  // Channel stake.
+  VOTING_POWER_SOURCE_CHANNEL = 6;
+}
+
+// VoteTierParams is the pass rule of one proposal tier.
+message VoteTierParams {
+  option (gogoproto.equal) = true;
+
+  // Least voting power that must take part, in basis points of the snapshot.
+  uint32 quorum_bps = 1;
+  // Yes share of the non-abstaining votes that must be exceeded, as a fraction.
+  uint32 threshold_numerator = 2;
+  uint32 threshold_denominator = 3;
+}
+
 // UnbondingEntry is one amount on its way out. It gives no quota, no voting
-// power and no reward, and can still be slashed.
+// power and no reward, and can still be slashed. The mature time is fixed when the
+// entry is made; a later parameter change does not move it.
 message UnbondingEntry {
   uint64 id = 1;
   shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
@@ -170,7 +200,8 @@ message BlacklistEntry {
   uint64 added_height = 4;
 }
 
-// GatewayStake is the stake of one gateway. Gateways take no delegation.
+// GatewayStake is the stake of one gateway. Gateways take no delegation. A matured
+// entry is paid only once the gateway has no order that is not final.
 message GatewayStake {
   string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount real = 2 [(gogoproto.nullable) = false];
@@ -207,6 +238,39 @@ message Delegation {
   string shares = 3;
 }
 
+// DelegationCheckpoint is one delegator's shares at one validator from a UTC day
+// on (key (delegator_address, validator_address, effective_day)). Every change of
+// Delegation.shares writes the row of the next day, or replaces it, so a
+// delegation earns from the day after it was made and until the end of the day it
+// left. The rewards of a day use the last row at or before it. A row is removed
+// when no unexpired reward day needs it.
+message DelegationCheckpoint {
+  string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effective_day = 3;
+  // Canonical decimal integer; zero after the delegation ended.
+  string shares = 4;
+}
+
+// RedelegationEntry follows a delegation that moved to another validator, for as
+// long as it would have been unbonding. Until mature_time a slash of
+// source_validator_address for a fault before start_time also takes its part of
+// amount, out of the destination shares, and those shares cannot be redelegated
+// again. They can be undelegated; the entry then follows the unbonding entry.
+message RedelegationEntry {
+  uint64 id = 1;
+  string delegator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string source_validator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string destination_validator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Amount moved, lowered by what later slashes of the source took.
+  shared.v1.Amount amount = 5 [(gogoproto.nullable) = false];
+  // Shares of the destination that carry it, as a canonical decimal integer.
+  string destination_shares = 6;
+  // UNIX seconds. mature_time = start_time + validator_unbond_days.
+  uint64 start_time = 7;
+  uint64 mature_time = 8;
+}
+
 // DelegationUnbonding lists one delegator's amounts leaving one validator.
 message DelegationUnbonding {
   string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -223,12 +287,20 @@ message AutoCompoundSetting {
   uint32 auto_compound_bps = 3;
 }
 
-// VotingCheckpoint is the voting power of one address from height on. Unbonding
-// amounts, bootstrap funds and unclaimed rewards are not counted.
+// VotingCheckpoint is the voting power one address has from one source, from
+// height on (key (address, source, validator_address, height)). Unbonding amounts,
+// bootstrap funds and unclaimed rewards are not counted. A delegation writes two
+// rows: DELEGATION for the delegator and DELEGATED_TO_VALIDATOR, the sum over its
+// delegators, for the validator. The delegator's own vote counts the first and
+// lowers the second (ProposalValidatorVoteState), and the total counts the amount
+// once. A row stays while a proposal in voting may read it.
 message VotingCheckpoint {
   string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 height = 2;
   shared.v1.Amount power = 3 [(gogoproto.nullable) = false];
+  VotingPowerSource source = 4;
+  // Validator of a DELEGATION row; empty for the other sources.
+  string validator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
 // VotingTotalCheckpoint is the total voting power from height on.
@@ -250,4 +322,19 @@ message ProposalVoteState {
   shared.v1.Amount veto_power = 8 [(gogoproto.nullable) = false];
   // False while equal validator votes decide.
   bool stake_voting = 9;
+  // Pass rule of the tier, frozen when voting starts. A parameter change during
+  // the voting does not apply to this proposal.
+  VoteTierParams tier_params = 10 [(gogoproto.nullable) = false];
+}
+
+// ProposalValidatorVoteState is the delegated power one validator does not vote
+// with on one proposal, because the delegators vote themselves (key (proposal_id,
+// validator_address)). Each such delegator adds its DELEGATION power at the
+// proposal's snapshot, once, whatever it delegates later and however often it
+// changes its vote. The validator votes with its own stake and with
+// DELEGATED_TO_VALIDATOR at the snapshot minus overridden_power.
+message ProposalValidatorVoteState {
+  uint64 proposal_id = 1;
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount overridden_power = 3 [(gogoproto.nullable) = false];
 }

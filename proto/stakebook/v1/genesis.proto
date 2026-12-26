@@ -37,4 +37,8 @@ message GenesisState {
   uint64 next_unbonding_id = 20;
   uint64 next_allocation_id = 21;
   uint64 next_history_sequence = 22;
+  repeated DelegationCheckpoint delegation_checkpoints = 23 [(gogoproto.nullable) = false];
+  // Ascending by id. The ids come from next_unbonding_id.
+  repeated RedelegationEntry redelegations = 24 [(gogoproto.nullable) = false];
+  repeated ProposalValidatorVoteState proposal_validator_votes = 25 [(gogoproto.nullable) = false];
 }

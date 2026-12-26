@@ -37,6 +37,8 @@ service Msg {
   rpc AllocateBootstrap(MsgAllocateBootstrap) returns (MsgAllocateBootstrapResponse);
   // RecallBootstrap returns bootstrap funds to the pool early.
   rpc RecallBootstrap(MsgRecallBootstrap) returns (MsgRecallBootstrapResponse);
+  // RemoveBlacklistEntry removes one blacklist entry; signed by governance.
+  rpc RemoveBlacklistEntry(MsgRemoveBlacklistEntry) returns (MsgRemoveBlacklistEntryResponse);
   // UpdateStakebookParams applies one governed parameter version.
   rpc UpdateStakebookParams(MsgUpdateStakebookParams) returns (MsgUpdateStakebookParamsResponse);
 }

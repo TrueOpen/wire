@@ -170,6 +170,8 @@ message DelegationView {
   Delegation delegation = 1 [(gogoproto.nullable) = false];
   shared.v1.Amount value = 2 [(gogoproto.nullable) = false];
   repeated UnbondingEntry unbonding = 3 [(gogoproto.nullable) = false];
+  // Redelegations to this validator that have not matured.
+  repeated RedelegationEntry redelegations = 4 [(gogoproto.nullable) = false];
 }
 
 // QueryDelegationsResponse lists the delegations by validator.
@@ -219,24 +221,6 @@ message QueryGatewayStakeResponse {
   GatewayStake stake = 1 [(gogoproto.nullable) = false];
   shared.v1.Amount threshold = 2 [(gogoproto.nullable) = false];
   bool meets_threshold = 3;
-}
-
-// VotingPowerSource names where voting power comes from.
-enum VotingPowerSource {
-  // Never returned.
-  VOTING_POWER_SOURCE_UNSPECIFIED = 0;
-  // Active GPU node stake.
-  VOTING_POWER_SOURCE_GPU = 1;
-  // Gateway stake.
-  VOTING_POWER_SOURCE_GATEWAY = 2;
-  // A validator's own stake.
-  VOTING_POWER_SOURCE_VALIDATOR_SELF = 3;
-  // Delegations given by the address.
-  VOTING_POWER_SOURCE_DELEGATION = 4;
-  // Delegations a validator votes for by default.
-  VOTING_POWER_SOURCE_DELEGATED_TO_VALIDATOR = 5;
-  // Channel stake.
-  VOTING_POWER_SOURCE_CHANNEL = 6;
 }
 
 // VotingPowerPart is the power from one source.

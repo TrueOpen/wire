@@ -115,6 +115,12 @@ message EventBlacklisted {
   string reason = 2;
 }
 
+// EventBlacklistRemoved is emitted when governance removes a blacklist entry.
+message EventBlacklistRemoved {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 2;
+}
+
 // EventDelegated is emitted once per delegation.
 message EventDelegated {
   string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -128,6 +134,7 @@ message EventRedelegated {
   string source_validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   string destination_validator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  uint64 mature_time = 5;
 }
 
 // EventCommissionEdited is emitted when a commission change is accepted.
