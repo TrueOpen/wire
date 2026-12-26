@@ -79,8 +79,10 @@ message TaskDispatchBasisState {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   DispatchBasisKindV1 kind = 2;
   bytes anchor_task_id_or_zero32 = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // Set when the renewal was over a limit of its group at admission. The order
-  // settles as usual and earns no emission.
+  // Set when the group was past its time limit, or its amount limit was already
+  // used up, at admission. The whole order then earns no emission; it settles as
+  // usual. A renewal that only crosses the amount limit does not set this, and only
+  // the part above the limit is excluded.
   bool renewal_over_limit = 4;
 }
 

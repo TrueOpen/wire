@@ -44,6 +44,9 @@ enum ModelStatusSource {
   // Applied by the emergency freeze path.
   // MODEL_STATUS_SOURCE_EMERGENCY identifies the corresponding protocol value.
   MODEL_STATUS_SOURCE_EMERGENCY = 3;
+  // Delisted by its proposer.
+  // MODEL_STATUS_SOURCE_PROPOSER identifies the corresponding protocol value.
+  MODEL_STATUS_SOURCE_PROPOSER = 4;
 }
 
 // ProfileStatusSource attributes one profile status transition to its trigger.
@@ -103,6 +106,10 @@ message ModelState {
   // change the refund.
   shared.v1.Amount registration_deposit = 17 [(gogoproto.nullable) = false];
   ModelRegistrationDepositStatus registration_deposit_status = 18;
+  // UNIX seconds the model entered its current status at; every change of status
+  // sets it again. A model registered before this field existed gets the time of
+  // the upgrade.
+  uint64 status_since_time = 19;
 }
 
 // ProfileState is one registered model profile primary row.

@@ -32,7 +32,9 @@
   response and the event. `RoleFaultState.recorded_time` (12).
 - `ServiceBondState.bond_floor_snapshots` (25): a raised bond floor does not reach
   operators that joined earlier.
-- `ModelState` fields 17-18 and `MsgRefundModelRegistrationDeposit`.
+- `ModelState` fields 17-19, `MsgRefundModelRegistrationDeposit` and
+  `MsgDelistModel`: a deposit can be refunded once the model was ACTIVE or DELISTED
+  for `model_deposit_hold_seconds`.
 - `SlashSummaryState.bootstrap_debit` (19).
 - `MsgTreasurySpend` and `MsgReplaceBuilderSet`: governance messages that do not
   depend on the proposal and so can wait in a timelock. From schema version 4 on

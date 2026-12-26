@@ -95,6 +95,8 @@ service Msg {
   rpc WithdrawModelSupport(MsgWithdrawModelSupport) returns (MsgWithdrawModelSupportResponse);
   // RefundModelRegistrationDeposit pays a registration deposit back.
   rpc RefundModelRegistrationDeposit(MsgRefundModelRegistrationDeposit) returns (MsgRefundModelRegistrationDepositResponse);
+  // DelistModel delists an unused model; signed by its proposer.
+  rpc DelistModel(MsgDelistModel) returns (MsgDelistModelResponse);
   // TreasurySpend pays from the treasury; signed by the governance authority.
   rpc TreasurySpend(MsgTreasurySpend) returns (MsgTreasurySpendResponse);
   // ReplaceBuilderSet replaces the governed gateway list; signed by the

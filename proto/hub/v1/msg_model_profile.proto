@@ -49,9 +49,10 @@ message MsgSetModelAuditConfig {
 message MsgSetModelAuditConfigResponse {}
 
 // MsgRefundModelRegistrationDeposit pays the whole registration deposit of one
-// model back to its proposer, once. It is accepted while the model is ACTIVE or
-// DELISTED: a model that found support is not a spam registration, and a
-// delisted one can never be used again. The model itself does not change.
+// model back to its proposer, once. It is accepted when the model is ACTIVE or
+// DELISTED and has been so for EconomicsParamsV1.model_deposit_hold_seconds without
+// interruption (ModelState.status_since_time), at the parameter value of the time
+// of the message. The model itself does not change.
 message MsgRefundModelRegistrationDeposit {
   option (cosmos.msg.v1.signer) = "proposer_address";
   option (amino.name) = "trueopen/x/hub/MsgRefundModelRegistrationDeposit";
@@ -64,6 +65,28 @@ message MsgRefundModelRegistrationDeposit {
 // MsgRefundModelRegistrationDepositResponse returns the paid amount.
 message MsgRefundModelRegistrationDepositResponse {
   shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgDelistModel delists a model its own proposer registered, so that a model
+// nobody supports does not keep the deposit forever. It is accepted only while the
+// model is REGISTERED: nodes and users of an ACTIVE model are not cut off, and a
+// frozen model is left to governance. It is final, as every DELISTED status; it
+// blocks nobody else, because model_id contains the proposer address.
+// EventModelStateChanged reports it with MODEL_STATUS_SOURCE_PROPOSER.
+message MsgDelistModel {
+  option (cosmos.msg.v1.signer) = "proposer_address";
+  option (amino.name) = "trueopen/x/hub/MsgDelistModel";
+
+  // ModelState.proposer_address.
+  string proposer_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgDelistModelResponse returns when the deposit can be refunded.
+message MsgDelistModelResponse {
+  // UNIX seconds, at the current parameter value.
+  uint64 deposit_refundable_time = 1;
   shared.v1.MutationStatusV1 status = 2;
 }
 

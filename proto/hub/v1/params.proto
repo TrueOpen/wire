@@ -65,6 +65,12 @@ message EconomicsParamsV1 {
   // have passed. It must be at least service_unbonding_seconds, so a bond cannot
   // leave after the receipt a slash needs is gone.
   uint64 role_fault_retention_seconds = 5;
+  // Time a model must have been ACTIVE without interruption, or DELISTED, before its
+  // registration deposit can be refunded, in seconds. The economic model document
+  // asks for free, permissionless registration and does not mention a deposit.
+  // Intended genesis value 2592000 (30 days): long enough that one deposit cannot
+  // be reused for a series of registrations.
+  uint64 model_deposit_hold_seconds = 6;
 }
 
 // HubParamsMetaState is the authoritative Hub params version pointer. It is a

@@ -48,8 +48,8 @@ func TestFeeRule5Economics(t *testing.T) {
 func TestModelRegistrationDepositAminoSigningVectors(t *testing.T) {
 	doc := loadIntegratedFixture(t, "hub", "model_registration_deposit_amino_v1.json")
 	rows := doc["cases"].([]any)
-	if len(rows) != 1 {
-		t.Fatal("expected the refund")
+	if len(rows) != 2 {
+		t.Fatal("expected the refund and the delisting")
 	}
 	verifyAminoSigningRows(t, rows)
 }

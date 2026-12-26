@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 253674,
-      "sha256": "1b269d01e6a403ee0b7a266e29b0879b9b4ca7b775bb8069ccbbbc3053339e4b"
+      "bytes": 253870,
+      "sha256": "990d8d2c78a38b22356c6ce5aa6a804537408c23587453ff3e9a15a9fdf30143"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -606,8 +606,8 @@
       "path": "hub/model_registration_deposit_amino_v1.json",
       "origin": "wire",
       "contract_section": "EIP-712 signing of MsgRefundModelRegistrationDeposit",
-      "bytes": 2815,
-      "sha256": "03d5e10cc940ee4b28be635dd60f863b2f54a3231bfe0281d06c8d98a243d3e7"
+      "bytes": 4985,
+      "sha256": "84b1d893a0cac6445a65857d4fab7ae0f2d8e2127877d04a5e0ea7c0819fd20c"
     },
     {
       "path": "task/fee_rule_5_economics_v1.json",
