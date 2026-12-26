@@ -219,11 +219,16 @@ message DayRecord {
   reserved "gpu_total_weight", "gateway_total_weight";
   // Sum of DayPayeeWeight.stake_weight, as a canonical decimal integer.
   string validator_total_stake_weight = 30;
-  // UTC days of the blocks that closed the day and matured its rewards; zero
-  // until then. After a halt they are later than the day itself, and the claim
-  // period is counted from matured_day.
-  uint64 closed_day = 31;
-  uint64 matured_day = 32;
+  // Days the chain ran, so that a halt shortens neither the wait before the day's
+  // rewards are minted nor the period to claim them. running_days counts the days
+  // up to and including this one that had a block; the wait uses it. full_days
+  // counts the days before this one that no halt touched; the claim period uses
+  // it, from matured_full_days, its value on the day of the minting.
+  uint64 running_days = 31;
+  uint64 full_days = 32;
+  uint64 matured_full_days = 33;
+  // Whether a halt touched this day.
+  bool halted = 34;
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day

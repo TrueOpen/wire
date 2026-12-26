@@ -41,6 +41,19 @@ message EventDaySettlementFailed {
   string reason = 3;
 }
 
+// EventLedgerStepFailed is emitted when one step on a settled day, or on one row
+// of it, failed. What the step wrote is undone, and it is tried again later.
+message EventLedgerStepFailed {
+  uint64 day = 1;
+  // Name of the step, such as "mature" or "expire".
+  string step = 2;
+  // Both unset when the step is not about one row.
+  string payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 4;
+  uint32 failed_attempts = 5;
+  string reason = 6;
+}
+
 // EventRewardMatured is emitted once when a day's rewards are minted.
 message EventRewardMatured {
   uint64 day = 1;
@@ -77,6 +90,8 @@ message EventRewardClaimed {
   string source_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // Part of amount that is order fee cash.
   shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
+  // Rows that could not be paid this time and stay owed.
+  uint32 rows_withheld = 6;
 }
 
 // EventVestingReleased is emitted once per successful vesting claim.

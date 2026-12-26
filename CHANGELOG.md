@@ -2,13 +2,15 @@
 
 ## Unreleased
 
-### Frozen bootstrap funds per role, and when a day was closed (`stakebook.v1`, `emission.v1`)
+### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
   (25): funds a slash froze keep taking a part of their role's cap unless
   governance sets the parameter.
-- `DayRecord.closed_day` (31) and `matured_day` (32): the claim period of a day
-  can be counted from when its rewards matured, not from the calendar alone.
+- `DayRecord` fields 31-34 count the days the chain ran, so that a halt does not
+  shorten the wait before a day's rewards are minted or the period to claim them.
+- `EventLedgerStepFailed`, and `rows_withheld` (6) in `MsgClaimRewardsResponse` and
+  `EventRewardClaimed`.
 - A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,
   `EmissionParamsV1` fields 21-22 and `EventBeneficiaryProposed` fields 4-5.
 - The paged queries of `stakebook.v1` say what they do: a limit above 200 means

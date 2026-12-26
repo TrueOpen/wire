@@ -113,6 +113,8 @@ message MsgClaimRewardsResponse {
   shared.v1.MutationStatusV1 status = 4;
   // Part of amount that is order fee cash and was not minted.
   shared.v1.Amount cash_amount = 5 [(gogoproto.nullable) = false];
+  // Rows that could not be paid this time and stay owed.
+  uint32 rows_withheld = 6;
 }
 
 // MsgUpdateEmissionParams applies one governed EmissionParamsV1 update from the
