@@ -24,7 +24,7 @@
     },
     {
       "package": "stakebook.v1",
-      "reason": "New in this change. Channel, gateway, validator and bootstrap stakes are not implemented by any chain release yet, and how a delegator claims its part of a validator reward still needs a field. Release once the chain module runs on a test network with these fields."
+      "reason": "New in this change. Channel, gateway, validator and bootstrap stakes are not implemented by any chain release yet. Release once the chain module runs on a test network with these fields."
     }
   ]
 }

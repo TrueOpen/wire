@@ -290,17 +290,27 @@ message AutoCompoundSetting {
 // VotingCheckpoint is the voting power one address has from one source, from
 // height on (key (address, source, validator_address, height)). Unbonding amounts,
 // bootstrap funds and unclaimed rewards are not counted. A delegation writes two
-// rows: DELEGATION for the delegator and DELEGATED_TO_VALIDATOR, the sum over its
-// delegators, for the validator. The delegator's own vote counts the first and
-// lowers the second (ProposalValidatorVoteState), and the total counts the amount
-// once. A row stays while a proposal in voting may read it.
+// rows: DELEGATION for the delegator, which holds shares and no power, and
+// DELEGATED_TO_VALIDATOR for the validator, which holds the delegated total and all
+// shares. The delegator's power at a height is floor(shares * power / total
+// shares), with power and total shares taken from the validator's row in force at that
+// height, and zero when it has no shares. A slash of the delegated total therefore
+// writes the validator's row only, however many delegators there are, and the
+// delegators' powers never add up to more than it. The delegator's own vote counts
+// its power and lowers the validator's (ProposalValidatorVoteState); the total
+// counts the delegated total once. A row stays while a proposal in voting may read
+// it.
 message VotingCheckpoint {
   string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 height = 2;
+  // Zero in a DELEGATION row, whose power follows from its shares.
   shared.v1.Amount power = 3 [(gogoproto.nullable) = false];
   VotingPowerSource source = 4;
   // Validator of a DELEGATION row; empty for the other sources.
   string validator_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Shares of a DELEGATION row, total shares of a DELEGATED_TO_VALIDATOR row, as a
+  // canonical decimal integer; empty for the other sources.
+  string shares = 6;
 }
 
 // VotingTotalCheckpoint is the total voting power from height on.
@@ -329,8 +339,8 @@ message ProposalVoteState {
 
 // ProposalValidatorVoteState is the delegated power one validator does not vote
 // with on one proposal, because the delegators vote themselves (key (proposal_id,
-// validator_address)). Each such delegator adds its DELEGATION power at the
-// proposal's snapshot, once, whatever it delegates later and however often it
+// validator_address)). Each such delegator adds its power at the proposal's
+// snapshot, computed from its shares (VotingCheckpoint), once, whatever it delegates later and however often it
 // changes its vote. The validator votes with its own stake and with
 // DELEGATED_TO_VALIDATOR at the snapshot minus overridden_power.
 message ProposalValidatorVoteState {
