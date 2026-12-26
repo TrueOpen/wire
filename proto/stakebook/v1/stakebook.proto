@@ -210,6 +210,16 @@ message GatewayStake {
   repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
 }
 
+// OperatorFloor is the operator threshold a gateway or validator first met. Raising
+// the threshold does not reach an operator whose own stake, bootstrap funds
+// included, stays at or above it. The row ends when the stake falls below it.
+message OperatorFloor {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // GATEWAY or VALIDATOR.
+  StakeRole role = 2;
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+}
+
 // ValidatorStake is the TO1 stake of one validator. It does not set consensus
 // power, which stays equal per validator.
 message ValidatorStake {

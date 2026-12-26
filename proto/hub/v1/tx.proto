@@ -102,6 +102,9 @@ service Msg {
   // ReplaceBuilderSet replaces the governed gateway list; signed by the
   // governance authority.
   rpc ReplaceBuilderSet(MsgReplaceBuilderSet) returns (MsgReplaceBuilderSetResponse);
+  // RegisterBondFunder records an account that funds an operator's bond; signed
+  // by the operator and by the funder.
+  rpc RegisterBondFunder(MsgRegisterBondFunder) returns (MsgRegisterBondFunderResponse);
 }
 
 // ExecuteTreasurySpendV1 deliberately has NO rpc here: the wire API

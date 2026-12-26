@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Bond funders, and state the economic model could not export (`hub.v1`, `stakebook.v1`, `task.v1`)
+
+- `MsgRegisterBondFunder` records an account that funds an operator's bond in
+  `ServiceBondState.bond_funder_addresses`. The operator and the funder both sign.
+  Reported by `EventBondFunderRegistered`.
+- `stakebook.v1` `GenesisState.operator_floors` (26): the operator threshold each
+  gateway and validator first met. Without it an export dropped that protection.
+- `FeeRule5GenesisState.unbooked_validator_cash` (4).
+- `Query/ChannelSlot` and `Query/PayerChannel` return their payers and proposals
+  in pages: request fields 2-4 and 2-3, response fields 11-12 and 3.
+
 ### Time limit for a failing Hub end-block step (`hub.v1`)
 
 - `HubParamsV2.max_end_block_step_failure_seconds` (19): how long one Hub
