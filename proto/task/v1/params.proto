@@ -430,6 +430,29 @@ message VerificationParamsV1 {
   // Every panel is reference-majority (no purely random panel). It stays on
   // until the persistent entity graph is in place.
   bool force_reference_majority = 192;
+
+  // V1 protocol, C2: rule for audit material that is submitted late or not at
+  // all. Fields 193-198 are framed in the params hash only when at least one of
+  // them is set.
+  // 0: the rule of v0.7.0; fields 194-198 must be unset.
+  // 1: late_unsubmitted_slash_tier1_bps and fields 194-198 apply; each may be
+  // zero. The late window itself is the same under both rules.
+  uint32 late_unsubmitted_rule = 193;
+  // Slash from the second time in the window on; 0..10000, not below tier 1.
+  uint32 late_unsubmitted_slash_tier2_bps = 194;
+  // Count in the window from which the Worker is tombstoned; 0 never does,
+  // otherwise 2..64.
+  uint32 late_unsubmitted_tombstone_count = 195;
+  // The Worker's settlement batch of the task's period is forfeited.
+  bool late_unsubmitted_forfeit_batch = 196;
+  // Stop of new dispatch, counted from the height the material expired; 0 adds
+  // none. While a penalty waits for its execution the Worker is stopped in any
+  // case.
+  uint64 late_unsubmitted_jail_blocks = 197;
+  // Rule 1: slash of a material submitted in the late window, beyond the free
+  // periods, in place of anchor_timeout_slash_bps. 0 charges nothing and books
+  // no late period.
+  uint32 late_submission_slash_bps = 198;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.

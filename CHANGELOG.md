@@ -81,6 +81,16 @@
 - Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
   `hub_params_v2_economics`. Existing vectors are unchanged.
 
+### Parameters for the submission of audit material
+
+- `VerificationParamsV1` 193-198: `late_unsubmitted_rule`,
+  `late_unsubmitted_slash_tier2_bps`, `late_unsubmitted_tombstone_count`,
+  `late_unsubmitted_forfeit_batch`, `late_unsubmitted_jail_blocks`,
+  `late_submission_slash_bps`. Rule 0 keeps the behaviour of v0.7.0; rule 1
+  takes the values from the parameters. The fields enter the params hash only
+  when one of them is set, so existing parameter commitments do not change.
+- `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,
