@@ -229,9 +229,8 @@ message V1UnsubmittedEntryV1 {
   uint64 effect_id = 1;
   uint64 height = 2;
   bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
-  // Recorded while every consequence was switched off (late_unsubmitted_rule 1
-  // with all of them zero): kept for the record, never counted towards the
-  // second time or the tombstone.
+  // Kept for the record only, not counted later (late_unsubmitted_rule 1 with
+  // every value zero).
   bool uncounted = 4;
 }
 
