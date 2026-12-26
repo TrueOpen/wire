@@ -1,0 +1,17 @@
+{
+  "schema": "trueopen-wire-fixture-manifest-v1",
+  "status": "authoritative",
+  "notes": [
+    "Vectors of custody.v1, which releases withhold. tools/verify-custody checks them.",
+    "Every file is authored in this repository."
+  ],
+  "files": [
+    {
+      "path": "wallet_messages_amino_v1.json",
+      "origin": "wire",
+      "contract_section": "EIP-712 signing of the wallet messages of custody.v1",
+      "bytes": 30486,
+      "sha256": "7b41ba3ee432f3f4a9dc50f5e84c0bf7ebfed790045372301e60b67682e2b986"
+    }
+  ]
+}

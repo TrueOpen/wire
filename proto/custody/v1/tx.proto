@@ -1,0 +1,37 @@
+syntax = "proto3";
+package custody.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "custody/v1/custody.proto";
+import "custody/v1/msg.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// Msg defines the custody transactions. Each member signs its own transaction.
+// Every message has flat fields, one signer and no oneof, so the EIP-712
+// projection can render it. Governance has no message here: a vote cannot move
+// custody funds or change members.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  // CustodyTransfer proposes a transfer.
+  rpc CustodyTransfer(MsgCustodyTransfer) returns (MsgCustodyTransferResponse);
+  // CustodyAllocateBootstrap proposes a bootstrap allocation.
+  rpc CustodyAllocateBootstrap(MsgCustodyAllocateBootstrap) returns (MsgCustodyAllocateBootstrapResponse);
+  // CustodyRecallBootstrap proposes a bootstrap recall.
+  rpc CustodyRecallBootstrap(MsgCustodyRecallBootstrap) returns (MsgCustodyRecallBootstrapResponse);
+  // CustodyClaimVested proposes to claim a vesting grant.
+  rpc CustodyClaimVested(MsgCustodyClaimVested) returns (MsgCustodyClaimVestedResponse);
+  // CustodyBeneficiary proposes one step of a beneficiary change.
+  rpc CustodyBeneficiary(MsgCustodyBeneficiary) returns (MsgCustodyBeneficiaryResponse);
+  // CustodySetMembers proposes new members and a new threshold.
+  rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
+  // CustodySetLimits proposes new limits.
+  rpc CustodySetLimits(MsgCustodySetLimits) returns (MsgCustodySetLimitsResponse);
+  // CustodyApprove approves one proposal.
+  rpc CustodyApprove(MsgCustodyApprove) returns (MsgCustodyApproveResponse);
+  // CustodyCancel votes to cancel one proposal.
+  rpc CustodyCancel(MsgCustodyCancel) returns (MsgCustodyCancelResponse);
+  // CustodyHotWithdraw pays a registered address within the hot limit.
+  rpc CustodyHotWithdraw(MsgCustodyHotWithdraw) returns (MsgCustodyHotWithdrawResponse);
+}
