@@ -1,0 +1,17 @@
+{
+  "schema": "trueopen-wire-fixture-manifest-v1",
+  "status": "authoritative",
+  "notes": [
+    "Vectors of timelock.v1, which releases withhold. tools/verify-timelock checks them.",
+    "Every file is authored in this repository."
+  ],
+  "files": [
+    {
+      "path": "wallet_messages_amino_v1.json",
+      "origin": "wire",
+      "contract_section": "EIP-712 signing of the wallet messages of timelock.v1",
+      "bytes": 2759,
+      "sha256": "ecfb7ba3aa1cbd65e3192d5cea3caa35a2f6e2b4a3d53d36cee38dc4aa9f1348"
+    }
+  ]
+}

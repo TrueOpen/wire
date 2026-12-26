@@ -1,0 +1,77 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/protobuf/any.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// OperationStatus is the lifecycle of one queued operation.
+enum OperationStatus {
+  // Never stored.
+  OPERATION_STATUS_UNSPECIFIED = 0;
+  // Waiting for executable_time.
+  OPERATION_STATUS_QUEUED = 1;
+  // Every message was executed.
+  OPERATION_STATUS_EXECUTED = 2;
+  // A message failed, so none of them took effect.
+  OPERATION_STATUS_FAILED = 3;
+  // Cancelled by the canceller before it was executed.
+  OPERATION_STATUS_CANCELLED = 4;
+}
+
+// TimelockParamsV1 is the governed parameter root of the timelock.
+message TimelockParamsV1 {
+  option (amino.name) = "trueopen/x/timelock/TimelockParamsV1";
+  option (gogoproto.equal) = true;
+
+  // Parameter body schema version; 1 for this contract.
+  uint32 schema_version = 1;
+  // Time between queueing and execution. A change does not move operations that
+  // are already queued.
+  uint64 delay_seconds = 2;
+  uint32 max_messages_per_operation = 3;
+  // Operations executed per block; the rest wait for the next block.
+  uint32 max_executions_per_block = 4;
+  // Gas limit of one operation.
+  uint64 max_operation_gas = 5;
+  // The only address that can cancel a queued operation, meant to be a custody
+  // account. It can do nothing else here: it cannot queue, change or bring
+  // forward an operation. Empty turns cancelling off.
+  string canceller_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// TimelockParamsMetaState is written atomically with TimelockParamsV1.
+message TimelockParamsMetaState {
+  option (gogoproto.equal) = true;
+
+  uint64 params_version = 1;
+  uint64 updated_height = 2;
+}
+
+// QueuedOperation is a list of governance messages executed together, in order,
+// once executable_time is reached.
+message QueuedOperation {
+  uint64 id = 1;
+  // Every message is signed by the governance authority.
+  repeated google.protobuf.Any messages = 2;
+  OperationStatus status = 3;
+  // UNIX seconds.
+  uint64 queued_time = 4;
+  uint64 executable_time = 5;
+  uint64 queued_height = 6;
+  // Height the operation reached its final status at; zero while queued.
+  uint64 finished_height = 7;
+  // Set when status is FAILED: position of the message that failed and why.
+  uint32 failed_message_index = 8;
+  string failure_reason = 9;
+  // Set when status is CANCELLED.
+  string cancelled_by_address = 10 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string cancel_reason = 11;
+  // Set by the chain when the operation is one MsgUpdateTimelockParams that
+  // changes nothing but canceller_address. The canceller cannot cancel it, so
+  // governance can always replace a canceller.
+  bool not_cancellable = 12;
+}

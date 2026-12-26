@@ -1,0 +1,20 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "timelock/v1/timelock.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// GenesisState contains every timelock primary state needed for an exact export
+// and import round trip.
+message GenesisState {
+  TimelockParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  TimelockParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
+  repeated QueuedOperation operations = 3 [(gogoproto.nullable) = false];
+  uint64 next_operation_id = 4;
+}
