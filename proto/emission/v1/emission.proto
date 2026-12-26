@@ -522,3 +522,11 @@ message OverflowVaultState {
   shared.v1.Amount spent_in_year = 3 [(gogoproto.nullable) = false];
   shared.v1.Amount spent_total = 4 [(gogoproto.nullable) = false];
 }
+
+// RewardDebt is what one address owes because an order it was rewarded for was
+// revoked after its rewards were minted (key payee_address). Later rewards of the
+// address pay it off, into the sealed vault. A row at zero is removed.
+message RewardDebt {
+  string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+}

@@ -2,13 +2,17 @@
 
 ## Unreleased
 
-### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`)
+### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
   (25): funds a slash froze keep taking a part of their role's cap unless
   governance sets the parameter.
 - `DayRecord` fields 31-34 count the days the chain ran, so that a halt does not
   shorten the wait before a day's rewards are minted or the period to claim them.
+- `RewardDebt`, `GenesisState.reward_debts` (26), `EventRewardDebtChanged`,
+  `QueryRewardsResponse.outstanding_debt` (6) and
+  `TaskSettlementState.emission_day` (55): an order revoked after its rewards were
+  minted is taken off later rewards.
 - `EventLedgerStepFailed`, and `rows_withheld` (6) in `MsgClaimRewardsResponse` and
   `EventRewardClaimed`.
 - A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,

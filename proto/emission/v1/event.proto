@@ -94,6 +94,16 @@ message EventRewardClaimed {
   uint32 rows_withheld = 6;
 }
 
+// EventRewardDebtChanged is emitted when a debt grows or later rewards pay a part
+// of it. day is the reward day the change belongs to.
+message EventRewardDebtChanged {
+  string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 day = 2;
+  shared.v1.Amount added = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount collected = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount outstanding = 5 [(gogoproto.nullable) = false];
+}
+
 // EventVestingReleased is emitted once per successful vesting claim.
 message EventVestingReleased {
   uint64 grant_id = 1;

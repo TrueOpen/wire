@@ -45,4 +45,6 @@ message GenesisState {
   repeated RewardClaimCursor reward_claim_cursors = 23 [(gogoproto.nullable) = false];
   ValidatorCashPoolState validator_cash_pool = 24 [(gogoproto.nullable) = false];
   repeated ValidatorCashBalance validator_cash_balances = 25 [(gogoproto.nullable) = false];
+  // Ascending by payee address, at most one row per address.
+  repeated RewardDebt reward_debts = 26 [(gogoproto.nullable) = false];
 }

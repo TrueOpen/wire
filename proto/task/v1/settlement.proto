@@ -424,6 +424,9 @@ message TaskSettlementState {
   // settlement plan and no hash covers them.
   shared.v1.Amount emission_amount = 53 [(gogoproto.nullable) = false];
   EmissionExclusionReasonV1 emission_exclusion_reason = 54;
+  // UTC day (floor(unix seconds / 86400)) the order was reported to emission.v1
+  // on; zero when it was not reported. No hash covers it either.
+  uint64 emission_day = 55;
 }
 
 // SettlementFactsRetainedState keeps the fixed audit inputs needed after
