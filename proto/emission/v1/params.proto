@@ -1,0 +1,70 @@
+syntax = "proto3";
+package emission.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// EmissionParamsV1 is the governed parameter root of the daily TO1 emission.
+//
+// The total supply cap, the 30 day decay and the builder ratios are not
+// parameters: they fix the total supply, so no message can change them. An
+// update applies from the next UTC day; every closed day keeps the values it
+// was computed with in DayRecord.params.
+message EmissionParamsV1 {
+  option (amino.name) = "trueopen/x/emission/EmissionParamsV1";
+  option (gogoproto.equal) = true;
+
+  // Parameter body schema version; 1 for this contract.
+  uint32 schema_version = 1;
+  // Minted per unit of qualified net flow, in parts per million.
+  uint32 emission_rate_ppm = 2;
+  // Relative parts of the supply side pay. The GPU node pool receives the
+  // rounding remainder.
+  uint32 gpu_split_parts = 3;
+  uint32 validator_split_parts = 4;
+  uint32 gateway_split_parts = 5;
+  // Bucket capacity in days of the current standard daily amount.
+  uint32 bucket_cap_days = 6;
+  // Largest daily pay as a multiple of the current standard daily amount.
+  uint32 relief_multiple = 7;
+  // Network-wide daily floor of the validator pool in the first period.
+  shared.v1.Amount validator_floor_first_period = 8 [(gogoproto.nullable) = false];
+  // Days between the reward day and the day its rewards are minted.
+  uint32 reward_delay_days = 9;
+  // Most the sealed overflow vault may spend per spend year.
+  shared.v1.Amount overflow_annual_spend_cap = 10 [(gogoproto.nullable) = false];
+  // Days a matured reward stays claimable before it moves to the vault.
+  uint32 claim_expiry_days = 11;
+  // Reward rows converted into stake or expired per block.
+  uint32 max_reward_rows_per_block = 12;
+  // Largest number of reward days one MsgClaimRewards may cover.
+  uint32 max_claim_days = 13;
+  // Percentile above which an order's unit price or quantity is truncated for
+  // emission, in basis points.
+  uint32 outlier_percentile_bps = 14;
+  // Preceding days of final orders the percentile is computed over.
+  uint32 outlier_window_days = 15;
+  // Relative width of one histogram bucket, in basis points.
+  uint32 outlier_bucket_width_bps = 16;
+  // Samples of one payer counted per model and day.
+  uint32 outlier_payer_daily_samples = 17;
+  // Largest share of a gateway's flow on one model a worker may earn emission
+  // for, as a multiple of the worker's weight share, in basis points (10000 is
+  // one time). Zero disables the limit.
+  uint32 concentration_multiple_bps = 18;
+  // Daily flow of one (gateway, model, worker) exempt from the limit.
+  shared.v1.Amount concentration_exempt_amount = 19 [(gogoproto.nullable) = false];
+}
+
+// EmissionParamsMetaState is written atomically with EmissionParamsV1.
+message EmissionParamsMetaState {
+  option (gogoproto.equal) = true;
+
+  uint64 params_version = 1;
+  uint64 updated_height = 2;
+  // First UTC day the current version applies to.
+  uint64 effective_day = 3;
+}

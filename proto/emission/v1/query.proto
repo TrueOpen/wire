@@ -1,0 +1,210 @@
+syntax = "proto3";
+package emission.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "emission/v1/emission.proto";
+import "emission/v1/params.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/emission/types";
+
+// Query defines the read-only emission queries.
+service Query {
+  // Params returns the current parameters and an accepted pending update.
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/params";
+  }
+  // Supply returns the minted, locked and circulating amounts.
+  rpc Supply(QuerySupplyRequest) returns (QuerySupplyResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/supply";
+  }
+  // Bucket returns the current water level.
+  rpc Bucket(QueryBucketRequest) returns (QueryBucketResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/bucket";
+  }
+  // DayRecord returns one UTC day and its model rows.
+  rpc DayRecord(QueryDayRecordRequest) returns (QueryDayRecordResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/day/{day}";
+  }
+  // DayRecords pages over the days, newest first.
+  rpc DayRecords(QueryDayRecordsRequest) returns (QueryDayRecordsResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/days";
+  }
+  // Rewards returns one address's rewards by day and role, newest day first.
+  rpc Rewards(QueryRewardsRequest) returns (QueryRewardsResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/rewards/{address}";
+  }
+  // VestingGrants returns the vesting grants and their release progress.
+  rpc VestingGrants(QueryVestingGrantsRequest) returns (QueryVestingGrantsResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/vesting_grants";
+  }
+  // Whitelist returns the whitelist.
+  rpc Whitelist(QueryWhitelistRequest) returns (QueryWhitelistResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/whitelist";
+  }
+  // SubsidyPayers returns the registered subsidy payers.
+  rpc SubsidyPayers(QuerySubsidyPayersRequest) returns (QuerySubsidyPayersResponse) {
+    option (google.api.http).get = "/TrueOpen/emission/v1/subsidy_payers";
+  }
+}
+
+// QueryParamsRequest is the request for Query/Params.
+message QueryParamsRequest {}
+
+// QueryParamsResponse returns the parameters. next_params is unset when no
+// update is pending.
+message QueryParamsResponse {
+  EmissionParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  EmissionParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+  EmissionParamsV1 next_params = 3;
+  EmissionParamsMetaState next_meta = 4;
+}
+
+// QuerySupplyRequest is the request for Query/Supply.
+message QuerySupplyRequest {}
+
+// QuerySupplyResponse splits the supply. Quota that the bucket has not paid is
+// not minted and is not counted. circulating is minted_total minus burned and
+// every locked amount below; stake of users and nodes counts as circulating.
+message QuerySupplyResponse {
+  shared.v1.Amount max_supply = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount minted_total = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount genesis_minted = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount supply_side_minted = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount builder_side_minted = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount burned = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount vesting_locked = 7 [(gogoproto.nullable) = false];
+  // Bootstrap pool including every allocated slot.
+  shared.v1.Amount bootstrap_locked = 8 [(gogoproto.nullable) = false];
+  // Custody balance reserved for liquidity.
+  shared.v1.Amount liquidity_custody_locked = 9 [(gogoproto.nullable) = false];
+  // Treasury including the sealed vault.
+  shared.v1.Amount treasury_locked = 10 [(gogoproto.nullable) = false];
+  shared.v1.Amount unclaimed_rewards = 11 [(gogoproto.nullable) = false];
+  shared.v1.Amount circulating = 12 [(gogoproto.nullable) = false];
+}
+
+// QueryBucketRequest is the request for Query/Bucket.
+message QueryBucketRequest {}
+
+// QueryBucketResponse returns the bucket and the vault.
+message QueryBucketResponse {
+  BucketState bucket = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount capacity = 2 [(gogoproto.nullable) = false];
+  OverflowVaultState overflow_vault = 3 [(gogoproto.nullable) = false];
+}
+
+// QueryDayRecordRequest names one UTC day.
+message QueryDayRecordRequest {
+  uint64 day = 1;
+}
+
+// QueryDayRecordResponse returns the day and its model rows.
+message QueryDayRecordResponse {
+  DayRecord record = 1 [(gogoproto.nullable) = false];
+  repeated DayModelFlow model_flows = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryDayRecordsRequest pages over the days.
+message QueryDayRecordsRequest {
+  // start_before resumes below this day (exclusive); zero starts at the newest.
+  uint64 start_before = 1;
+  // limit caps the page (default 30, maximum 200).
+  uint32 limit = 2;
+}
+
+// QueryDayRecordsResponse lists the days.
+message QueryDayRecordsResponse {
+  repeated DayRecord records = 1 [(gogoproto.nullable) = false];
+  // next is the start_before of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// RewardState is the state of one reward row.
+enum RewardState {
+  // Never returned.
+  REWARD_STATE_UNSPECIFIED = 0;
+  // The day is published and not matured.
+  REWARD_STATE_PENDING = 1;
+  // The reward can be claimed.
+  REWARD_STATE_CLAIMABLE = 2;
+  // The reward was forfeited.
+  REWARD_STATE_FORFEITED = 3;
+  // The reward was converted into stake and replaced bootstrap funds.
+  REWARD_STATE_CONVERTED = 4;
+}
+
+// RewardRow is one address's reward of one day and role.
+message RewardRow {
+  uint64 day = 1;
+  RewardRole role = 2;
+  RewardState state = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // UNIX seconds the reward matures, or matured, at.
+  uint64 mature_time = 5;
+  // UNIX seconds an unclaimed reward expires at.
+  uint64 expiry_time = 6;
+  // Part of amount paid from order fees instead of a mint.
+  shared.v1.Amount cash_amount = 7 [(gogoproto.nullable) = false];
+}
+
+// QueryRewardsRequest names one address.
+message QueryRewardsRequest {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // start_before resumes below this day (exclusive); zero starts at the newest.
+  uint64 start_before = 2;
+  // limit caps the number of days (default 30, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryRewardsResponse lists the rows. The totals cover every day, not only the
+// page.
+message QueryRewardsResponse {
+  repeated RewardRow rewards = 1 [(gogoproto.nullable) = false];
+  // next is the start_before of the following page; zero at the end.
+  uint64 next = 2;
+  shared.v1.Amount total_claimable = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount total_pending = 4 [(gogoproto.nullable) = false];
+}
+
+// QueryVestingGrantsRequest filters the grants.
+message QueryVestingGrantsRequest {
+  // Empty returns every grant.
+  string beneficiary_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// VestingGrantView is one grant with its progress at the query height.
+message VestingGrantView {
+  VestingGrant grant = 1 [(gogoproto.nullable) = false];
+  shared.v1.Amount claimable = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount locked = 3 [(gogoproto.nullable) = false];
+  // UNIX seconds of the next release; zero when fully released.
+  uint64 next_release_time = 4;
+}
+
+// QueryVestingGrantsResponse lists the grants by id.
+message QueryVestingGrantsResponse {
+  repeated VestingGrantView grants = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryWhitelistRequest is the request for Query/Whitelist.
+message QueryWhitelistRequest {}
+
+// QueryWhitelistResponse lists the entries by model and profile version.
+message QueryWhitelistResponse {
+  repeated WhitelistEntry entries = 1 [(gogoproto.nullable) = false];
+}
+
+// QuerySubsidyPayersRequest is the request for Query/SubsidyPayers.
+message QuerySubsidyPayersRequest {}
+
+// QuerySubsidyPayersResponse lists the payers by address.
+message QuerySubsidyPayersResponse {
+  repeated SubsidyPayer payers = 1 [(gogoproto.nullable) = false];
+}
