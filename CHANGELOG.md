@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Copies of the locked audit material
+
+- New `nexus.v1.AuditReplicaService.FetchAuditReplica`, signed under
+  `TRUEOPEN_C4_REPLICA_REQUEST_V1`: the selected Task Builders of a sampled task
+  may keep and serve their own copy of the locked material. Nothing on chain
+  changes; `MaterialLockState.holder_builder` alone still rules on reports.
+- `auditmaterial.SealKeyForBuilder` / `OpenSealedKey`: the audit key travels
+  between Task Builders sealed to the recipient's registered service key.
+- `docs/V1_AUDIT_MATERIAL.md`: a Verifier asks the holder first and may then ask
+  the task's other selected Task Builders.
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,
