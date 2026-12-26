@@ -212,6 +212,11 @@ message DayRecord {
   reserved "gpu_total_weight", "gateway_total_weight";
   // Sum of DayPayeeWeight.stake_weight, as a canonical decimal integer.
   string validator_total_stake_weight = 30;
+  // UTC days of the blocks that closed the day and matured its rewards; zero
+  // until then. After a halt they are later than the day itself, and the claim
+  // period is counted from matured_day.
+  uint64 closed_day = 31;
+  uint64 matured_day = 32;
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day

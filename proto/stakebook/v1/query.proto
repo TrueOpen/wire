@@ -145,7 +145,7 @@ message ValidatorView {
 message QueryValidatorsRequest {
   // start_after resumes after this address (exclusive); empty starts at the beginning.
   string start_after = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // limit caps the page (default 50, maximum 200).
+  // limit caps the page (default 50; a value above 200 means 200).
   uint32 limit = 2;
 }
 
@@ -161,7 +161,7 @@ message QueryDelegationsRequest {
   string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // start_after resumes after this validator (exclusive); empty starts at the beginning.
   string start_after = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // limit caps the page (default 50, maximum 200).
+  // limit caps the page (default 50; a value above 200 means 200).
   uint32 limit = 3;
 }
 
@@ -265,11 +265,14 @@ message QueryChannelSlotRequest {
   // proposals_start_after resumes the proposals after this payer address
   // (exclusive); empty starts at the beginning.
   string proposals_start_after = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // limit caps each of the two lists (default 50, maximum 200).
+  // limit caps each of the two lists (default 50; a value above 200 means 200).
   uint32 limit = 4;
 }
 
 // QueryChannelSlotResponse returns the channel's state for the current UTC day.
+// Both lists are in the order of the address bytes, not of the text. A page can
+// hold fewer rows than the limit, or none, and still have a following page: only
+// an empty next value ends a list.
 message QueryChannelSlotResponse {
   ChannelStake stake = 1 [(gogoproto.nullable) = false];
   uint64 day = 2;
@@ -280,9 +283,9 @@ message QueryChannelSlotResponse {
   QueueTier queue_tier = 7;
   // UNIX seconds of the next UTC day.
   uint64 next_reset_time = 8;
-  // Ascending by payer address.
+  // Ascending by the bytes of the payer address.
   repeated PayerBinding payers = 9 [(gogoproto.nullable) = false];
-  // Ascending by payer address.
+  // Ascending by the bytes of the payer address.
   repeated PayerProposal proposals = 10 [(gogoproto.nullable) = false];
   // next_payers is the payers_start_after of the following page; empty at the end.
   string next_payers = 11 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -297,7 +300,7 @@ message QueryPayerChannelRequest {
   // start_after resumes the proposals after this channel address (exclusive);
   // empty starts at the beginning.
   string start_after = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // limit caps the page (default 50, maximum 200).
+  // limit caps the page (default 50; a value above 200 means 200).
   uint32 limit = 3;
 }
 
@@ -305,9 +308,10 @@ message QueryPayerChannelRequest {
 // has no channel.
 message QueryPayerChannelResponse {
   PayerBinding binding = 1;
-  // Ascending by channel address.
+  // Ascending by the bytes of the channel address.
   repeated PayerProposal proposals = 2 [(gogoproto.nullable) = false];
-  // next is the start_after of the following page; empty at the end.
+  // next is the start_after of the following page; empty at the end. A page can
+  // hold fewer rows than the limit and still have a following page.
   string next = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
@@ -336,7 +340,7 @@ message QueryBootstrapHistoryRequest {
   string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   // start_before resumes below this sequence (exclusive); zero starts at the newest.
   uint64 start_before = 2;
-  // limit caps the page (default 50, maximum 200).
+  // limit caps the page (default 50; a value above 200 means 200).
   uint32 limit = 3;
 }
 

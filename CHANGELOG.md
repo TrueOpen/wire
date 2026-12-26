@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Frozen bootstrap funds per role, and when a day was closed (`stakebook.v1`, `emission.v1`)
+
+- `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
+  (25): funds a slash froze keep taking a part of their role's cap unless
+  governance sets the parameter.
+- `DayRecord.closed_day` (31) and `matured_day` (32): the claim period of a day
+  can be counted from when its rewards matured, not from the calendar alone.
+- The paged queries of `stakebook.v1` say what they do: a limit above 200 means
+  200, rows are in the order of the address bytes, and only an empty next value
+  ends a list.
+
 ### Bond funders, and state the economic model could not export (`hub.v1`, `stakebook.v1`, `task.v1`)
 
 - `MsgRegisterBondFunder` records an account that funds an operator's bond in

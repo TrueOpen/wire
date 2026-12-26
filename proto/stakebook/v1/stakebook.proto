@@ -157,10 +157,14 @@ message BootstrapSlot {
   uint64 allocation_id = 5;
 }
 
-// BootstrapRoleUsage is the allocated amount of one role.
+// BootstrapRoleUsage is what one role takes of its cap.
 message BootstrapRoleUsage {
   StakeRole role = 1;
   shared.v1.Amount allocated = 2 [(gogoproto.nullable) = false];
+  // Total that slashes of this role froze. It is not part of allocated, and
+  // counts against the role's cap unless
+  // StakebookParamsV1.frozen_releases_role_cap is set.
+  shared.v1.Amount frozen = 3 [(gogoproto.nullable) = false];
 }
 
 // BootstrapPool is the pool's book. available + allocated + frozen equals the

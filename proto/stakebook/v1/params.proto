@@ -78,6 +78,9 @@ message StakebookParamsV1 {
   shared.v1.Amount stake_voting_activation_total = 23 [(gogoproto.nullable) = false];
   // Least voting power of an accepted vote.
   shared.v1.Amount min_vote_power = 24 [(gogoproto.nullable) = false];
+  // Whether bootstrap funds a slash froze leave their role's cap. False: they
+  // keep taking a part of it, so slashed funds cannot be allocated again.
+  bool frozen_releases_role_cap = 25;
 }
 
 // StakebookParamsMetaState is written atomically with StakebookParamsV1.
