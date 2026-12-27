@@ -471,6 +471,19 @@ message VerificationParamsV1 {
   // Rule 1: distinct reference Verifiers that must agree before a bundle that
   // matches its commitment but fails bundle checks 1-4 is a hard reject.
   uint32 material_fault_min_references = 215;
+
+  // V1 protocol: receipts that the winner Worker submits itself. Each of 230
+  // and 231 set to 0 keeps the earlier rule. They are framed in the params hash
+  // only when at least one of them is set, and frozen per task.
+  // The Task Builders' receipt window ends this many blocks before
+  // infer_deadline_height, that height included. After it the Worker may submit
+  // the receipt of every task class; a Task Builder still may as well. 0: no
+  // such window.
+  uint64 receipt_worker_window_blocks = 230;
+  // Where the gateway share of the fee goes when the Worker submitted the
+  // receipt after the Task Builders' window, or recorded the order itself.
+  // 0: to the recording Task Builder, as before. 1: to the security fund.
+  uint32 unsubmitted_gateway_share_rule = 231;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
