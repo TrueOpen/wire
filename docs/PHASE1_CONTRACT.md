@@ -805,13 +805,16 @@ near the height it reads itself (50 blocks is recommended); `issue_height` may n
 exceed the height that records the order.
 
 Accept. A Worker sets `input_held` only for a ticket that carries `issue_height`,
-and only after every part of the input the Builder provides has arrived, its size
-and SHA-256 match the ticket and the order, and it is stored durably. The order of
-its writes is: the input file, then in one commit the fact that it holds the input
-and the signed accept, then the send. It signs a ticket once and sends the stored
-bytes again after a reconnect or restart. It keeps the input until the task is
-final, or until the record deadline when the order is never recorded. `input_held`
-needs no `accept_height` and does not change its rules.
+and only after every part of the input the Builder provides has arrived and its
+size and SHA-256 match the ticket and the order. `input_held` states receipt, not
+storage: keeping the input is the Worker's own responsibility, and an input lost
+afterwards does not change what the accept states. The Worker stores the signed
+accept durably before it sends it, signs a ticket once, and sends the stored bytes
+again after a reconnect or restart. The input may be stored before or after the
+send, but is stored before the Worker signs an infer receipt for the order. A
+Worker that lost it asks the Builder for it again. The Worker keeps the input until
+the task is final, or until the record deadline when the order is never recorded.
+`input_held` needs no `accept_height` and does not change its rules.
 
 Input not there yet. Under mode 1 with `max_unwitnessed_skips` 0 the Worker may
 accept without `input_held`, as before. Otherwise, before `answer_by_ms`, it sends
