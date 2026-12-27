@@ -14,8 +14,8 @@
   `RecheckOrder` and `WorkerRecheck`; `GenesisState.recheck` (127).
 - `AuditTriggerKindV1`: `MUST_AUDIT` (5) and `RECHECK` (6);
   `TaskAuditMetaState.recheck_open` (46).
-- `WorkerBatchState`: `recheck_held_amount` (19), `recheck_held_count` (20) and
-  `recheck_refunded_amount` (21).
+- `WorkerBatchState`: `recheck_held_amount` (19), `recheck_held_count` (20),
+  `recheck_refunded_amount` (21) and `recheck_selecting_count` (22).
 
 ### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
 

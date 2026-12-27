@@ -107,6 +107,9 @@ message WorkerBatchState {
   shared.v1.Amount recheck_held_amount = 19;
   uint32 recheck_held_count = 20;
   shared.v1.Amount recheck_refunded_amount = 21;
+  // Rechecks that still pick orders of this batch; while non-zero the batch is
+  // not paid.
+  uint32 recheck_selecting_count = 22;
 }
 
 // WorkerBatchTaskState records that one task belongs to one Worker batch and
