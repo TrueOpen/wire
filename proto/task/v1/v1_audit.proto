@@ -289,6 +289,11 @@ message TaskAuditMetaState {
   BillingAnomalyClassV1 billing_anomaly_class = 40;
   // Set with conclusion MATERIAL_UNAVAILABLE only.
   V1MaterialUnavailableReasonV1 unavailable_reason = 41;
+  // Where the gateway share of this task goes: the frozen
+  // unsubmitted_gateway_share_rule when the Worker submitted the receipt after
+  // the Task Builders' window or recorded the order itself, otherwise 0. Written
+  // once, with that transaction; a later billing check does not change it.
+  uint32 gateway_share_rule = 42;
 }
 
 // DrawHeightSeedState is the draw seed every receipt anchored at one height
