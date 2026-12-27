@@ -91,6 +91,30 @@
   when one of them is set, so existing parameter commitments do not change.
 - `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
 
+### Audit material committed by the Worker
+
+- `VerificationParamsV1` 199, 200, 214, 215: `material_lock_rule`,
+  `material_no_progress_blocks`, `escalation_extensions_max`,
+  `material_fault_min_references`. Rule 0 keeps the behaviour of v0.7.0. The
+  fields enter the params hash only when one of them is set.
+- `WorkerMaterialCommitmentV1`, signed under `TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`;
+  `MaterialReceiptAttestationV1` 7-8 carry its nonce and signature.
+  `nexus.v1.AuditMaterialService/SubmitMaterialCommitment` hands it to a Task
+  Builder.
+- `Msg/RegisterAuditMaterial`: the Worker registers its bundle itself.
+- `cortex.v1.WorkerMaterialService/FetchWorkerMaterial`, its request signed under
+  `TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1`, and
+  `SERVICE_ENDPOINT_KIND_WORKER_MATERIAL` (6).
+- `MaterialLockState` 20-24, `V1MaterialSourcesOpenReasonV1`,
+  `EventV1MaterialSourcesOpened`, `EventV1MaterialLocked` 6-7,
+  `V1DataUnavailableReportState.no_progress_due_height` (14).
+- `AUDIT_CONCLUSION_V1_MATERIAL_UNAVAILABLE` (7) with
+  `TaskAuditMetaState.unavailable_reason` (41);
+  `DATA_UNAVAILABLE_REASON_V1_CHECK_VERSION_UNSUPPORTED` (3) with
+  `V1JudgeSnapshotV1.material_check_version` (9);
+  `MinerEscalationState.extensions` (15).
+- See `docs/V1_AUDIT_MATERIAL.md`.
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,
