@@ -12,6 +12,7 @@ import "task/v1/query_settlement_build.proto";
 import "task/v1/query_task.proto";
 import "task/v1/query_v1_material.proto";
 import "task/v1/v1_audit.proto";
+import "task/v1/v1_recheck.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -292,6 +293,15 @@ service Query {
   // the chain, by settlement period in ascending order.
   rpc GatewayReceiptCounts(QueryGatewayReceiptCountsRequest) returns (QueryGatewayReceiptCountsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/gateway_receipt_counts/{builder_address}";
+  }
+  // RecheckOrder returns the recheck row of one order. NotFound when the chain
+  // keeps none.
+  rpc RecheckOrder(QueryRecheckOrderRequest) returns (QueryRecheckOrderResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/recheck";
+  }
+  // WorkerRecheck returns a Worker's forced audits and its open rechecks.
+  rpc WorkerRecheck(QueryWorkerRecheckRequest) returns (QueryWorkerRecheckResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/worker_recheck/{worker}";
   }
 }
 

@@ -490,6 +490,35 @@ message VerificationParamsV1 {
   // params hash only when it is set, and frozen per task.
   // 0 exactly when receipt_worker_window_blocks is 0, otherwise 150..43200.
   uint64 receipt_pending_blocks = 238;
+
+  // V1 protocol: what follows when the audit material of a drawn order cannot be
+  // had. Fields 209, 211, 212, 213 and 240-243 are framed in the params hash only
+  // when at least one of them is set, and frozen per task. They need
+  // material_lock_rule 1, and must_audit_orders and recheck_unpaid_orders are set
+  // together. recheck_unpaid_orders excludes immediate settlement.
+  // The Worker's next orders that are all audited. Every further time in
+  // must_audit_decay_blocks doubles the number, up to must_audit_orders_max.
+  // 0: none.
+  uint32 must_audit_orders = 209;
+  uint32 must_audit_orders_max = 211;
+  // The Worker's orders that were not drawn and are not paid yet, of which this
+  // many are picked at random and audited. 0: none.
+  uint32 recheck_unpaid_orders = 212;
+  // Rechecked orders with a registered bundle that may be audited at a time, all
+  // Workers together; further ones wait in a queue. 0: no limit.
+  uint32 must_audit_network_max_open = 213;
+  // Largest age, from the receipt, of an order that can be picked.
+  uint64 recheck_max_order_age_blocks = 240;
+  // Longest a picked order waits for a place, and longest its audit takes; each
+  // is counted on its own. At least max_audit_lifecycle_blocks.
+  uint64 recheck_hold_max_blocks = 241;
+  // 1: the reports of reference Verifiers together count as one Verifier when the
+  // two reports that start a recheck are counted; one panel seat is still needed.
+  uint32 recheck_count_reference_reports = 242;
+  // Blocks without a further count after which must_audit_orders applies again
+  // from the start, provided the Worker delivered at least as many orders as the
+  // last count added.
+  uint64 must_audit_decay_blocks = 243;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
