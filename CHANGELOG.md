@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Daily limits on what earns emission (`emission.v1`)
+
+- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
+  earn emission on a day, as a part of its bond.
+- `EmissionParamsV1.operator_daily_reward_bps_of_bond` (28), with
+  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
+  largest daily reward of a GPU node operator, as a part of its bond.
+- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
+  value of the constant.
+- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
+  `NodeDayBond`: what the limits of open days read.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task
