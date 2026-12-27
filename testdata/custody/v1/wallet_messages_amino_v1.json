@@ -407,6 +407,55 @@
       "signing_digest": "8bffc5d3065ec1dea2cf8ed63c4855596e3adb8b51e1c8d7d87be7d195a33872"
     },
     {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyReviewPenalties\",\"value\":{\"custody_id\":\"2\",\"decision\":1,\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"penalty_ids\":[\"5\",\"8\"],\"penalty_kind\":1,\"reason\":\"faulty checker release\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyReviewPenalties msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyReviewPenalties(TypeValue value,string type)TypeValue(string reason,int64 penalty_kind,string[] penalty_ids,string member_address,int64 decision,string custody_id)",
+      "hash_struct": "4da5a8163172b4ea33d98331d30c8cafe5d6d0a46e34c82682f0f5fb44453081",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyReviewPenalties",
+          "value": {
+            "custody_id": "2",
+            "decision": 1,
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "penalty_kind": 1,
+            "penalty_ids": [
+              "5",
+              "8"
+            ],
+            "reason": "faulty checker release"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/custody.v1.MsgCustodyReviewPenalties",
+      "name": "review_penalties",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "d25b8b41215ad6988e1380da6bb4a02d850ebb8e5416f7c9065c9be98b4de4d5",
+      "signature_65": "7fe87da6dd9de926736eb68dfa852cb354a557707325aaafb80a2e1bf7243c2977d364da189336e8cd4e5ac8ee2f3e1ebc33f5e66f832dc592cccc0154b2a38b1c",
+      "signing_digest": "e7bc2423c8c7cbf8370f8e06861702dd3a58ae976f08fe27ec2d5c758db0f0d1"
+    },
+    {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodySetMembers\",\"value\":{\"custody_id\":\"2\",\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"member_addresses\":[\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"trueopen1xvenxvenxvenxvenxvenxvenxvenxven7n5qcc\"],\"threshold\":2}}],\"sequence\":\"9\"}",
       "domain": {
         "chain_id": "424242",

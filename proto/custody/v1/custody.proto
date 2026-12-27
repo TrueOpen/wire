@@ -30,6 +30,8 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_BUILDER_PAYEE = 8;
   // Cancel one operation waiting in the timelock. It has no delay.
   CUSTODY_ACTION_KIND_CANCEL_TIMELOCKED = 9;
+  // Cancel or hold pending penalties of x/task. It has no delay.
+  CUSTODY_ACTION_KIND_REVIEW_PENALTIES = 10;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -187,6 +189,36 @@ message CustodySetMembers {
   uint32 threshold = 2;
 }
 
+// CustodyPenaltyKind says which pending rows of x/task penalty_ids name.
+enum CustodyPenaltyKind {
+  // Never stored.
+  CUSTODY_PENALTY_KIND_UNSPECIFIED = 0;
+  // Pending cheat effects of GPU nodes (PendingCheatEffectV1).
+  CUSTODY_PENALTY_KIND_CHEAT_EFFECT = 1;
+  // Pending penalties of verifiers.
+  CUSTODY_PENALTY_KIND_VERIFIER = 2;
+}
+
+// CustodyPenaltyDecision is what the members decide. Neither value can make a
+// penalty larger or earlier: only governance may apply one.
+enum CustodyPenaltyDecision {
+  // Never stored.
+  CUSTODY_PENALTY_DECISION_UNSPECIFIED = 0;
+  // Withdraw the penalties.
+  CUSTODY_PENALTY_DECISION_CANCEL = 1;
+  // Freeze them until governance decides.
+  CUSTODY_PENALTY_DECISION_HOLD = 2;
+}
+
+// CustodyReviewPenalties cancels or holds pending penalties of x/task.
+message CustodyReviewPenalties {
+  CustodyPenaltyKind penalty_kind = 1;
+  CustodyPenaltyDecision decision = 2;
+  // 1-64 ids, ascending without duplicates.
+  repeated uint64 penalty_ids = 3;
+  string reason = 4;
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -201,6 +233,7 @@ message CustodyAction {
     CustodyLimits set_limits = 7;
     CustodyBuilderPayee builder_payee = 8;
     CustodyCancelTimelocked cancel_timelocked = 9;
+    CustodyReviewPenalties review_penalties = 10;
   }
 }
 
