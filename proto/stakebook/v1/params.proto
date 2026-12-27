@@ -74,7 +74,9 @@ message StakebookParamsV1 {
   VoteTierParams routine_tier = 21 [(gogoproto.nullable) = false];
   VoteTierParams high_tier = 22 [(gogoproto.nullable) = false];
   // Total real stake at which voting moves from equal validator votes to real
-  // stake. The change happens once and is not reversed.
+  // stake, once it has been there for stake_voting_activation_days. The change
+  // happens once and is not reversed. While the total is lower again, a proposal also
+  // needs a yes from more than half of the validators.
   shared.v1.Amount stake_voting_activation_total = 23 [(gogoproto.nullable) = false];
   // Least voting power of an accepted vote.
   shared.v1.Amount min_vote_power = 24 [(gogoproto.nullable) = false];
@@ -85,6 +87,10 @@ message StakebookParamsV1 {
   // half of the validators that can vote when it is tallied. It has no effect once
   // stake voting is active.
   bool validator_votes_need_majority = 26;
+  // Days of 24 hours the total real stake has to stay at or above
+  // stake_voting_activation_total, at the end of every block, before voting moves to
+  // real stake. A lower total starts the count again.
+  uint32 stake_voting_activation_days = 27;
 }
 
 // StakebookParamsMetaState is written atomically with StakebookParamsV1.
