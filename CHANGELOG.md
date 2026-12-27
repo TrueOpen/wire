@@ -23,6 +23,23 @@
   gateway no emission. Empty in a row written before the field existed, where it
   means `amount`; `"0"` is a real zero.
 
+### Transaction fee rules enforced by every block (`hub.v1`)
+
+- `TxPolicyParamsV1`: the least fee per gas, the size of a paying transaction, and
+  the gas allowances under which gateways, GPU nodes and custody members send
+  protocol messages without a fee. A message the chain waits for from its signer
+  never needs one. The zero value keeps today's behavior, where the least fee is
+  each node's own mempool setting.
+- `MsgUpdateTxPolicy`, `Query/TxPolicy`, `Query/ProtocolQuota`, and
+  `GenesisState` fields 126-127.
+
+### Custody accounts review pending penalties (`custody.v1`)
+
+- `MsgCustodyReviewPenalties`, `CUSTODY_ACTION_KIND_REVIEW_PENALTIES` (10) and
+  `CustodyAction.review_penalties` (10): the members of a custody account cancel
+  or hold pending penalties of `x/task`, so that no single key has that right. The
+  approval that reaches the threshold does it, without a delay.
+
 ### Receipts submitted by the Worker (`task.v1`)
 
 - `VerificationParamsV1.receipt_worker_window_blocks` (230) and

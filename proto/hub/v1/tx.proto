@@ -11,6 +11,7 @@ import "hub/v1/msg_model_profile.proto";
 import "hub/v1/msg_registry.proto";
 import "hub/v1/msg_rewards.proto";
 import "hub/v1/msg_treasury.proto";
+import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/msg_vrf.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
@@ -105,6 +106,9 @@ service Msg {
   // RegisterBondFunder records an account that funds an operator's bond; signed
   // by the operator and by the funder.
   rpc RegisterBondFunder(MsgRegisterBondFunder) returns (MsgRegisterBondFunderResponse);
+  // UpdateTxPolicy replaces the rules on transaction fees; signed by the
+  // governance authority.
+  rpc UpdateTxPolicy(MsgUpdateTxPolicy) returns (MsgUpdateTxPolicyResponse);
 }
 
 // ExecuteTreasurySpendV1 deliberately has NO rpc here: the wire API
