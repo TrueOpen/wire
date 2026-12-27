@@ -236,7 +236,9 @@ message DayRecord {
 //
 // The GPU node and gateway pools are divided in two steps when the day closes.
 // First over the models: gpu_amount = floor(DayRecord.gpu_amount *
-// counted_amount / DayRecord.qualified_flow), and gateway_amount likewise. Then
+// counted_amount / DayRecord.qualified_flow), and gateway_amount likewise; where the
+// daily reward limit of operators applies, both GPU amounts are lower by what stays in
+// the bucket for it (capped_gpu_weight). Then
 // inside each model over its payees by weight (DayPayeeWeight). What a model
 // loses to a limit never stays with its own payees: it is missing from
 // qualified_flow. While the day's pay is below its largest allowed amount

@@ -92,13 +92,13 @@ message EmissionParamsV1 {
   // How much of the flow of a node may earn emission on a day, as a part of its
   // bond in basis points. Orders above it are accepted and paid as before; they
   // only earn nothing for the node, the gateway and the validators. Zero means
-  // 2500. At most 10000.
+  // 2500. At most 100000, ten times the bond.
   uint32 reward_flow_bps_of_bond = 27;
   // Largest INFERENCE and CHECKER reward of one operator on a day, over all models,
   // by the size of its bond. The last entry whose from_bond the bond reaches applies,
   // and the first one below that. What is above it stays in the bucket; the pay for
   // orders is not affected. Empty sets no limit. Ascending by from_bond, each value
-  // once, at most 16 entries.
+  // once, with max_reward never lower than in the entry before; at most 16 entries.
   repeated OperatorDailyRewardCapV1 operator_daily_reward_caps = 28 [(gogoproto.nullable) = false];
 }
 
