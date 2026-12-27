@@ -48,6 +48,39 @@
 - `QueuedOperation.expedited_by_address` (13), `expedite_reason` (14) and
   `expedited_height` (15), and `EventOperationExpedited`, record it.
 
+### Daily limits on what earns emission (`emission.v1`)
+
+- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
+  earn emission on a day, as a part of its bond.
+- `EmissionParamsV1.operator_daily_reward_bps_of_bond` (28), with
+  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
+  largest daily reward of a GPU node operator, as a part of its bond.
+- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
+  value of the constant.
+- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
+  `NodeDayBond`: what the limits of open days read.
+
+### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
+
+- `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task
+  Builder would submit. Used only in Sessions frozen with
+  `worker_record_window_blocks`.
+- `DispatchStreamFrameV1.dispatch_record` (23, `DispatchRecordNoticeV1`), opt-in
+  per stream with the header `Trueopen-Dispatch-Record-Notice`.
+- `TaskAuditMetaState.dispatch_recorded_by_worker` (43), `GatewayStandingState`,
+  `GenesisState.gateway_standings` (122) and `Query/GatewayStanding`.
+
+### Where the gateway share went (`task.v1`)
+
+- `TaskAuditMetaState.gateway_share_rule` (42),
+  `SettlementPlanV1.gateway_fee_to_security_fund` (43),
+  `TaskSettlementState.gateway_fee_to_security_fund` (56) and
+  `SETTLEMENT_ITEM_KIND_V1_SECURITY_FUND` (14). The plan frames its field only
+  when it is true, so no existing settlement_plan_hash changes.
+- `DayDispatchFlow.gateway_amount` (9, `emission.v1`): such an order earns the
+  gateway no emission. Empty in a row written before the field existed, where it
+  means `amount`; `"0"` is a real zero.
+
 ### Transaction fee rules enforced by every block (`hub.v1`)
 
 - `TxPolicyParamsV1`: the least fee per gas, the size of a paying transaction, and
@@ -65,18 +98,6 @@
   or hold pending penalties of `x/task`, so that no single key has that right. The
   approval that reaches the threshold does it, without a delay.
 
-### Daily limits on what earns emission (`emission.v1`)
-
-- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
-  earn emission on a day, as a part of its bond.
-- `EmissionParamsV1.operator_daily_reward_bps_of_bond` (28), with
-  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
-  largest daily reward of a GPU node operator, as a part of its bond.
-- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
-  value of the constant.
-- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
-  `NodeDayBond`: what the limits of open days read.
-
 ### Every dispatch round starts at rank 0 (`task.v1`)
 
 - `DispatchRecordV1.walk_rule` (23): how the rounds of a record walk the drawn
@@ -88,17 +109,6 @@
   `earliest_submit_height` at or above it are walked from rank 0 in every round.
   Zero keeps the earlier walk. It is framed in the params hash only when set, so
   no existing params hash changes.
-
-### Where the gateway share went (`task.v1`)
-
-- `TaskAuditMetaState.gateway_share_rule` (42),
-  `SettlementPlanV1.gateway_fee_to_security_fund` (43),
-  `TaskSettlementState.gateway_fee_to_security_fund` (56) and
-  `SETTLEMENT_ITEM_KIND_V1_SECURITY_FUND` (14). The plan frames its field only
-  when it is true, so no existing settlement_plan_hash changes.
-- `DayDispatchFlow.gateway_amount` (9, `emission.v1`): such an order earns the
-  gateway no emission. Empty in a row written before the field existed, where it
-  means `amount`; `"0"` is a real zero.
 
 ### Receipts submitted by the Worker (`task.v1`)
 

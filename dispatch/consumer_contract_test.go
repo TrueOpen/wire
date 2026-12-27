@@ -113,6 +113,7 @@ func TestStreamShapeSeparatesBusinessAndControlCursors(t *testing.T) {
 	}
 	nonce := bytesAt(fields, 6)
 	handraise := hexBytes(t, publishedByName(t, "task_v1_standinghandraisev1").Protobuf)
+	record := hexBytes(t, publishedByName(t, "task_v1_dispatchrecordv1").Protobuf)
 	frame := func(cursor, tag uint64, body, connection []byte) []byte {
 		raw := wireBytes(1, connection)
 		if cursor != 0 {
@@ -137,6 +138,9 @@ func TestStreamShapeSeparatesBusinessAndControlCursors(t *testing.T) {
 		{"short nonce", frame(0, 17, nil, nonce[:31]), false},
 		{"long nonce", frame(0, 17, nil, append(bytes.Clone(nonce), 1)), false},
 		{"missing message", wireBytes(1, nonce), false},
+		{"dispatch record at a business cursor", frame(1, 23, wireBytes(1, record), nonce), true},
+		{"dispatch record cannot use zero", frame(0, 23, wireBytes(1, record), nonce), false},
+		{"dispatch record is not a draft number", frame(1, 19, wireBytes(1, record), nonce), false},
 		{"two control messages", append(frame(0, 17, nil, nonce), wireBytes(18, nil)...), false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
