@@ -310,6 +310,10 @@ enum DataUnavailableReasonV1 {
   DATA_UNAVAILABLE_REASON_V1_BUILDER_UNAVAILABLE = 1;
   // Active from Phase 1 genesis for the bounded Worker evidence-invalid flow.
   DATA_UNAVAILABLE_REASON_V1_WORKER_EVIDENCE_INVALID = 2;
+  // material_lock_rule 1: the Verifier's program does not implement the bundle
+  // check version of the task. The seat is given up without a miss; the report
+  // says nothing about the bundle.
+  DATA_UNAVAILABLE_REASON_V1_CHECK_VERSION_UNSUPPORTED = 3;
 }
 
 // MsgReportDataUnavailable records one selected Verifier availability report.
@@ -452,6 +456,51 @@ message MaterialReceiptAttestationV1 {
   // Fingerprint of the per-object audit key the Task Builder checked the
   // bundle with.
   bytes audit_key_fingerprint = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // material_lock_rule 1: nonce and signature of the Worker's
+  // WorkerMaterialCommitmentV1 over this task, bundle hash, size and key
+  // fingerprint. The chain rebuilds the commitment from the task's Worker and
+  // this item. Both are empty under rule 0.
+  uint64 worker_service_authorization_nonce = 7;
+  bytes worker_service_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// WorkerMaterialCommitmentV1 is the Worker's statement of the one bundle that
+// holds the audit material of a task. It is signed under
+// TRUEOPEN_V1_MATERIAL_COMMITMENT_V1 by the Worker's current Cortex service key.
+// It names no Task Builder: every Task Builder of the task gets the same one.
+// After a key rotation the Worker signs the same bundle again.
+message WorkerMaterialCommitmentV1 {
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_operator_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // SHA-256 and exact length of the encrypted bundle.
+  bytes material_bundle_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 material_size_bytes = 6;
+  bytes audit_key_fingerprint = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 service_authorization_nonce = 8;
+  bytes service_signature = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
+
+// MsgRegisterAuditMaterial registers the bundle of a sampled task without a
+// Task Builder (material_lock_rule 1). The signer is the current Cortex service
+// address of the task's Worker, whose transaction signature is the commitment.
+// It is refused once a bundle is locked.
+message MsgRegisterAuditMaterial {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgRegisterAuditMaterial";
+
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes material_bundle_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 material_size_bytes = 3;
+  bytes audit_key_fingerprint = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string submitter_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgRegisterAuditMaterialResponse reports whether the registration changed
+// state.
+message MsgRegisterAuditMaterialResponse {
+  shared.v1.MutationStatusV1 status = 1;
 }
 
 // MsgBatchAttestMaterialReceipts locks the material receipts of sampled tasks.

@@ -14,6 +14,18 @@ var protoTables = map[string]messageSpec{
 		6: {name: "service_authorization_nonce", kind: kindVarint},
 		7: {name: "service_signature", kind: kindBytes},
 	},
+	"cortex.v1.FetchWorkerMaterialRequestV1": {
+		1:  {name: "schema_version", kind: kindVarint, bits: 32},
+		2:  {name: "chain_id", kind: kindString},
+		3:  {name: "task_id", kind: kindBytes, hash: true},
+		4:  {name: "worker_operator_address", kind: kindString, address: true},
+		5:  {name: "requester_type", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true}},
+		6:  {name: "requester_operator_address", kind: kindString, address: true},
+		7:  {name: "offset", kind: kindVarint},
+		8:  {name: "issued_unix_ms", kind: kindVarint},
+		9:  {name: "service_authorization_nonce", kind: kindVarint},
+		10: {name: "service_signature", kind: kindBytes},
+	},
 	"nexus.v1.AuditDownloadRequestV1": {
 		1: {name: "schema_version", kind: kindVarint, bits: 32},
 		2: {name: "chain_id", kind: kindString},
@@ -604,6 +616,17 @@ var protoTables = map[string]messageSpec{
 		6: {name: "metric_leaf", kind: kindBytes},
 		7: {name: "metric_path", kind: kindBytes, repeated: true, hash: true},
 	},
+	"task.v1.WorkerMaterialCommitmentV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "task_id", kind: kindBytes, hash: true},
+		4: {name: "worker_operator_address", kind: kindString, address: true},
+		5: {name: "material_bundle_hash", kind: kindBytes, hash: true},
+		6: {name: "material_size_bytes", kind: kindVarint},
+		7: {name: "audit_key_fingerprint", kind: kindBytes, hash: true},
+		8: {name: "service_authorization_nonce", kind: kindVarint},
+		9: {name: "service_signature", kind: kindBytes},
+	},
 	"task.v1.WorkerValueCommitmentOpeningV1": {
 		1: {name: "worker_value_root", kind: kindBytes, hash: true},
 		2: {name: "worker_values_encoded_size_bytes", kind: kindVarint},
@@ -612,6 +635,7 @@ var protoTables = map[string]messageSpec{
 
 var signingDomains = map[string]string{
 	"cortex.v1.FetchAuditKeyRequestV1":       "TRUEOPEN_C4_FETCH_KEY_REQUEST_V1",
+	"cortex.v1.FetchWorkerMaterialRequestV1": "TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
 	"nexus.v1.AuditDownloadRequestV1":        "TRUEOPEN_C4_DOWNLOAD_REQUEST_V1",
 	"nexus.v1.AuditUploadConfirmRequestV1":   "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
 	"nexus.v1.AuditUploadTicketRequestV1":    "TRUEOPEN_C4_UPLOAD_TICKET_REQUEST_V1",
@@ -636,4 +660,5 @@ var signingDomains = map[string]string{
 	"task.v1.SignedMaterialReceiptV1":        "TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1",
 	"task.v1.StandingHandraiseV1":            "TRUEOPEN_STANDING_HANDRAISE_V1",
 	"task.v1.VerifierHandraiseV1":            "TRUEOPEN_VERIFIER_HANDRAISE_V1",
+	"task.v1.WorkerMaterialCommitmentV1":     "TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
 }

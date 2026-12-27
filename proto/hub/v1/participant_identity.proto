@@ -32,6 +32,10 @@ enum ServiceEndpointKind {
   // Where a panel Verifier serves audit material to the other Verifiers of
   // the same audit, by content hash. An http:// or https:// URL ending in "/".
   SERVICE_ENDPOINT_KIND_ANCHOR_RELAY = 5;
+  // Where a Worker serves cortex.v1.WorkerMaterialService. An https:// URL; its
+  // tls_pubkey_hash is required and is the SHA-256 of the SubjectPublicKeyInfo
+  // (DER) of the server certificate, which the caller pins.
+  SERVICE_ENDPOINT_KIND_WORKER_MATERIAL = 6;
 }
 
 // ServiceEndpointV1 is one bounded descriptor endpoint (9.6b).

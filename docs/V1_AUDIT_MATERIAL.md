@@ -113,6 +113,46 @@ A Verifier that cannot use the locked material reports it with
   (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
   `holder_builder` no ruling is accepted.
 
+## The Worker's commitment (`material_lock_rule` 1)
+
+Everything above describes `material_lock_rule` 0, the rule of v0.7.0. Under
+rule 1 the following replaces it where they differ.
+
+- The Worker signs one `WorkerMaterialCommitmentV1` per task
+  (`TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`): bundle hash, size and key fingerprint.
+  It names no Task Builder. It hands it to a Task Builder with
+  `SubmitMaterialCommitment` before `ConfirmAuditMaterialUpload`.
+- A `MsgBatchAttestMaterialReceipts` item carries the commitment's nonce and
+  signature. The first valid one fixes the task's only bundle hash; another hash
+  is refused. A further selected Task Builder with the same bundle is added to
+  `MaterialLockState.holder_builders`; the verify window does not restart.
+- `MsgRegisterAuditMaterial`: the Worker registers its bundle itself while none
+  is locked. A registered task never concludes `WORKER_MATERIAL_EXPIRED`, and a
+  registration in the late window ends the late window's effects at once.
+- A bundle is judged against its commitment. Bytes, size or key that differ from
+  it are the source's: the Verifier tries the next source and does not report
+  `WORKER_EVIDENCE_INVALID`. Bytes that match it but fail checks 1-4 are the
+  Worker's.
+- There is no re-upload.
+
+### Sources
+
+A Verifier fetches the bundle from the recorded holders. The sources open, at
+most once per task, when the bundle is registered without a holder, a holder
+states it cannot serve it, a seat that reported `BUILDER_UNAVAILABLE` still has
+no commitment after `material_no_progress_blocks` or at the end of its commit
+window, or a reference Verifier reports it unavailable. From then on
+(`sources_open_height`) the Verifiers may also fetch it from the Worker, at the
+`SERVICE_ENDPOINT_KIND_WORKER_MATERIAL` endpoint of its service descriptor
+(`cortex.v1.WorkerMaterialService`), over a connection pinned to the
+descriptor's `tls_pubkey_hash`. Seats without a commitment get a fresh commit
+window; accepted commitments stay.
+
+### Conclusion `MATERIAL_UNAVAILABLE`
+
+The user is refunded in full, the Worker is neither paid nor penalised, and no
+verification fee is paid. `TaskAuditMetaState.unavailable_reason` says why.
+
 ## Step-sampled recompute (V1 panel)
 
 A V1 panel judges an image, video or speech generation task by step slots
@@ -166,8 +206,11 @@ response.
 ## Signed messages
 
 `task.v1.SignedMaterialReceiptV1` (`TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1`) and the
-four requests `nexus.v1.AuditUploadTicketRequestV1`,
+requests `nexus.v1.AuditUploadTicketRequestV1`,
 `nexus.v1.AuditUploadConfirmRequestV1`, `nexus.v1.AuditDownloadRequestV1`,
-`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`) are signed over
+`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`), and
+`task.v1.WorkerMaterialCommitmentV1` (`TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`) and
+`cortex.v1.FetchWorkerMaterialRequestV1` (`TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1`),
+are signed over
 the canonical projection of every field but the signature, in field-number
 order (`dispatch.SigningDigest`).

@@ -453,6 +453,24 @@ message VerificationParamsV1 {
   // periods, in place of anchor_timeout_slash_bps. 0 charges nothing and books
   // no late period.
   uint32 late_submission_slash_bps = 198;
+
+  // V1 protocol: who fixes the audit material of a task. Fields 199, 200, 214
+  // and 215 are framed in the params hash only when at least one of them is set.
+  // 0: the Task Builder's receipt locks the material; the others must be unset.
+  // 1: a lock needs the Worker's own commitment (WorkerMaterialCommitmentV1).
+  // The first valid one fixes the task's only bundle hash, further Task Builders
+  // may add themselves as holders of the same bundle, and the Worker may
+  // register the bundle itself with MsgRegisterAuditMaterial.
+  uint32 material_lock_rule = 199;
+  // Rule 1: blocks after a Verifier's open BUILDER_UNAVAILABLE report from which
+  // the material sources open when that Verifier still has not committed.
+  uint64 material_no_progress_blocks = 200;
+  // Rule 1: times an escalation's supplement phase is extended while orders it
+  // drew are given back unverified, or no order comes.
+  uint32 escalation_extensions_max = 214;
+  // Rule 1: distinct reference Verifiers that must agree before a bundle that
+  // matches its commitment but fails bundle checks 1-4 is a hard reject.
+  uint32 material_fault_min_references = 215;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
