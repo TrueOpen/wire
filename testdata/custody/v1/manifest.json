@@ -11,7 +11,7 @@
       "origin": "wire",
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
       "bytes": 19471,
-      "sha256": "31e333d8a62fc26df364ba0edcc8f0c9384895ffd19a6934a6c0f2c3209caa46"
+      "sha256": "d4e9846a84f1c5401dd383507f3ec6995f6c38aa85eb438d9dac72811968baff"
     },
     {
       "path": "wallet_messages_amino_v1.json",
