@@ -47,4 +47,10 @@ message GenesisState {
   repeated ValidatorCashBalance validator_cash_balances = 25 [(gogoproto.nullable) = false];
   // Ascending by payee address, at most one row per address.
   repeated RewardDebt reward_debts = 26 [(gogoproto.nullable) = false];
+  // What the concentration limit and the daily bound of open days read. Each list
+  // is ascending by the key of its message, without duplicates.
+  repeated NodeWeightShare node_weight_shares = 27 [(gogoproto.nullable) = false];
+  repeated DayModelPoolWeight day_model_pool_weights = 28 [(gogoproto.nullable) = false];
+  repeated NodeDayBond node_day_bonds = 29 [(gogoproto.nullable) = false];
+  repeated DayNodeQuota day_node_quotas = 30 [(gogoproto.nullable) = false];
 }

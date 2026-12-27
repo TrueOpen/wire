@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Emission rate by utilization, and governed emission limits (`emission.v1`)
+
+- `EmissionParamsV1` fields 27-30, `EmissionRateTierV1`, and `DayModelFlow` fields
+  18-19: a model in use can earn a lower emission rate. Without tiers nothing
+  changes.
+- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
+  value of the constant.
+- `GenesisState` fields 27-30 with `NodeWeightShare`, `DayModelPoolWeight`,
+  `NodeDayBond` and `DayNodeQuota`: what the limits of open days read.
+
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`

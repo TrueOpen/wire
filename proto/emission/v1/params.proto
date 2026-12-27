@@ -77,6 +77,43 @@ message EmissionParamsV1 {
   // larger one.
   uint64 beneficiary_change_delay_seconds = 21;
   uint64 beneficiary_change_expiry_seconds = 22;
+  // Samples the days of the outlier window need together before their percentile
+  // is used. Zero means 100.
+  uint32 outlier_min_samples = 23;
+  // The quantity limit as a multiple of the percentile, in basis points. Zero
+  // means 20000.
+  uint32 outlier_quantity_multiple_bps = 24;
+  // The largest price limit as a multiple of the reference price of the model, in
+  // basis points. Zero means 30000.
+  uint32 outlier_price_cap_multiple_bps = 25;
+  // Most that is exempt from the concentration limit for a node, as a part of its
+  // bond in basis points, next to concentration_exempt_amount. Zero means 100.
+  uint32 concentration_exempt_bond_bps = 26;
+  // Lower emission rates for models in use. Empty keeps emission_rate_ppm for
+  // every model and day. Ascending by from_utilization_bps, each value once, at
+  // most 16 entries; every rate is positive and below the one before it, the first
+  // one below emission_rate_ppm.
+  repeated EmissionRateTierV1 emission_rate_tiers = 27 [(gogoproto.nullable) = false];
+  // A model with fewer independent entities on a day earns the rate of the last
+  // tier. Zero disables the rule. Requires tiers.
+  uint32 emission_rate_min_entities = 28;
+  // Days, the day itself included, of the average utilization that is compared
+  // with the tiers next to the utilization of the day; the larger of the two
+  // applies. Zero and one both mean the day alone. At most 90.
+  uint32 emission_rate_average_days = 29;
+  // The rate of a model rises again only when its utilization, increased by this
+  // part of itself, reaches a tier with a higher rate. In basis points, at most
+  // 10000. Zero lets it rise at the tier itself.
+  uint32 emission_rate_raise_margin_bps = 30;
+}
+
+// EmissionRateTierV1 is the emission rate of a model from a utilization on.
+message EmissionRateTierV1 {
+  option (gogoproto.equal) = true;
+
+  // Positive. See DayModelFlow.utilization_bps.
+  uint32 from_utilization_bps = 1;
+  uint32 emission_rate_ppm = 2;
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.
