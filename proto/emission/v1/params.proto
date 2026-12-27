@@ -77,6 +77,38 @@ message EmissionParamsV1 {
   // larger one.
   uint64 beneficiary_change_delay_seconds = 21;
   uint64 beneficiary_change_expiry_seconds = 22;
+  // Samples the days of the outlier window need together before their percentile
+  // is used. Zero means 100.
+  uint32 outlier_min_samples = 23;
+  // The quantity limit as a multiple of the percentile, in basis points. Zero
+  // means 20000.
+  uint32 outlier_quantity_multiple_bps = 24;
+  // The largest price limit as a multiple of the reference price of the model, in
+  // basis points. Zero means 30000.
+  uint32 outlier_price_cap_multiple_bps = 25;
+  // Most that is exempt from the concentration limit for a node, as a part of its
+  // bond in basis points, next to concentration_exempt_amount. Zero means 100.
+  uint32 concentration_exempt_bond_bps = 26;
+  // How much of the flow of a node may earn emission on a day, as a part of its
+  // bond in basis points. Orders above it are accepted and paid as before; they
+  // only earn nothing for the node, the gateway and the validators. Zero means
+  // 2500. At most 100000, ten times the bond.
+  uint32 reward_flow_bps_of_bond = 27;
+  // Largest INFERENCE and CHECKER reward of one operator on a day, over all models,
+  // by the size of its bond. The last entry whose from_bond the bond reaches applies,
+  // and the first one below that. What is above it stays in the bucket; the pay for
+  // orders is not affected. Empty sets no limit. Ascending by from_bond, each value
+  // once, with max_reward never lower than in the entry before; at most 16 entries.
+  repeated OperatorDailyRewardCapV1 operator_daily_reward_caps = 28 [(gogoproto.nullable) = false];
+}
+
+// OperatorDailyRewardCapV1 is the daily reward limit from a size of the bond on.
+message OperatorDailyRewardCapV1 {
+  option (gogoproto.equal) = true;
+
+  shared.v1.Amount from_bond = 1 [(gogoproto.nullable) = false];
+  // Positive.
+  shared.v1.Amount max_reward = 2 [(gogoproto.nullable) = false];
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.

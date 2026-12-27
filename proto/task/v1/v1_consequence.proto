@@ -225,9 +225,13 @@ message V1LatePeriodEntryV1 {
 
 // V1UnsubmittedEntryV1 is one audit whose material was never delivered.
 message V1UnsubmittedEntryV1 {
+  // 0 when nothing was to be executed.
   uint64 effect_id = 1;
   uint64 height = 2;
   bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Kept for the record only, not counted later (late_unsubmitted_rule 1 with
+  // every value zero).
+  bool uncounted = 4;
 }
 
 // WorkerV1LateLedgerState is a Worker's late submission ledger (key worker):
@@ -325,6 +329,9 @@ message PendingCheatEffectState {
   // Executing the effect failed; it is frozen until governance applies or
   // cancels it.
   bool execution_failed = 23;
+  // Executing the effect leaves the trigger batch alone: it is neither held nor
+  // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
+  bool keep_batch = 24;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty

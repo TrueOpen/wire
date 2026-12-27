@@ -35,6 +35,18 @@
   or hold pending penalties of `x/task`, so that no single key has that right. The
   approval that reaches the threshold does it, without a delay.
 
+### Daily limits on what earns emission (`emission.v1`)
+
+- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
+  earn emission on a day, as a part of its bond.
+- `EmissionParamsV1.operator_daily_reward_caps` (28) with `OperatorDailyRewardCapV1`,
+  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
+  largest daily reward of a GPU node operator.
+- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
+  value of the constant.
+- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
+  `NodeDayBond`: what the limits of open days read.
+
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
@@ -113,6 +125,16 @@
   they replace `ExecuteTreasurySpendV1` and `ReplaceBuilderSetV1`.
 - Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
   `hub_params_v2_economics`. Existing vectors are unchanged.
+
+### Parameters for the submission of audit material
+
+- `VerificationParamsV1` 193-198: `late_unsubmitted_rule`,
+  `late_unsubmitted_slash_tier2_bps`, `late_unsubmitted_tombstone_count`,
+  `late_unsubmitted_forfeit_batch`, `late_unsubmitted_jail_blocks`,
+  `late_submission_slash_bps`. Rule 0 keeps the behaviour of v0.7.0; rule 1
+  takes the values from the parameters. The fields enter the params hash only
+  when one of them is set, so existing parameter commitments do not change.
+- `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
 
 ## v0.7.0
 
