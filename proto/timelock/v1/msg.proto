@@ -67,7 +67,6 @@ message MsgAcceptTimelockCancellerResponse {
   shared.v1.MutationStatusV1 status = 2;
 }
 
-// MsgUpdateTimelockParams applies one governed TimelockParamsV1 update.
 // MsgSignEmergencyUpgrade gives the consent of one validator to the emergency upgrade
 // that is open, or takes it back. Both work only until the plan is written.
 message MsgSignEmergencyUpgrade {
@@ -83,10 +82,12 @@ message MsgSignEmergencyUpgrade {
   bool withdraw = 4;
 }
 
+// MsgSignEmergencyUpgradeResponse reports whether the consent changed.
 message MsgSignEmergencyUpgradeResponse {
   shared.v1.MutationStatusV1 status = 1;
 }
 
+// MsgUpdateTimelockParams applies one governed TimelockParamsV1 update.
 message MsgUpdateTimelockParams {
   option (cosmos.msg.v1.signer) = "authority";
   option (amino.name) = "trueopen/x/timelock/MsgUpdateTimelockParams";

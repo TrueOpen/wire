@@ -61,6 +61,7 @@ message EventCancellerAccepted {
   string new_canceller_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
+// EventEmergencyProposed reports a proposal of the foundation.
 message EventEmergencyProposed {
   uint64 emergency_id = 1;
   string content_hash = 2;
@@ -68,6 +69,7 @@ message EventEmergencyProposed {
   uint64 signing_ends_time = 4;
 }
 
+// EventEmergencySigned reports that a validator agreed or took its consent back.
 message EventEmergencySigned {
   uint64 emergency_id = 1;
   string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -87,6 +89,7 @@ message EventEmergencyInterrupted {
   uint64 emergency_id = 1;
 }
 
+// EventEmergencyPlanned reports that the wait is over and the upgrade has its plan.
 message EventEmergencyPlanned {
   uint64 emergency_id = 1;
   uint64 planned_height = 2;
@@ -94,6 +97,7 @@ message EventEmergencyPlanned {
   string replaced_plan_name = 3;
 }
 
+// EventEmergencyFinished reports how a proposal ended.
 message EventEmergencyFinished {
   uint64 emergency_id = 1;
   EmergencyStatus status = 2;

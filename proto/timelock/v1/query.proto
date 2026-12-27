@@ -30,9 +30,10 @@ service Query {
   }
 }
 
-// QueryParamsRequest is the request for Query/Params.
+// QueryEmergencyUpgradeRequest is the request for Query/EmergencyUpgrade.
 message QueryEmergencyUpgradeRequest {}
 
+// QueryEmergencyUpgradeResponse returns the state of the emergency lane.
 message QueryEmergencyUpgradeResponse {
   bool enabled = 1;
   EmergencyLaneState state = 2 [(gogoproto.nullable) = false];
@@ -54,6 +55,7 @@ message EmergencyTally {
   uint64 earliest_plan_height = 7;
 }
 
+// QueryParamsRequest is the request for Query/Params.
 message QueryParamsRequest {}
 
 // QueryParamsResponse returns the parameters.
