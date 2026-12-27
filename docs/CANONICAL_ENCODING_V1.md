@@ -16,6 +16,9 @@ compatibility boundary during bootstrap.
 - addresses enter preimages as address-codec bytes, not Bech32 text.
 - strings are strict UTF-8 bytes with no trimming or Unicode normalization.
 - optional values use a presence byte followed by the value when present.
+- a scalar field added to a signed message after its first release may be framed
+  only when it is set; `registry/v1/domains.json` says so for that domain, and an
+  encoded zero is then rejected.
 - repeated values bind a count and then their contract-defined ordered elements.
 - oneof values bind the selected protobuf field number before the selected payload.
 
