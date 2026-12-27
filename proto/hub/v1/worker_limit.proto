@@ -1,0 +1,60 @@
+syntax = "proto3";
+package hub.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "hub/v1/params.proto";
+
+option go_package = "github.com/TrueOpen/node/x/hub/types";
+
+// WorkerLimitHistoryState is the recent history of what bounds the orders of one
+// Worker: its bond in force, the order quota it has left and its dispatch pauses.
+// It covers a fixed number of the latest blocks and is kept only from
+// HubParamsV2.worker_limit_history_start_height on. The row goes when the node
+// leaves.
+message WorkerLimitHistoryState {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The worker_limit_history_start_height the row was built under. The history says
+  // nothing about lower heights, and a row built under another value is not used.
+  uint64 since_height = 2;
+  // Height the row was last brought up to date at.
+  uint64 updated_height = 3;
+  // Usable bootstrap funds behind the bond at updated_height. They can end without
+  // a write to the bond, so the value last seen is kept.
+  uint64 bootstrap_value = 4;
+  // Ascending, one row per range of heights that starts at a multiple of the range
+  // length. No row is left out between the first and the last.
+  repeated WorkerLimitLowState lows = 5 [(gogoproto.nullable) = false];
+  // Ascending. Pauses that end before the history starts are dropped.
+  repeated DispatchPauseSpanState pauses = 6 [(gogoproto.nullable) = false];
+}
+
+// WorkerLimitLowState holds the lowest values reached in one range of heights,
+// values that lasted for a part of a block included.
+message WorkerLimitLowState {
+  uint64 start_height = 1;
+  // Lowest bond in force, usable bootstrap funds included.
+  uint64 min_bond = 2;
+  // Lowest order value left in the quota of the settlement period then current.
+  // 2^64-1 while no quota was set.
+  uint64 min_quota_left = 3;
+}
+
+// DispatchPauseSpanState is one pause of new dispatch to a Worker.
+message DispatchPauseSpanState {
+  uint64 start_height = 1;
+  // Height the pause ended at, itself included; 0 while it lasts.
+  uint64 end_height = 2;
+}
+
+// WorkerLimitTermsState holds the Hub parameters that turn a bond into limits, as
+// they were set at height. A row is added when one of them changes. The rows
+// ascend by height and their number is bounded. In the block of a change both the
+// earlier and the new terms count as in force.
+message WorkerLimitTermsState {
+  uint64 height = 1;
+  uint32 worker_quota_period_value_bps_of_bond = 2;
+  uint32 worker_bond_order_value_multiple = 3;
+  repeated WorkerBondFloorV1 worker_bond_floor_by_tier = 4 [(gogoproto.nullable) = false];
+  uint64 epoch_length_blocks = 5;
+}
