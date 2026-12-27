@@ -131,6 +131,9 @@ service Msg {
   // RecordDispatch executes the RecordDispatch operation.
   rpc RecordDispatch(MsgRecordDispatch) returns (MsgRecordDispatchResponse);
 
+  // RecordOwnDispatch records an accepted order through its Worker.
+  rpc RecordOwnDispatch(MsgRecordOwnDispatch) returns (MsgRecordOwnDispatchResponse);
+
   // ClaimDispatchCompensation executes the ClaimDispatchCompensation operation.
   rpc ClaimDispatchCompensation(MsgClaimDispatchCompensation) returns (MsgClaimDispatchCompensationResponse);
 
