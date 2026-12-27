@@ -4,6 +4,7 @@ package stakebook.v1;
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 
 option go_package = "github.com/TrueOpen/node/x/stakebook/types";
@@ -212,6 +213,63 @@ message GatewayStake {
   shared.v1.Amount bootstrap = 3 [(gogoproto.nullable) = false];
   // Ascending by id.
   repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
+}
+
+// GatewayPenaltyState is the penalty record of one gateway (key gateway_address).
+message GatewayPenaltyState {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Penalties executed, for good.
+  uint32 executed_count = 2;
+  // The gateway dispatches again only after its operator sends
+  // MsgResumeGatewayDispatch, at resume_from_height or later.
+  bool awaits_resume = 3;
+  uint64 resume_from_height = 4;
+  // Height of the last resumption. Only an order with an earliest_submit_height
+  // above it plus one can lead to another penalty.
+  uint64 resumed_height = 5;
+  bool tombstoned = 6;
+  // Rows of GatewayPendingFault.
+  uint32 pending_faults = 7;
+  // Coins of the running penalty that are not paid out yet. They wait until each of
+  // its faults was executed or cancelled.
+  shared.v1.Amount undistributed = 8 [(gogoproto.nullable) = false];
+}
+
+// GatewayPendingFault is one proven fault that is not executed yet (key
+// (gateway_address, fault_id)). Their number has no limit, so a gateway cannot
+// crowd out the proof of a fault with others.
+message GatewayPendingFault {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.DispatchChallengeKindV1 kind = 3;
+  bytes task_id = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Signed earliest_submit_height of the order.
+  uint64 order_height = 5;
+  uint64 confirmed_height = 6;
+  uint64 execute_at_height = 7;
+  // Another fault of the same penalty took the stake, or the order is from before
+  // the last resumption. The emission of the order is still taken back.
+  bool merged = 8;
+  bool held = 9;
+  uint64 held_since_height = 10;
+  string held_by_address = 11 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool hold_used = 12;
+  bool extended = 13;
+  bool execution_failed = 14;
+}
+
+// GatewayPenaltyActionV1 is what MsgResolveGatewayPenalty does to a pending fault.
+enum GatewayPenaltyActionV1 {
+  // Never written.
+  GATEWAY_PENALTY_ACTION_V1_UNSPECIFIED = 0;
+  // Withdraw the fault. Governance or the penalty review authority, at any time.
+  GATEWAY_PENALTY_ACTION_V1_CANCEL = 1;
+  // Stop its execution until it is decided. Governance or the review authority, once.
+  GATEWAY_PENALTY_ACTION_V1_HOLD = 2;
+  // Execute it now. Governance only.
+  GATEWAY_PENALTY_ACTION_V1_APPLY = 3;
+  // Give a hold one more period. Governance only, once.
+  GATEWAY_PENALTY_ACTION_V1_EXTEND = 4;
 }
 
 // OperatorFloor is the operator threshold a gateway or validator first met. Raising

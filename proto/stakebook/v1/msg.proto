@@ -7,6 +7,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
+import "shared/v1/rest_encoding.proto";
 import "stakebook/v1/params.proto";
 import "stakebook/v1/stakebook.proto";
 
@@ -279,6 +280,42 @@ message MsgRemoveBlacklistEntry {
 // MsgRemoveBlacklistEntryResponse reports the mutation.
 message MsgRemoveBlacklistEntryResponse {
   shared.v1.MutationStatusV1 status = 1;
+}
+
+// MsgResumeGatewayDispatch ends the stop that follows an executed penalty. The
+// operator sends it once the cause is fixed: a fault in a later order is a further
+// penalty.
+message MsgResumeGatewayDispatch {
+  option (cosmos.msg.v1.signer) = "gateway_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgResumeGatewayDispatch";
+
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgResumeGatewayDispatchResponse reports the mutation.
+message MsgResumeGatewayDispatchResponse {
+  uint64 resumed_height = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgResolveGatewayPenalty decides pending faults of one gateway. The gateway
+// itself cannot sign it.
+message MsgResolveGatewayPenalty {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/stakebook/MsgResolveGatewayPenalty";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string gateway_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // 1..64 faults.
+  repeated bytes fault_ids = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  GatewayPenaltyActionV1 action = 4;
+  // Public reason, 1-256 bytes.
+  string reason = 5;
+}
+
+// MsgResolveGatewayPenaltyResponse reports how many faults changed.
+message MsgResolveGatewayPenaltyResponse {
+  uint32 resolved = 1;
 }
 
 // MsgUpdateStakebookParams applies one governed StakebookParamsV1 update.

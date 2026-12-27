@@ -576,3 +576,17 @@ message RewardDebt {
   string payee_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
 }
+
+// DayClawback bounds what one address can owe for one day in one role (key (day,
+// payee_address, role)), over every revoked order and forfeited day together. It is
+// written when the reward is minted.
+message DayClawback {
+  uint64 day = 1;
+  string payee_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RewardRole role = 3;
+  // What the weights of the day earned, and what was taken back before the mint.
+  shared.v1.Amount earned = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount revoked_before_mint = 5 [(gogoproto.nullable) = false];
+  // What was booked as a debt since.
+  shared.v1.Amount owed = 6 [(gogoproto.nullable) = false];
+}
