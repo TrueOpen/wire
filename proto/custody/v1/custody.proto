@@ -32,6 +32,8 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_CANCEL_TIMELOCKED = 9;
   // Cancel or hold pending penalties of x/task. It has no delay.
   CUSTODY_ACTION_KIND_REVIEW_PENALTIES = 10;
+  // Let one software upgrade in the timelock run at once. It has no delay.
+  CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE = 11;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -219,6 +221,12 @@ message CustodyReviewPenalties {
   string reason = 4;
 }
 
+// CustodyExpediteUpgrade is the content of an EXPEDITE_UPGRADE proposal.
+message CustodyExpediteUpgrade {
+  uint64 operation_id = 1;
+  string reason = 2;
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -234,6 +242,7 @@ message CustodyAction {
     CustodyBuilderPayee builder_payee = 8;
     CustodyCancelTimelocked cancel_timelocked = 9;
     CustodyReviewPenalties review_penalties = 10;
+    CustodyExpediteUpgrade expedite_upgrade = 11;
   }
 }
 

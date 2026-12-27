@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### A software upgrade can leave the timelock early (`custody.v1`, `timelock.v1`)
+
+- `MsgCustodyExpediteUpgrade`, `CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE` (11) and
+  `CustodyAction.expedite_upgrade` (11): the members of the custody account that
+  is the timelock's `canceller_address` let one queued operation run at once. Only
+  an operation that is one `MsgSoftwareUpgrade` qualifies.
+- `QueuedOperation.expedited_by_address` (13), `expedite_reason` (14) and
+  `expedited_height` (15), and `EventOperationExpedited`, record it.
+
 ### Custody accounts review pending penalties (`custody.v1`)
 
 - `MsgCustodyReviewPenalties`, `CUSTODY_ACTION_KIND_REVIEW_PENALTIES` (10) and

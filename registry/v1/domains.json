@@ -729,6 +729,13 @@
           ]
         },
         {
+          "key": "kind=11",
+          "fields": [
+            "operation_id",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",

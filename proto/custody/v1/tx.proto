@@ -30,6 +30,8 @@ service Msg {
   rpc CustodyCancelTimelocked(MsgCustodyCancelTimelocked) returns (MsgCustodyCancelTimelockedResponse);
   // CustodyReviewPenalties proposes to cancel or hold pending penalties.
   rpc CustodyReviewPenalties(MsgCustodyReviewPenalties) returns (MsgCustodyReviewPenaltiesResponse);
+  // CustodyExpediteUpgrade proposes to let a timelocked software upgrade run at once.
+  rpc CustodyExpediteUpgrade(MsgCustodyExpediteUpgrade) returns (MsgCustodyExpediteUpgradeResponse);
   // CustodySetMembers proposes new members and a new threshold.
   rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
   // CustodySetLimits proposes new limits.

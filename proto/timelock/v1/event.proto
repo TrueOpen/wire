@@ -32,6 +32,16 @@ message EventOperationCancelled {
   string reason = 3;
 }
 
+// EventOperationExpedited is emitted when a queued software upgrade may run
+// without the rest of its wait.
+message EventOperationExpedited {
+  uint64 operation_id = 1;
+  string expedited_by_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 3;
+  // The execution time it had before.
+  uint64 previous_executable_time = 4;
+}
+
 // EventTimelockParamsUpdated is emitted when a parameter version takes effect.
 message EventTimelockParamsUpdated {
   uint64 old_version = 1;
