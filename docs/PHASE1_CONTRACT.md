@@ -310,6 +310,39 @@ record_deadline_blocks`, and only Task Builders record it. With both positive:
 `service_authorization_nonce`, and only when it is set. An encoded zero is
 rejected. Neither party states the expiry itself: it follows from the parameter.
 
+`DispatchParamsV1.full_walk_height` (H) selects how the rounds of an order walk the
+drawn order. H is compared with the signed `earliest_submit_height`, so the chain,
+the Task Builder and the Workers derive the same answer at any time:
+
+| `DispatchRecordV1.walk_rule` | Written by | Accepted while H is zero or above the start height | Accepted from H on |
+|---|---|---|---|
+| 0 (unset) | a Task Builder that does not know the field | yes | no |
+| 1 | a Task Builder that knows the field, earlier walk | yes | no |
+| 2 | a Task Builder that knows the field, full walk | no | yes |
+
+- A record under another rule is rejected alone. It is no fault of its Builder and
+  brings no penalty, but the order is not recorded.
+- Earlier walk: each round continues after the last rank of the round before it.
+- Full walk: each round starts at rank 0 and passes over the members the order
+  already asked. Ranks rise within a round, and no rank occurs twice in a record. A
+  VOIDED or REVOKED attempt counts against `max_skips` and ends its round.
+- A draw challenge accounts for every rank from 0 in the last round of an order from
+  H on. Its earlier rounds are judged as before, because an order sent again may
+  have had them before H.
+- Rounds under a pass (admission without a bond) keep their own rules.
+- Record admission, challenges and Workers read the current value of H, never the
+  one a Session froze: a Session opened before H was set would otherwise keep the
+  earlier rule for its whole life.
+- H is set to at least the notice ahead of the current height. Once H is the notice
+  or less ahead, it can no longer be moved or cleared. The notice is a constant of
+  the chain, 28800 blocks. A genesis may set any H.
+- Before H is set, the latest record of every current Task Builder should carry
+  `walk_rule` 1. A Task Builder that has not been upgraded by H has its records
+  rejected and owes its Workers the dispatch compensation.
+
+`walk_rule` is framed in the signing projection after
+`service_authorization_nonce`, and only when it is set. An encoded zero is rejected.
+
 `ProtocolRotationWindowHardLimitsV1` freezes record/claim/rebuttal/challenge/
 response maxima at 600/7200/1800/7200/1800 blocks. The complete proof interval
 is 9601 blocks. At a nominal 0.5-second block these allow five-minute recording,

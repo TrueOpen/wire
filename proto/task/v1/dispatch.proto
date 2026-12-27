@@ -393,6 +393,15 @@ message DispatchRecordV1 {
   bytes builder_service_signature = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   reserved 21;
   uint64 service_authorization_nonce = 22;
+  // How the rounds walk the drawn order. 0 is a record of a Task Builder that
+  // does not know the field: every round continues after the last rank of the
+  // round before it. 1 states that same walk. 2: every round starts at rank 0
+  // again and passes over the members already asked. Which value the chain
+  // accepts follows from DispatchParamsV1.full_walk_height.
+  // It follows the other fields in the signing projection and is left out of it
+  // when unset, so records without it keep their digest. An encoded zero is
+  // rejected.
+  uint32 walk_rule = 23;
 }
 // DispatchAcceptV1 defines the canonical DispatchAcceptV1 fields.
 message DispatchAcceptV1 {

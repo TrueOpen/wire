@@ -691,6 +691,15 @@ message DispatchParamsV1 {
   // order_expire_height). The sum of both parameters is at most
   // record_deadline_blocks.
   uint64 worker_record_window_blocks = 25;
+
+  // Orders with an earliest_submit_height at or above this height are walked from
+  // rank 0 in every round (DispatchRecordV1.walk_rule 2); earlier orders keep the
+  // earlier walk. Zero: no order is. The chain reads the current value, never the
+  // one a Session froze, because Task Builders and Workers must agree on it at
+  // dispatch time. Outside genesis it can only be set, moved or cleared with
+  // notice; see docs/PHASE1_CONTRACT.md. It is framed in the params hash only
+  // when it is set.
+  uint64 full_walk_height = 31;
 }
 
 // PrefillCompensationV1 defines the canonical PrefillCompensationV1 fields.
