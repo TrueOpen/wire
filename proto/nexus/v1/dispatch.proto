@@ -223,6 +223,15 @@ message DispatchRecordNoticeV1 {
   optional task.v1.DispatchBasisV1 dispatch_basis = 2;
   optional task.v1.OrderInputTokensAttestationV1 input_tokens_attestation = 3;
 }
+// DispatchInputPendingV1 tells a Task Builder that the Worker does not hold the
+// complete order input yet. It is not an answer: the ticket stays unanswered and
+// the Worker still sends its one accept or reject. It carries no signature,
+// proves nothing beyond the authenticated stream and is never recorded. A signed
+// accept or reject that follows it prevails.
+message DispatchInputPendingV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
 // DispatchStreamFrameV1 carries typed messages on one authenticated stream.
 // Cursor is scoped to stream_nonce; reconnect never changes signed business bytes.
 // Each direction starts business cursors at 1 and increments without gaps.
@@ -262,6 +271,9 @@ message DispatchStreamFrameV1 {
     // PHASE1_CONTRACT "Recording by the Worker". 19 to 22 are taken by another
     // draft.
     DispatchRecordNoticeV1 dispatch_record = 23;
+    // Cortex to Builder, only on a stream whose response declared it, see
+    // PHASE1_CONTRACT "Input attestation".
+    DispatchInputPendingV1 input_pending = 24;
   }
 }
 

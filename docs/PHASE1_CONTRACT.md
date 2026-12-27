@@ -762,6 +762,77 @@ order of the last two: a Builder with the setting on sends nothing inline to a
 Cortex that did not declare it. To turn the feature off, set either side to 0;
 a Builder stops at its next offer, a Cortex at its next reconnect.
 
+### Input attestation
+
+`DispatchParamsV1.input_attestation_schedule` lets a Worker state on its accept
+that it holds the complete order input. The list is empty by default: then no
+field below is used and every message and digest is what it was.
+
+Row of an order. Each `InputAttestationRowV1` starts at `effective_height`. The
+row of an order is the last one at or below `max(earliest_submit_height,
+bound_change_height)` (`dispatch.InputAttestationRuleHeight`,
+`InputAttestationRowAt`). Both heights are signed, so the chain, the Task Builder
+and the Worker derive the same row at any time. All of them read the current list,
+never the one a Session froze. An order before the first row is under mode 0.
+
+| `mode` | Tickets | Accepts |
+|---|---|---|
+| 0 | carry no `issue_height` or `answer_by_ms` | carry no `input_held` |
+| 1 | may carry both | may carry `input_held` |
+| 2 | the winner ticket carries both | must carry `input_held` to be recorded |
+
+Changing the list. Rows are in strictly increasing order of `effective_height`.
+Outside genesis a row is only appended, and it starts at least the notice ahead of
+the current height: one epoch plus `record_deadline_blocks`. A row that was
+published is never changed or removed, so an earlier mode is restored by appending
+a row. A mode rises by one at a time and may return to 0 at any row. There are at
+most 64 rows; the last four may only have mode 0.
+
+Negotiation. The new fields are strictly decoded, so they are used only on a stream
+where both sides declared the HTTP header `Trueopen-Input-Attestation: 1`
+(`dispatch.InputAttestationCapabilityHeader`): the Cortex on its `DispatchStream`
+request, the Builder on the response, and only when the request carried it. A
+winner ticket and accept also reach the other selected Task Builders and the
+chain. The chain is therefore upgraded first, then every Task Builder, then the
+Workers, and a row above mode 0 is appended last.
+
+Ticket. `issue_height` is the committed height the Builder read when it issued the
+ticket; `answer_by_ms` is the time by which it asks for an answer, before
+`accept_deadline_ms`. They are set together: a ticket with one of them is
+malformed, because the two frames have the same width and either alone would have
+the projection of the other. A Worker answers only a ticket whose `issue_height` is
+near the height it reads itself (50 blocks is recommended); `issue_height` may not
+exceed the height that records the order.
+
+Accept. A Worker sets `input_held` only for a ticket that carries `issue_height`,
+and only after every part of the input the Builder provides has arrived and its
+size and SHA-256 match the ticket and the order. `input_held` states receipt, not
+storage: keeping the input is the Worker's own responsibility, and an input lost
+afterwards does not change what the accept states. The Worker stores the signed
+accept durably before it sends it, signs a ticket once, and sends the stored bytes
+again after a reconnect or restart. The input may be stored before or after the
+send, but is stored before the Worker signs an infer receipt for the order. A
+Worker that lost it asks the Builder for it again. The Worker keeps the input until
+the task is final, or until the record deadline when the order is never recorded.
+`input_held` needs no `accept_height` and does not change its rules.
+
+Input not there yet. Under mode 1 with `max_unwitnessed_skips` 0 the Worker may
+accept without `input_held`, as before. Otherwise, before `answer_by_ms`, it sends
+`DispatchInputPendingV1` once to each Builder that sent it the ticket and declared
+the header. That message is no answer, has no signature and is never recorded; it
+takes a business cursor and is not sent again on another binding. When the input
+arrives the Worker sends its one accept or reject. If it is still missing shortly
+before `accept_deadline_ms`, the Worker rejects with `INPUT_NOT_RECEIVED`. For an
+order under mode 1 or 2, bytes whose size or hash differ from the ticket are input
+that has not arrived, not an invalid ticket.
+
+Record. The chain stores `input_attested`, `ticket_issue_height` and
+`attestation_rule_height` in `TaskAssignmentState`. Under mode 0 all three stay
+unset; otherwise `attestation_rule_height` is always written.
+
+The new fields follow the others in the signing projection and only when set; an
+encoded zero or false is rejected.
+
 ## Event routing and gap recovery
 
 `EventTarget` is routing metadata, not permission to sign or read evidence. The

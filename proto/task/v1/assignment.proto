@@ -307,6 +307,15 @@ message TaskAssignmentState {
   uint64 record_height = 24;
   bytes dispatch_record_hash = 25 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes dispatch_ticket_hash = 26 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+
+  // The input attestation of the dispatch. All three are unset for an order under
+  // mode 0 of DispatchParamsV1.input_attestation_schedule. Otherwise
+  // attestation_rule_height, max(earliest_submit_height, bound_change_height),
+  // selects the order's row and is always written, also when the accept attests
+  // nothing. ticket_issue_height is the winner ticket's issue_height.
+  bool input_attested = 27;
+  uint64 ticket_issue_height = 28;
+  uint64 attestation_rule_height = 29;
 }
 
 // TaskCandidateFactState is the immutable accepted-time frozen fact for one

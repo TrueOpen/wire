@@ -74,15 +74,25 @@ func TestVersionedFrameFramedThrough(t *testing.T) {
 
 func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	names := []string{"earlier", "accept_expiry_blocks", "worker_record_window_blocks"}
+	const schedule = "input_attestation_schedule"
 	message := protoimage.Message{Name: "DispatchParamsV1"}
 	for i, name := range names {
 		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 23 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	}
+	message.Field = append(message.Field, protoimage.Field{Name: schedule, Number: 32, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
 	for _, tc := range []struct {
 		listed []string
 		valid  bool
-	}{{names[:1], true}, {names, true}, {names[:2], false}, {[]string{names[0], names[2]}, false}} {
+	}{
+		{names[:1], true},
+		{names, true},
+		{names[:2], false},
+		{[]string{names[0], names[2]}, false},
+		{[]string{names[0], schedule}, true},
+		{[]string{names[0], names[1], names[2], schedule}, true},
+		{[]string{names[0], names[1], schedule}, false},
+	} {
 		var got []fixtureField
 		for _, name := range tc.listed {
 			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
