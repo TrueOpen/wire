@@ -7,7 +7,7 @@
 - `VerificationParamsV1` 232-237: further objective faults can go on the Worker's
   cheat ladder, unfinished accepted orders can pause a GPU node, and a penalty that
   nobody decides on holds a withdrawal for a limited time only. `PendingCheatEffectState`
-  26-33, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
+  26-34, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
   the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
   that ran out undecided. A Verifier's pending penalty follows the same limits
   (`V1VerifierPendingPenaltyState` 11-17).

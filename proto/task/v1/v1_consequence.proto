@@ -390,6 +390,10 @@ message PendingCheatEffectState {
   // UTC day whose reward the fault costs; zero when it is not known, and then no
   // reward is taken. Only for the kinds 3-5.
   uint64 reward_day = 33;
+  // A height the act is not older than, zero when it is not known. Two effects of one
+  // step belong to the same offence when the act of the later one is not later than
+  // the confirmation of the earlier one. The bond pays for an offence once.
+  uint64 act_height = 34;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty
