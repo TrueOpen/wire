@@ -95,20 +95,9 @@ message EmissionParamsV1 {
   // 2500. At most 100000, ten times the bond.
   uint32 reward_flow_bps_of_bond = 27;
   // Largest INFERENCE and CHECKER reward of one operator on a day, over all models,
-  // by the size of its bond. The last entry whose from_bond the bond reaches applies,
-  // and the first one below that. What is above it stays in the bucket; the pay for
-  // orders is not affected. Empty sets no limit. Ascending by from_bond, each value
-  // once, with max_reward never lower than in the entry before; at most 16 entries.
-  repeated OperatorDailyRewardCapV1 operator_daily_reward_caps = 28 [(gogoproto.nullable) = false];
-}
-
-// OperatorDailyRewardCapV1 is the daily reward limit from a size of the bond on.
-message OperatorDailyRewardCapV1 {
-  option (gogoproto.equal) = true;
-
-  shared.v1.Amount from_bond = 1 [(gogoproto.nullable) = false];
-  // Positive.
-  shared.v1.Amount max_reward = 2 [(gogoproto.nullable) = false];
+  // as a part of its whole bond in basis points. What is above it stays in the
+  // bucket; the pay for orders is not affected. Zero sets no limit. At most 10000.
+  uint32 operator_daily_reward_bps_of_bond = 28;
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.
