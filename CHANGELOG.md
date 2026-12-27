@@ -19,6 +19,35 @@
   or hold pending penalties of `x/task`, so that no single key has that right. The
   approval that reaches the threshold does it, without a delay.
 
+### Receipts submitted by the Worker (`task.v1`)
+
+- `VerificationParamsV1.receipt_worker_window_blocks` (230) and
+  `unsubmitted_gateway_share_rule` (231). Zero keeps the earlier rule for each.
+  They are framed in the params hash only when at least one is set, so no
+  existing params hash changes.
+
+### How long an accept is good for, and recording by the Worker (`task.v1`)
+
+- `DispatchParamsV1.accept_expiry_blocks` (24) and `worker_record_window_blocks`
+  (25): both zero keeps the earlier rule. They are framed in the params hash only
+  when at least one is set, so no existing params hash changes.
+- `DispatchAcceptV1.accept_height` (9): the committed height the Worker signed at.
+  It enters the signing projection only when set, so an accept without it keeps its
+  digest; an encoded zero is rejected. An implementation that does not know the
+  field rejects an accept that carries it, so a Worker sets it only for a Builder
+  that announced support.
+
+### Copies of the locked audit material
+
+- New `nexus.v1.AuditReplicaService.FetchAuditReplica`, signed under
+  `TRUEOPEN_C4_REPLICA_REQUEST_V1`: the selected Task Builders of a sampled task
+  may keep and serve their own copy of the locked material. Nothing on chain
+  changes; `MaterialLockState.holder_builder` alone still rules on reports.
+- `auditmaterial.SealKeyForBuilder` / `OpenSealedKey`: the audit key travels
+  between Task Builders sealed to the recipient's registered service key.
+- `docs/V1_AUDIT_MATERIAL.md`: a Verifier asks the holder first and may then ask
+  the task's other selected Task Builders.
+
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
@@ -97,6 +126,40 @@
   they replace `ExecuteTreasurySpendV1` and `ReplaceBuilderSetV1`.
 - Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
   `hub_params_v2_economics`. Existing vectors are unchanged.
+
+### Parameters for the submission of audit material
+
+- `VerificationParamsV1` 193-198: `late_unsubmitted_rule`,
+  `late_unsubmitted_slash_tier2_bps`, `late_unsubmitted_tombstone_count`,
+  `late_unsubmitted_forfeit_batch`, `late_unsubmitted_jail_blocks`,
+  `late_submission_slash_bps`. Rule 0 keeps the behaviour of v0.7.0; rule 1
+  takes the values from the parameters. The fields enter the params hash only
+  when one of them is set, so existing parameter commitments do not change.
+- `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
+
+### Audit material committed by the Worker
+
+- `VerificationParamsV1` 199, 200, 214, 215: `material_lock_rule`,
+  `material_no_progress_blocks`, `escalation_extensions_max`,
+  `material_fault_min_references`. Rule 0 keeps the behaviour of v0.7.0. The
+  fields enter the params hash only when one of them is set.
+- `WorkerMaterialCommitmentV1`, signed under `TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`;
+  `MaterialReceiptAttestationV1` 7-8 carry its nonce and signature.
+  `nexus.v1.AuditMaterialService/SubmitMaterialCommitment` hands it to a Task
+  Builder.
+- `Msg/RegisterAuditMaterial`: the Worker registers its bundle itself.
+- `cortex.v1.WorkerMaterialService/FetchWorkerMaterial`, its request signed under
+  `TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1`, and
+  `SERVICE_ENDPOINT_KIND_WORKER_MATERIAL` (6).
+- `MaterialLockState` 20-24, `V1MaterialSourcesOpenReasonV1`,
+  `EventV1MaterialSourcesOpened`, `EventV1MaterialLocked` 6-7,
+  `V1DataUnavailableReportState.no_progress_due_height` (14).
+- `AUDIT_CONCLUSION_V1_MATERIAL_UNAVAILABLE` (7) with
+  `TaskAuditMetaState.unavailable_reason` (41);
+  `DATA_UNAVAILABLE_REASON_V1_CHECK_VERSION_UNSUPPORTED` (3) with
+  `V1JudgeSnapshotV1.material_check_version` (9);
+  `MinerEscalationState.extensions` (15).
+- See `docs/V1_AUDIT_MATERIAL.md`.
 
 ## v0.7.0
 

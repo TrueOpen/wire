@@ -430,6 +430,60 @@ message VerificationParamsV1 {
   // Every panel is reference-majority (no purely random panel). It stays on
   // until the persistent entity graph is in place.
   bool force_reference_majority = 192;
+
+  // V1 protocol, C2: rule for audit material that is submitted late or not at
+  // all. Fields 193-198 are framed in the params hash only when at least one of
+  // them is set.
+  // 0: the rule of v0.7.0; fields 194-198 must be unset.
+  // 1: late_unsubmitted_slash_tier1_bps and fields 194-198 apply; each may be
+  // zero. The late window itself is the same under both rules.
+  uint32 late_unsubmitted_rule = 193;
+  // Slash from the second time in the window on; 0..10000, not below tier 1.
+  uint32 late_unsubmitted_slash_tier2_bps = 194;
+  // Count in the window from which the Worker is tombstoned; 0 never does,
+  // otherwise 2..64.
+  uint32 late_unsubmitted_tombstone_count = 195;
+  // The Worker's settlement batch of the task's period is forfeited.
+  bool late_unsubmitted_forfeit_batch = 196;
+  // Stop of new dispatch, counted from the height the material expired; 0 adds
+  // none. While a penalty waits for its execution the Worker is stopped in any
+  // case.
+  uint64 late_unsubmitted_jail_blocks = 197;
+  // Rule 1: slash of a material submitted in the late window, beyond the free
+  // periods, in place of anchor_timeout_slash_bps. 0 charges nothing and books
+  // no late period.
+  uint32 late_submission_slash_bps = 198;
+
+  // V1 protocol: who fixes the audit material of a task. Fields 199, 200, 214
+  // and 215 are framed in the params hash only when at least one of them is set.
+  // 0: the Task Builder's receipt locks the material; the others must be unset.
+  // 1: a lock needs the Worker's own commitment (WorkerMaterialCommitmentV1).
+  // The first valid one fixes the task's only bundle hash, further Task Builders
+  // may add themselves as holders of the same bundle, and the Worker may
+  // register the bundle itself with MsgRegisterAuditMaterial.
+  uint32 material_lock_rule = 199;
+  // Rule 1: blocks after a Verifier's open BUILDER_UNAVAILABLE report from which
+  // the material sources open when that Verifier still has not committed.
+  uint64 material_no_progress_blocks = 200;
+  // Rule 1: times an escalation's supplement phase is extended while orders it
+  // drew are given back unverified, or no order comes.
+  uint32 escalation_extensions_max = 214;
+  // Rule 1: distinct reference Verifiers that must agree before a bundle that
+  // matches its commitment but fails bundle checks 1-4 is a hard reject.
+  uint32 material_fault_min_references = 215;
+
+  // V1 protocol: receipts that the winner Worker submits itself. Each of 230
+  // and 231 set to 0 keeps the earlier rule. They are framed in the params hash
+  // only when at least one of them is set, and frozen per task.
+  // The Task Builders' receipt window ends this many blocks before
+  // infer_deadline_height, that height included. After it the Worker may submit
+  // the receipt of every task class; a Task Builder still may as well. 0: no
+  // such window.
+  uint64 receipt_worker_window_blocks = 230;
+  // Where the gateway share of the fee goes when the Worker submitted the
+  // receipt after the Task Builders' window, or recorded the order itself.
+  // 0: to the recording Task Builder, as before. 1: to the security fund.
+  uint32 unsubmitted_gateway_share_rule = 231;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
@@ -623,6 +677,20 @@ message DispatchParamsV1 {
   // including takeover registration. Positive and at most 10800 blocks in V1;
   // the Session freezes this policy. Compensation does not reauthorize orders.
   uint64 max_order_lifetime_blocks = 23;
+
+  // How long an accept is good for, and how long after that the Worker may put
+  // the order on chain itself. Both are zero (the earlier rule: an accept is
+  // good until the record deadline and only Task Builders record it) or both
+  // positive; the Session freezes them. They are framed in the params hash only
+  // when at least one of them is set.
+  // An accept without accept_height keeps the earlier rule. One that carries it
+  // expires at min(accept_height + accept_expiry_blocks, record deadline).
+  uint64 accept_expiry_blocks = 24;
+  // The Worker may record the order after its accept expired and up to
+  // min(accept expiry + worker_record_window_blocks, record deadline,
+  // order_expire_height). The sum of both parameters is at most
+  // record_deadline_blocks.
+  uint64 worker_record_window_blocks = 25;
 }
 
 // PrefillCompensationV1 defines the canonical PrefillCompensationV1 fields.

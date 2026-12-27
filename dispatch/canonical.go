@@ -44,6 +44,12 @@ type fieldSpec struct {
 	enum     map[uint64]bool
 }
 
+// framedWhenSet names the scalar fields added to a signed message after its
+// first release. One that is unset is left out of the projection, so messages
+// signed before it existed keep their digest; an encoded zero is rejected,
+// because it would be a second encoding of the same digest.
+var framedWhenSet = map[string]string{"task.v1.DispatchAcceptV1": "accept_height"}
+
 type value struct {
 	varint uint64
 	bytes  []byte
@@ -285,6 +291,14 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 			continue
 		}
 		entries := values[uint32(n)]
+		if framedWhenSet[name] == field.name {
+			if len(entries) == 0 {
+				continue
+			}
+			if entries[0].varint == 0 {
+				return nil, fmt.Errorf("%w: %s is encoded as zero", ErrDecode, field.name)
+			}
+		}
 		if field.oneof > 0 && len(entries) == 0 {
 			continue
 		}
