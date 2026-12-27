@@ -47,6 +47,16 @@
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
 
+### Where the gateway share went (`task.v1`)
+
+- `TaskAuditMetaState.gateway_share_rule` (42),
+  `SettlementPlanV1.gateway_fee_to_security_fund` (43),
+  `TaskSettlementState.gateway_fee_to_security_fund` (56) and
+  `SETTLEMENT_ITEM_KIND_V1_SECURITY_FUND` (14). The plan frames its field only
+  when it is true, so no existing settlement_plan_hash changes.
+- `DayDispatchFlow.gateway_amount` (9, `emission.v1`): such an order earns the
+  gateway no emission.
+
 ### Receipts submitted by the Worker (`task.v1`)
 
 - `VerificationParamsV1.receipt_worker_window_blocks` (230) and
