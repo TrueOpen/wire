@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### How a replaced service key ended (`hub.v1`)
+
+- `BuilderState.previous_key_revoked` (16), `CortexNodeState.previous_key_revoked`
+  (17) and `CurrentServiceKeyViewV1.previous_key_revoked` (14) record whether the
+  previous generation was revoked or retired by an ordinary rotation. False in rows
+  written before the field existed.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task

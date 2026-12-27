@@ -503,6 +503,7 @@ clip the previous retirement height to min(activation, revoked_height), then
 clear current revoked_height. Only explicit revoke writes that optional field;
 terminal-state revocation alone does not invent a height. Query and Genesis
 preserve its presence, and a present value requires current REVOKED status.
+Activation also records in previous_key_revoked how the saved generation ended.
 
 Ticket-related proofs compare max(order earliest_submit_height, signed ticket
 bound_change_height) with that key cutoff. Roots instead compare their own
