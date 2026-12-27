@@ -52,6 +52,8 @@ service Msg {
   rpc BatchAttestMaterialReceipts(MsgBatchAttestMaterialReceipts) returns (MsgBatchAttestMaterialReceiptsResponse);
   // SubmitSignedMaterialReceipt is the Worker's self-rescue material lock.
   rpc SubmitSignedMaterialReceipt(MsgSubmitSignedMaterialReceipt) returns (MsgSubmitSignedMaterialReceiptResponse);
+  // RegisterAuditMaterial registers the bundle of a sampled task by its Worker.
+  rpc RegisterAuditMaterial(MsgRegisterAuditMaterial) returns (MsgRegisterAuditMaterialResponse);
   // ResolveMaterialDispute is the Task Builder's ruling on a material report.
   rpc ResolveMaterialDispute(MsgResolveMaterialDispute) returns (MsgResolveMaterialDisputeResponse);
   // CommitProbeBatchRoot commits one probe commitment root.
@@ -128,6 +130,9 @@ service Msg {
 
   // RecordDispatch executes the RecordDispatch operation.
   rpc RecordDispatch(MsgRecordDispatch) returns (MsgRecordDispatchResponse);
+
+  // RecordOwnDispatch records an accepted order through its Worker.
+  rpc RecordOwnDispatch(MsgRecordOwnDispatch) returns (MsgRecordOwnDispatchResponse);
 
   // ClaimDispatchCompensation executes the ClaimDispatchCompensation operation.
   rpc ClaimDispatchCompensation(MsgClaimDispatchCompensation) returns (MsgClaimDispatchCompensationResponse);

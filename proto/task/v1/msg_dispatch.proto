@@ -45,6 +45,35 @@ message MsgRecordDispatchResponse {
   repeated BatchItemResultV1 results = 1;
   bytes batch_digest = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
+// MsgRecordOwnDispatch records one order through the Worker that accepted it
+// (Session frozen with worker_record_window_blocks). The signer is the current
+// Cortex service address of the winner. The entry is the one a Task Builder
+// would submit: order, signed dispatch record, winner ticket and accept, and it
+// passes the same admission, with these differences:
+//   - the accept carries accept_height and has expired, and the height is at
+//     most min(accept expiry + worker_record_window_blocks, record deadline,
+//     order_expire_height);
+//   - the BuilderSet is the one the order names, which need not be current;
+//   - the Task Builder's present state does not refuse it. accept_height must
+//     be outside every retained lapse of its standing, see GatewayStandingState.
+// The transaction fails, with the DispatchRejectCodeV1 name in the error, where
+// an entry of MsgRecordDispatch would be answered REJECTED. An entry already
+// recorded answers NOOP.
+message MsgRecordOwnDispatch {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/task/MsgRecordOwnDispatch";
+  DispatchEntryV1 entry = 1;
+  string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Fee rule 5, optional: as MsgRecordDispatch.dispatch_bases, for this order.
+  DispatchBasisV1 dispatch_basis = 3;
+  // Optional: as MsgRecordDispatch.input_tokens_attestations, for this order.
+  OrderInputTokensAttestationV1 input_tokens_attestation = 4;
+}
+// MsgRecordOwnDispatchResponse reports whether the entry changed state.
+message MsgRecordOwnDispatchResponse {
+  shared.v1.MutationStatusV1 status = 1;
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
 // MsgClaimDispatchCompensation authenticates current submitter identity separately
 // from retained ticket/accept proofs. A retained Session and bounded sequence
 // are required; a paid sequence cannot claim again after its old receipt prunes.

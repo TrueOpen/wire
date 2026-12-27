@@ -18,6 +18,12 @@ option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
 // The receiver checks chain_id, the signer's live service key and nonce, and
 // that issued_unix_ms is within its replay window.
 service AuditMaterialService {
+  // SubmitMaterialCommitment hands the Task Builder the Worker's commitment to
+  // its bundle, before the upload is confirmed and again after the Worker's key
+  // rotated. A Task Builder keeps the latest valid one per task and puts it into
+  // its MsgBatchAttestMaterialReceipts item. It refuses another bundle than the
+  // one it holds a commitment to.
+  rpc SubmitMaterialCommitment(SubmitMaterialCommitmentRequestV1) returns (SubmitMaterialCommitmentResponseV1);
   // IssueAuditUploadTicket returns a one-time presigned upload address for the
   // declared envelope (If-None-Match: * and the exact Content-Length are signed
   // into it). Only the task's winner Worker, only in the phase the chain is in.
@@ -31,6 +37,15 @@ service AuditMaterialService {
   // Verifier the chain assigned to the task.
   rpc GetAuditDownloadURL(AuditDownloadRequestV1) returns (AuditDownloadResponseV1);
 }
+
+// SubmitMaterialCommitmentRequestV1 carries the signed commitment; it needs no
+// signature of its own.
+message SubmitMaterialCommitmentRequestV1 {
+  task.v1.WorkerMaterialCommitmentV1 commitment = 1;
+}
+
+// SubmitMaterialCommitmentResponseV1 is empty: the commitment is stored.
+message SubmitMaterialCommitmentResponseV1 {}
 
 // AuditUploadTicketRequestV1 is signed under TRUEOPEN_C4_UPLOAD_TICKET_REQUEST_V1
 // by the winner Worker's current Cortex service key.

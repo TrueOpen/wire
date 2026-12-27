@@ -39,6 +39,15 @@ const (
 	// part of any signed message and an endpoint that does not know it
 	// ignores it.
 	InlineInputCapabilityHeader = "Trueopen-Dispatch-Inline-Input-Max-Bytes"
+	// DispatchRecordCapabilityHeader is the HTTP header that opts a stream in
+	// to DispatchStreamFrameV1.dispatch_record. A Cortex that can decode the
+	// message sets it to DispatchRecordCapabilityValue on its DispatchStream
+	// request. A Builder that will send it sets the same header on the
+	// response, and only when the request carried it. Without both, nothing
+	// changes. Like the header above it is transport metadata.
+	DispatchRecordCapabilityHeader = "Trueopen-Dispatch-Record-Notice"
+	// DispatchRecordCapabilityValue is the only value that declares it.
+	DispatchRecordCapabilityValue = "1"
 )
 
 // Task types whose order input is text and may travel inline

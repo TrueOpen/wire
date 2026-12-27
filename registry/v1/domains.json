@@ -442,6 +442,28 @@
       "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, the signer's current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
     },
     {
+      "domain": "TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "builder_operator_address",
+        "source_operator_address",
+        "issued_unix_ms",
+        "service_authorization_nonce"
+      ],
+      "producer": "Task Builder current Builder service key",
+      "consumers": "Task Builder (Nexus AuditReplicaService)",
+      "store": "not persisted (off-chain request authentication)",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, that source_operator_address is itself, that the signer is a selected Task Builder of the task with a current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
+    },
+    {
       "domain": "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -720,6 +742,15 @@
           ]
         },
         {
+          "key": "kind=10",
+          "fields": [
+            "penalty_kind",
+            "decision",
+            "penalty_ids",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",
@@ -794,7 +825,7 @@
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",
@@ -940,7 +971,8 @@
         "task_hash",
         "dispatch_ticket_hash",
         "member",
-        "service_authorization_nonce"
+        "service_authorization_nonce",
+        "accept_height"
       ],
       "producer": "current registered service key or canonical verifier",
       "consumers": "Node, Nexus, Cortex and SDK",
@@ -949,7 +981,8 @@
       "query": "-",
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
-      "preimage_diverges_from_contract": false
+      "preimage_diverges_from_contract": false,
+      "note": "accept_height is framed only when it is set; an accept without it keeps the seven-field preimage."
     },
     {
       "domain": "TRUEOPEN_DISPATCH_CHALLENGE_ID_V1",
@@ -3306,7 +3339,7 @@
       "contract_section": "Public wire domain TRUEOPEN_SETTLEMENT_PLAN_V2",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "canonical SettlementPlanV1 rule 3 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(worker_verify_share_gross), Amount(worker_verify_share_maintenance), Amount(unpaid_seat_total), u32_be(routing_fee_bps), raw20(routing_fee_payee), Amount(routing_fee), u32_be(model_revenue_bps), raw20(model_revenue_payee), Amount(model_revenue). Both payees must be present. A plan built without an infer receipt frames the four snapshot fields (rates and payees) from the task budget and zero for the rest. The SettlementItemV1 list is derived from the plan and is not committed. Only fee_rule_version 3 plans commit under this domain, with SettlementPlanV1 fields 29-42 zero or empty; a fee_rule_version 5 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V3. Settlements already committed under this domain keep their hash.",
+      "note": "canonical SettlementPlanV1 rule 3 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(worker_verify_share_gross), Amount(worker_verify_share_maintenance), Amount(unpaid_seat_total), u32_be(routing_fee_bps), raw20(routing_fee_payee), Amount(routing_fee), u32_be(model_revenue_bps), raw20(model_revenue_payee), Amount(model_revenue). Both payees must be present. A plan built without an infer receipt frames the four snapshot fields (rates and payees) from the task budget and zero for the rest. The SettlementItemV1 list is derived from the plan and is not committed. Only fee_rule_version 3 plans commit under this domain, with SettlementPlanV1 fields 29-43 zero or empty; a fee_rule_version 5 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V3. Settlements already committed under this domain keep their hash.",
       "superseded_by": "TRUEOPEN_SETTLEMENT_PLAN_V3"
     },
     {
@@ -3330,7 +3363,7 @@
       "contract_section": "Public wire domain TRUEOPEN_SETTLEMENT_PLAN_V3",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "canonical SettlementPlanV1 rule 5 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(compute_amount), Amount(in_quota_amount), u32_be(fee_in_quota_bps), u32_be(fee_over_quota_bps), Amount(protocol_fee), u32_be(gateway_fee_bps), raw20(gateway_fee_payee), Amount(gateway_fee), u32_be(validator_fee_bps), Amount(validator_fee), Amount(treasury_fee), u32_be(verify_share_bps), Amount(verify_pool_amount), optional(raw20(channel_address)). gateway_fee_payee must be present. SettlementPlanV1 fields 20-28 are not framed and must be zero or empty. A plan built without an infer receipt frames the snapshot fields (rates, gateway, channel) from the task budget and zero for the amounts. The SettlementItemV1 list is derived from the plan and is not committed. No plan commits with fee_rule_version 4."
+      "note": "canonical SettlementPlanV1 rule 5 is the required nested frame of the 19 TRUEOPEN_SETTLEMENT_PLAN_V1 fields, framed identically, followed by Amount(compute_amount), Amount(in_quota_amount), u32_be(fee_in_quota_bps), u32_be(fee_over_quota_bps), Amount(protocol_fee), u32_be(gateway_fee_bps), raw20(gateway_fee_payee), Amount(gateway_fee), u32_be(validator_fee_bps), Amount(validator_fee), Amount(treasury_fee), u32_be(verify_share_bps), Amount(verify_pool_amount), optional(raw20(channel_address)) and, only when gateway_fee_to_security_fund is true, u32_be(43) and u32_be(1). gateway_fee_payee must be present. SettlementPlanV1 fields 20-28 are not framed and must be zero or empty. A plan built without an infer receipt frames the snapshot fields (rates, gateway, channel) from the task budget and zero for the amounts. The SettlementItemV1 list is derived from the plan and is not committed. No plan commits with fee_rule_version 4."
     },
     {
       "domain": "TRUEOPEN_SET_BRIDGE_FREEZE_V1",
@@ -4170,6 +4203,29 @@
       "note": "Height seed on a chain with a single bonded validator (min_distinct_vrf_proposers 1): the first verified proposer beacon from anchor_height + 2 on."
     },
     {
+      "domain": "TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "worker_operator_address",
+        "material_bundle_hash",
+        "material_size_bytes",
+        "audit_key_fingerprint",
+        "service_authorization_nonce"
+      ],
+      "producer": "Worker current Cortex service key",
+      "consumers": "Task Builder (AuditMaterialService.SubmitMaterialCommitment), Task Keeper MsgBatchAttestMaterialReceipts, Verifier",
+      "store": "the signature is not persisted; the bundle hash, size and key fingerprint enter MaterialLockState",
+      "event": "EventV1MaterialLocked",
+      "query": "QueryV1AuditMaterial",
+      "contract_section": "Public wire domain TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of WorkerMaterialCommitmentV1 without service_signature, in field-number order (dispatch.SigningDigest). The chain rebuilds it from the task's Worker and the MaterialReceiptAttestationV1 item and verifies the Worker's current ACTIVE service key and nonce."
+    },
+    {
       "domain": "TRUEOPEN_V1_PANEL_RESULT_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -4210,6 +4266,30 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "Per-task draw seed. The audit coin is BigEndian.Uint64(SHA-256(ascii('TRUEOPEN_V1_AUDIT_COIN_V1') || task_draw_seed)[0:8]) mod 10000, selected when below the task's rate in basis points; the coin is a plain SHA-256, not a framed digest."
+    },
+    {
+      "domain": "TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "worker_operator_address",
+        "requester_type",
+        "requester_operator_address",
+        "offset",
+        "issued_unix_ms",
+        "service_authorization_nonce"
+      ],
+      "producer": "Verifier current Cortex service key or Task Builder current service key",
+      "consumers": "Worker (Cortex WorkerMaterialService)",
+      "store": "not persisted (off-chain request authentication)",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); requester_type is uint32_be. The receiver checks chain_id, that worker_operator_address is its own, the caller's role in the audit, its current ACTIVE service key and nonce, and its issued_unix_ms replay window."
     },
     {
       "domain": "TRUEOPEN_VALIDATOR_SET_SNAPSHOT_V1",

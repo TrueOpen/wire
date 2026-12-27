@@ -404,6 +404,13 @@ message DispatchAcceptV1 {
   CandidateMemberRefV1 member = 6;
   uint64 service_authorization_nonce = 7;
   bytes service_signature = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+  // Committed height the Worker read when it signed; set only for a Session
+  // whose frozen accept_expiry_blocks is positive and a Builder that announced
+  // support for it. Never an expiry: the chain derives that from the parameter.
+  // It follows the other fields in the signing projection and is left out of it
+  // when unset, so accepts without it keep their digest. An encoded zero is
+  // rejected.
+  uint64 accept_height = 9;
 }
 // DispatchRejectV1 defines the canonical DispatchRejectV1 fields.
 message DispatchRejectV1 {

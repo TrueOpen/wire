@@ -14,12 +14,34 @@ var protoTables = map[string]messageSpec{
 		6: {name: "service_authorization_nonce", kind: kindVarint},
 		7: {name: "service_signature", kind: kindBytes},
 	},
+	"cortex.v1.FetchWorkerMaterialRequestV1": {
+		1:  {name: "schema_version", kind: kindVarint, bits: 32},
+		2:  {name: "chain_id", kind: kindString},
+		3:  {name: "task_id", kind: kindBytes, hash: true},
+		4:  {name: "worker_operator_address", kind: kindString, address: true},
+		5:  {name: "requester_type", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true}},
+		6:  {name: "requester_operator_address", kind: kindString, address: true},
+		7:  {name: "offset", kind: kindVarint},
+		8:  {name: "issued_unix_ms", kind: kindVarint},
+		9:  {name: "service_authorization_nonce", kind: kindVarint},
+		10: {name: "service_signature", kind: kindBytes},
+	},
 	"nexus.v1.AuditDownloadRequestV1": {
 		1: {name: "schema_version", kind: kindVarint, bits: 32},
 		2: {name: "chain_id", kind: kindString},
 		3: {name: "task_id", kind: kindBytes, hash: true},
 		4: {name: "verifier_operator_address", kind: kindString, address: true},
 		5: {name: "verify_round", kind: kindVarint, bits: 32},
+		6: {name: "issued_unix_ms", kind: kindVarint},
+		7: {name: "service_authorization_nonce", kind: kindVarint},
+		8: {name: "service_signature", kind: kindBytes},
+	},
+	"nexus.v1.AuditReplicaRequestV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "task_id", kind: kindBytes, hash: true},
+		4: {name: "builder_operator_address", kind: kindString, address: true},
+		5: {name: "source_operator_address", kind: kindString, address: true},
 		6: {name: "issued_unix_ms", kind: kindVarint},
 		7: {name: "service_authorization_nonce", kind: kindVarint},
 		8: {name: "service_signature", kind: kindBytes},
@@ -224,6 +246,11 @@ var protoTables = map[string]messageSpec{
 		6: {name: "stream_nonce", kind: kindBytes},
 		7: {name: "service_signature", kind: kindBytes},
 	},
+	"nexus.v1.DispatchRecordNoticeV1": {
+		1: {name: "record", kind: kindMessage, message: "task.v1.DispatchRecordV1"},
+		2: {name: "dispatch_basis", kind: kindMessage, message: "task.v1.DispatchBasisV1", optional: true},
+		3: {name: "input_tokens_attestation", kind: kindMessage, message: "task.v1.OrderInputTokensAttestationV1", optional: true},
+	},
 	"nexus.v1.DispatchStreamFrameV1": {
 		1:  {name: "stream_nonce", kind: kindBytes},
 		2:  {name: "cursor", kind: kindVarint},
@@ -243,6 +270,7 @@ var protoTables = map[string]messageSpec{
 		16: {name: "verify_result_submitted", kind: kindMessage, message: "nexus.v1.VerifyResultSubmittedNoticeV1", oneof: 1},
 		17: {name: "ack", kind: kindMessage, message: "nexus.v1.StreamAckV1", oneof: 1},
 		18: {name: "keepalive", kind: kindMessage, message: "nexus.v1.StreamKeepaliveV1", oneof: 1},
+		23: {name: "dispatch_record", kind: kindMessage, message: "nexus.v1.DispatchRecordNoticeV1", oneof: 1},
 	},
 	"nexus.v1.HandraiseRootNoticeV1": {
 		1: {name: "root", kind: kindMessage, message: "task.v1.SignedHandraiseRootV1"},
@@ -350,6 +378,7 @@ var protoTables = map[string]messageSpec{
 		6: {name: "member", kind: kindMessage, message: "task.v1.CandidateMemberRefV1"},
 		7: {name: "service_authorization_nonce", kind: kindVarint},
 		8: {name: "service_signature", kind: kindBytes},
+		9: {name: "accept_height", kind: kindVarint},
 	},
 	"task.v1.DispatchAttemptV1": {
 		1: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
@@ -365,6 +394,20 @@ var protoTables = map[string]messageSpec{
 		2: {name: "record", kind: kindMessage, message: "task.v1.DispatchRecordV1"},
 		3: {name: "winner_ticket", kind: kindMessage, message: "task.v1.DispatchTicketV1"},
 		4: {name: "accept", kind: kindMessage, message: "task.v1.DispatchAcceptV1"},
+	},
+	"task.v1.DispatchBasisV1": {
+		1: {name: "order_digest", kind: kindBytes, hash: true},
+		2: {name: "kind", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true}},
+		3: {name: "anchor_task_id", kind: kindBytes, hash: true},
+	},
+	"task.v1.OrderInputTokensAttestationV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "order_digest", kind: kindBytes, hash: true},
+		4: {name: "input_token_count", kind: kindVarint},
+		5: {name: "signature_scheme", kind: kindString},
+		6: {name: "user_signature", kind: kindBytes},
+		7: {name: "signature_chain_id", kind: kindVarint},
 	},
 	"task.v1.DispatchProfileV1": {
 		1: {name: "model_id", kind: kindBytes, hash: true},
@@ -604,6 +647,17 @@ var protoTables = map[string]messageSpec{
 		6: {name: "metric_leaf", kind: kindBytes},
 		7: {name: "metric_path", kind: kindBytes, repeated: true, hash: true},
 	},
+	"task.v1.WorkerMaterialCommitmentV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "task_id", kind: kindBytes, hash: true},
+		4: {name: "worker_operator_address", kind: kindString, address: true},
+		5: {name: "material_bundle_hash", kind: kindBytes, hash: true},
+		6: {name: "material_size_bytes", kind: kindVarint},
+		7: {name: "audit_key_fingerprint", kind: kindBytes, hash: true},
+		8: {name: "service_authorization_nonce", kind: kindVarint},
+		9: {name: "service_signature", kind: kindBytes},
+	},
 	"task.v1.WorkerValueCommitmentOpeningV1": {
 		1: {name: "worker_value_root", kind: kindBytes, hash: true},
 		2: {name: "worker_values_encoded_size_bytes", kind: kindVarint},
@@ -612,7 +666,9 @@ var protoTables = map[string]messageSpec{
 
 var signingDomains = map[string]string{
 	"cortex.v1.FetchAuditKeyRequestV1":       "TRUEOPEN_C4_FETCH_KEY_REQUEST_V1",
+	"cortex.v1.FetchWorkerMaterialRequestV1": "TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
 	"nexus.v1.AuditDownloadRequestV1":        "TRUEOPEN_C4_DOWNLOAD_REQUEST_V1",
+	"nexus.v1.AuditReplicaRequestV1":         "TRUEOPEN_C4_REPLICA_REQUEST_V1",
 	"nexus.v1.AuditUploadConfirmRequestV1":   "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
 	"nexus.v1.AuditUploadTicketRequestV1":    "TRUEOPEN_C4_UPLOAD_TICKET_REQUEST_V1",
 	"nexus.v1.SyncRequest":                   "TRUEOPEN_NEXUS_BUILDER_SYNC_V1",
@@ -636,4 +692,5 @@ var signingDomains = map[string]string{
 	"task.v1.SignedMaterialReceiptV1":        "TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1",
 	"task.v1.StandingHandraiseV1":            "TRUEOPEN_STANDING_HANDRAISE_V1",
 	"task.v1.VerifierHandraiseV1":            "TRUEOPEN_VERIFIER_HANDRAISE_V1",
+	"task.v1.WorkerMaterialCommitmentV1":     "TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
 }
