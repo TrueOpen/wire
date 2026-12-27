@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Receipts submitted by the Worker (`task.v1`)
+
+- `VerificationParamsV1.receipt_worker_window_blocks` (230) and
+  `unsubmitted_gateway_share_rule` (231). Zero keeps the earlier rule for each.
+  They are framed in the params hash only when at least one is set, so no
+  existing params hash changes.
+
 ### How long an accept is good for, and recording by the Worker (`task.v1`)
 
 - `DispatchParamsV1.accept_expiry_blocks` (24) and `worker_record_window_blocks`
