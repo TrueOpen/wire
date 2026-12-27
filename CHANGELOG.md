@@ -18,6 +18,16 @@
 - `QueuedOperation.expedited_by_address` (13), `expedite_reason` (14) and
   `expedited_height` (15), and `EventOperationExpedited`, record it.
 
+### Transaction fee rules enforced by every block (`hub.v1`)
+
+- `TxPolicyParamsV1`: the least fee per gas, the size of a paying transaction, and
+  the gas allowances under which gateways, GPU nodes and custody members send
+  protocol messages without a fee. A message the chain waits for from its signer
+  never needs one. The zero value keeps today's behavior, where the least fee is
+  each node's own mempool setting.
+- `MsgUpdateTxPolicy`, `Query/TxPolicy`, `Query/ProtocolQuota`, and
+  `GenesisState` fields 126-127.
+
 ### Custody accounts review pending penalties (`custody.v1`)
 
 - `MsgCustodyReviewPenalties`, `CUSTODY_ACTION_KIND_REVIEW_PENALTIES` (10) and
@@ -1621,7 +1631,6 @@ vector and a CI check that would have caught the rest.
   `CONTRIBUTING.md` and `VERSIONING.md` now require Node, Cortex and SDK to be
   verified against the candidate wire commit before the tag is cut, and a wire
   tag to exist before any consumer pin update merges.
-
 
 ## v0.3.2
 
