@@ -9,7 +9,8 @@
   nobody decides on holds a withdrawal for a limited time only. `PendingCheatEffectState`
   26-33, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
   the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
-  that ran out undecided.
+  that ran out undecided. A Verifier's pending penalty follows the same limits
+  (`V1VerifierPendingPenaltyState` 11-17).
 - `StakebookParamsV1` 28-36: a validator slash can be limited to its own stake, and a
   proven gateway fault can lead to a penalty, from a height per kind of fault. New
   `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
