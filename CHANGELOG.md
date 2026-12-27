@@ -75,6 +75,7 @@
   `CustodyAction.review_penalties` (10): the members of a custody account cancel
   or hold pending penalties of `x/task`, so that no single key has that right. The
   approval that reaches the threshold does it, without a delay.
+
 ### Every dispatch round starts at rank 0 (`task.v1`)
 
 - `DispatchRecordV1.walk_rule` (23): how the rounds of a record walk the drawn
