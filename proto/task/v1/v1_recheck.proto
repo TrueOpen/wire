@@ -121,6 +121,10 @@ message RecheckTriggerState {
   uint32 open_orders = 18;
   // Every new order of the Worker is audited because of this recheck.
   bool must_audit_active = 19;
+  // Last height whose beacon was looked at while SEED_WAIT.
+  uint64 seed_height = 20;
+  // Orders this recheck started to audit, ended ones included.
+  uint32 audited_orders = 21;
 }
 
 // RecheckHoldState says that a recheck holds an order, and as which of its
@@ -186,6 +190,15 @@ message EventRecheckTriggered {
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   RecheckReasonV1 reason = 3;
   uint64 candidates = 4;
+}
+
+// EventRecheckSeedWaiting is emitted from time to time while a recheck waits
+// longer than usual for its beacons; the batches with candidates are not
+// paid meanwhile.
+message EventRecheckSeedWaiting {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 trigger_height = 3;
 }
 
 // EventRecheckOrderHeld is emitted when an order is first held.
