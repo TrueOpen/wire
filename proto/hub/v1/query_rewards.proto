@@ -6,6 +6,7 @@ import "hub/v1/emergency_freeze.proto";
 import "hub/v1/query_registry.proto";
 import "hub/v1/reward.proto";
 import "hub/v1/treasury.proto";
+import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/query_page.proto";
 import "shared/v1/rest_encoding.proto";
@@ -93,6 +94,10 @@ message QueryTreasuryRequest {}
 // QueryTreasuryResponse defines the QueryTreasuryResponse wire type.
 message QueryTreasuryResponse {
   TreasuryState treasury = 1 [(gogoproto.nullable) = false];
+  // What MsgTreasurySpend paid in the current spend year, and the cap of a year.
+  // Both are unset below Hub parameter schema version 4.
+  TreasurySpendYearState spend_year = 2;
+  shared.v1.Amount annual_spend_cap = 3;
 }
 
 // QueryFreezeSignalRequest selects one freeze signal.

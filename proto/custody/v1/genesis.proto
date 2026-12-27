@@ -1,0 +1,17 @@
+syntax = "proto3";
+package custody.v1;
+
+import "custody/v1/custody.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// GenesisState contains every custody primary state needed for an exact export
+// and import round trip.
+message GenesisState {
+  repeated Custody custodies = 1 [(gogoproto.nullable) = false];
+  repeated CustodyProposal proposals = 2 [(gogoproto.nullable) = false];
+  repeated CustodyDayUsage day_usages = 3 [(gogoproto.nullable) = false];
+  repeated CustodyTotals totals = 4 [(gogoproto.nullable) = false];
+  uint64 next_proposal_id = 5;
+}

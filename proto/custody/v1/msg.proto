@@ -1,0 +1,268 @@
+syntax = "proto3";
+package custody.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "custody/v1/custody.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
+
+option go_package = "github.com/TrueOpen/node/x/custody/types";
+
+// MsgCustodyTransfer proposes a transfer from the account and counts as the
+// signer's approval.
+message MsgCustodyTransfer {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyTransfer";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgCustodyTransferResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyTransferResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyAllocateBootstrap proposes to allocate or extend bootstrap funds.
+message MsgCustodyAllocateBootstrap {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyAllocateBootstrap";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  CustodyStakeRole role = 4;
+  shared.v1.Amount amount = 5 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // UTC day the slot expires at.
+  uint64 expiry_day = 6;
+}
+
+// MsgCustodyAllocateBootstrapResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyAllocateBootstrapResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyRecallBootstrap proposes to recall bootstrap funds.
+message MsgCustodyRecallBootstrap {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyRecallBootstrap";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  CustodyStakeRole role = 4;
+  shared.v1.Amount amount = 5 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgCustodyRecallBootstrapResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyRecallBootstrapResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyClaimVested proposes to claim a vesting grant of the account.
+message MsgCustodyClaimVested {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyClaimVested";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 grant_id = 3;
+}
+
+// MsgCustodyClaimVestedResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyClaimVestedResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyBeneficiary proposes one step of a beneficiary change.
+message MsgCustodyBeneficiary {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyBeneficiary";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 grant_id = 3;
+  CustodyBeneficiaryStep step = 4;
+  // Set for PROPOSE, empty for ACCEPT.
+  string new_beneficiary_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgCustodyBeneficiaryResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyBeneficiaryResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyBuilderPayee proposes one step of a change of the payee of a category
+// of the daily builder emission.
+message MsgCustodyBuilderPayee {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyBuilderPayee";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  CustodyBuilderCategory category = 3;
+  CustodyBeneficiaryStep step = 4;
+  // Set for PROPOSE, empty for ACCEPT.
+  string new_payee_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgCustodyBuilderPayeeResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyBuilderPayeeResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyCancelTimelocked proposes to cancel one operation waiting in the
+// timelock. The approval that reaches the threshold cancels it in the same block.
+// It fails unless the account is the timelock's canceller_address.
+message MsgCustodyCancelTimelocked {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyCancelTimelocked";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 operation_id = 3;
+  // Public reason, 1-256 bytes.
+  string reason = 4;
+}
+
+// MsgCustodyCancelTimelockedResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyCancelTimelockedResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodySetMembers proposes the complete new member list and threshold. Once
+// executed, every other open proposal of the account is void.
+message MsgCustodySetMembers {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodySetMembers";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  repeated string member_addresses = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 threshold = 4;
+}
+
+// MsgCustodySetMembersResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodySetMembersResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodySetLimits proposes the complete new limits; an omitted field is set to
+// zero. The fields are those of CustodyLimits. An omitted or too short delay_seconds
+// or proposal_lifetime_seconds is rejected when the message is submitted, so
+// leaving one out cannot end the delay.
+message MsgCustodySetLimits {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodySetLimits";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  shared.v1.Amount daily_limit = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  bool unlimited_daily = 4;
+  uint64 delay_seconds = 5;
+  uint64 proposal_lifetime_seconds = 6;
+  string hot_operator_address = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount hot_daily_limit = 8 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  repeated string hot_destination_addresses = 9 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgCustodySetLimitsResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodySetLimitsResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyApprove approves one proposal. The approval that reaches the threshold
+// executes the action, or starts its delay. The message names what is approved: it
+// is rejected unless custody_id and action_hash are those of the stored proposal. A
+// member compares action_hash with a second source before signing, because the
+// page that shows the proposal may be compromised.
+message MsgCustodyApprove {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyApprove";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 proposal_id = 2;
+  uint64 custody_id = 3;
+  // CustodyProposal.action_hash. A string, because a wallet shows bytes as base64.
+  string action_hash = 4;
+}
+
+// MsgCustodyApproveResponse returns the proposal's status.
+message MsgCustodyApproveResponse {
+  CustodyProposalStatus status = 1;
+  // UNIX seconds; zero unless status is WAITING.
+  uint64 executable_time = 2;
+}
+
+// MsgCustodyCancel votes to cancel one proposal that is not executed.
+message MsgCustodyCancel {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyCancel";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 proposal_id = 2;
+}
+
+// MsgCustodyCancelResponse returns the proposal's status.
+message MsgCustodyCancelResponse {
+  CustodyProposalStatus status = 1;
+}
+
+// MsgCustodyHotWithdraw pays one registered destination without approvals, up to
+// hot_daily_limit per UTC day. The signer must be the hot operator.
+message MsgCustodyHotWithdraw {
+  option (cosmos.msg.v1.signer) = "hot_operator_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyHotWithdraw";
+
+  string hot_operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgCustodyHotWithdrawResponse returns what is left of the day's hot limit.
+message MsgCustodyHotWithdrawResponse {
+  shared.v1.Amount hot_remaining = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}

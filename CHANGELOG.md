@@ -13,6 +13,119 @@
 - `docs/V1_AUDIT_MATERIAL.md`: a Verifier asks the holder first and may then ask
   the task's other selected Task Builders.
 
+### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
+
+- `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
+  (25): funds a slash froze keep taking a part of their role's cap unless
+  governance sets the parameter.
+- `DayRecord` fields 31-34 count the days the chain ran, so that a halt does not
+  shorten the wait before a day's rewards are minted or the period to claim them.
+- `RewardDebt`, `GenesisState.reward_debts` (26), `EventRewardDebtChanged`,
+  `QueryRewardsResponse.outstanding_debt` (6) and
+  `TaskSettlementState.emission_day` (55): an order revoked after its rewards were
+  minted is taken off later rewards.
+- `EventLedgerStepFailed`, and `rows_withheld` (6) in `MsgClaimRewardsResponse` and
+  `EventRewardClaimed`.
+- A change of a vesting beneficiary waits and lapses: `VestingGrant` fields 10-11,
+  `EmissionParamsV1` fields 21-22 and `EventBeneficiaryProposed` fields 4-5.
+- The paged queries of `stakebook.v1` say what they do: a limit above 200 means
+  200, rows are in the order of the address bytes, and only an empty next value
+  ends a list.
+
+### Bond funders, and state the economic model could not export (`hub.v1`, `stakebook.v1`, `task.v1`)
+
+- `MsgRegisterBondFunder` records an account that funds an operator's bond in
+  `ServiceBondState.bond_funder_addresses`. The operator and the funder both sign.
+  Reported by `EventBondFunderRegistered`.
+- `stakebook.v1` `GenesisState.operator_floors` (26): the operator threshold each
+  gateway and validator first met. Without it an export dropped that protection.
+- `FeeRule5GenesisState.unbooked_validator_cash` (4).
+- `Query/ChannelSlot` and `Query/PayerChannel` return their payers and proposals
+  in pages: request fields 2-4 and 2-3, response fields 11-12 and 3.
+
+### Time limit for a failing Hub end-block step (`hub.v1`)
+
+- `HubParamsV2.max_end_block_step_failure_seconds` (19): how long one Hub
+  end-block step may fail in every block before the chain stops. Zero keeps the
+  older rule of 100 blocks in a row, whose length in time depends on the block
+  interval. Allowed and framed from schema version 4 on, like `economics`: bodies
+  below version 4 keep their commitment, and the unreleased vector
+  `hub_params_v2_economics` changes.
+
+### Fee rule 5: protocol fee on top, by channel quota (`task.v1`, `hub.v1`)
+
+- `TaskFeeParamsV1` fields 10-15: gateway and validator parts of the protocol
+  fee, renewal group limits, immediate settlement switch and exposure limit. A
+  fee rule 2 body still frames fields 1-7 and a fee rule 3 body fields 1-9, so
+  every published commitment keeps its value. Version 4 is not used.
+- `TaskBudgetState` fields 25-32 freeze both protocol fee rates, the two parts,
+  the channel, the quota day and the reserved quota at admission.
+- `SettlementPlanV1` fields 29-42, `TaskSettlementState` fields 39-52 and
+  `SettlementItemKindV1` 10-13. A fee rule 5 plan commits under the new domain
+  `TRUEOPEN_SETTLEMENT_PLAN_V3`, over fields 1-19 and 29-42.
+- An order counts as drawn, as the renewal of an anchor task, or as commercial.
+  The chain derives this from the signed dispatch ticket;
+  `MsgRecordDispatch.dispatch_bases` only names another anchor for a renewal and
+  cannot make an order commercial. The signed order and dispatch record formats
+  do not change.
+- A renewal group is bound to the payer, session, model profile and worker of its
+  anchor (`RenewalGroupState` 7-9) and its limit includes the anchor order.
+- `TaskSettlementState` fields 53-54 keep the emission amount and the reason an
+  order was excluded.
+- The admission amounts of fee rule 5 are documented at `TaskOrderV3`, with `testdata/v1/task/fee_rule_5_economics_v1.json`.
+- `task/v1/fee_rule_5.proto`: renewal groups, amounts paid at finality,
+  `EventImmediatePaid`, `EventImmediateClawedBack` and `Query/TaskFeeBreakdown`.
+- `HubParamsV2.economics` (18), framed from schema version 4: unbonding time in
+  seconds, the refundable model registration deposit, the yearly treasury cap, the
+  large spend line and the time role fault receipts are kept.
+- Service unbonding by time: `UnbondingState.mature_time` (9), also in the
+  response and the event. `RoleFaultState.recorded_time` (12).
+- `ServiceBondState.bond_floor_snapshots` (25): a raised bond floor does not reach
+  operators that joined earlier.
+- `ModelState` fields 17-19, `MsgRefundModelRegistrationDeposit` and
+  `MsgDelistModel`: a deposit can be refunded once the model was ACTIVE or DELISTED
+  for `model_deposit_hold_seconds`.
+- `SlashSummaryState.bootstrap_debit` (19).
+- `MsgTreasurySpend` and `MsgReplaceBuilderSet`: governance messages that do not
+  depend on the proposal and so can wait in a timelock. From schema version 4 on
+  they replace `ExecuteTreasurySpendV1` and `ReplaceBuilderSetV1`.
+- Vectors: `settlement_plan_v3`, `task_params_v1_fee_rule_5`,
+  `hub_params_v2_economics`. Existing vectors are unchanged.
+
+### Parameters for the submission of audit material
+
+- `VerificationParamsV1` 193-198: `late_unsubmitted_rule`,
+  `late_unsubmitted_slash_tier2_bps`, `late_unsubmitted_tombstone_count`,
+  `late_unsubmitted_forfeit_batch`, `late_unsubmitted_jail_blocks`,
+  `late_submission_slash_bps`. Rule 0 keeps the behaviour of v0.7.0; rule 1
+  takes the values from the parameters. The fields enter the params hash only
+  when one of them is set, so existing parameter commitments do not change.
+- `PendingCheatEffectState.keep_batch` (24), `V1UnsubmittedEntryV1.uncounted` (4).
+
+### Audit material committed by the Worker
+
+- `VerificationParamsV1` 199, 200, 214, 215: `material_lock_rule`,
+  `material_no_progress_blocks`, `escalation_extensions_max`,
+  `material_fault_min_references`. Rule 0 keeps the behaviour of v0.7.0. The
+  fields enter the params hash only when one of them is set.
+- `WorkerMaterialCommitmentV1`, signed under `TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`;
+  `MaterialReceiptAttestationV1` 7-8 carry its nonce and signature.
+  `nexus.v1.AuditMaterialService/SubmitMaterialCommitment` hands it to a Task
+  Builder.
+- `Msg/RegisterAuditMaterial`: the Worker registers its bundle itself.
+- `cortex.v1.WorkerMaterialService/FetchWorkerMaterial`, its request signed under
+  `TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1`, and
+  `SERVICE_ENDPOINT_KIND_WORKER_MATERIAL` (6).
+- `MaterialLockState` 20-24, `V1MaterialSourcesOpenReasonV1`,
+  `EventV1MaterialSourcesOpened`, `EventV1MaterialLocked` 6-7,
+  `V1DataUnavailableReportState.no_progress_due_height` (14).
+- `AUDIT_CONCLUSION_V1_MATERIAL_UNAVAILABLE` (7) with
+  `TaskAuditMetaState.unavailable_reason` (41);
+  `DATA_UNAVAILABLE_REASON_V1_CHECK_VERSION_UNSUPPORTED` (3) with
+  `V1JudgeSnapshotV1.material_check_version` (9);
+  `MinerEscalationState.extensions` (15).
+- See `docs/V1_AUDIT_MATERIAL.md`.
+
 ## v0.7.0
 
 V1 launch contract. Adds the V1 panel verification flow (`task.v1` V1 panel,

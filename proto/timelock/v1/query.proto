@@ -1,0 +1,64 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "timelock/v1/timelock.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// Query defines the read-only timelock queries.
+service Query {
+  // Params returns the current parameters.
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/TrueOpen/timelock/v1/params";
+  }
+  // Operation returns one operation.
+  rpc Operation(QueryOperationRequest) returns (QueryOperationResponse) {
+    option (google.api.http).get = "/TrueOpen/timelock/v1/operation/{operation_id}";
+  }
+  // Operations pages over the operations, newest first.
+  rpc Operations(QueryOperationsRequest) returns (QueryOperationsResponse) {
+    option (google.api.http).get = "/TrueOpen/timelock/v1/operations";
+  }
+}
+
+// QueryParamsRequest is the request for Query/Params.
+message QueryParamsRequest {}
+
+// QueryParamsResponse returns the parameters.
+message QueryParamsResponse {
+  TimelockParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  TimelockParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryOperationRequest names one operation.
+message QueryOperationRequest {
+  uint64 operation_id = 1;
+}
+
+// QueryOperationResponse returns the operation.
+message QueryOperationResponse {
+  QueuedOperation operation = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryOperationsRequest pages over the operations.
+message QueryOperationsRequest {
+  // UNSPECIFIED returns every status.
+  OperationStatus status = 1;
+  // start_before resumes below this id (exclusive); zero starts at the newest.
+  uint64 start_before = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryOperationsResponse lists the operations.
+message QueryOperationsResponse {
+  repeated QueuedOperation operations = 1 [(gogoproto.nullable) = false];
+  // next is the start_before of the following page; zero at the end.
+  uint64 next = 2;
+}
