@@ -4,9 +4,9 @@
 
 ### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
 
-- `VerificationParamsV1.receipt_pending_blocks` (238) and
-  `receipt_pending_max_per_worker` (239), `TaskAuditMetaState.receipt_confirmation`
-  (44) and `AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED` (8): such a receipt waits for the
+- `VerificationParamsV1.receipt_pending_blocks` (238),
+  `TaskAuditMetaState.receipt_confirmation` (44) and
+  `AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED` (8): such a receipt waits for the
   recording Task Builder's check and is refunded without an audit when none comes.
 - `delivery_check` in `BatchReceiptEntryV1` (7) and `SlowReceiptAttestationV1` (12):
   the Task Builder states whether it holds the output.
