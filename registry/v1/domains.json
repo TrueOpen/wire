@@ -720,6 +720,15 @@
           ]
         },
         {
+          "key": "kind=10",
+          "fields": [
+            "penalty_kind",
+            "decision",
+            "penalty_ids",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",
@@ -794,7 +803,7 @@
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",

@@ -158,6 +158,32 @@ message MsgCustodyCancelTimelockedResponse {
   CustodyProposalStatus status = 2;
 }
 
+// MsgCustodyReviewPenalties proposes to cancel or hold pending penalties of x/task.
+// The approval that reaches the threshold does it in the same block, because a
+// pending penalty executes by itself when its review window ends. It fails as a
+// whole when an id is not pending, or unless the account is the task module's
+// verification.cheat_review_authority.
+message MsgCustodyReviewPenalties {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyReviewPenalties";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  CustodyPenaltyKind penalty_kind = 3;
+  CustodyPenaltyDecision decision = 4;
+  // 1-64 ids, ascending without duplicates.
+  repeated uint64 penalty_ids = 5;
+  // Public reason, 1-256 bytes.
+  string reason = 6;
+}
+
+// MsgCustodyReviewPenaltiesResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyReviewPenaltiesResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
 // MsgCustodySetMembers proposes the complete new member list and threshold. Once
 // executed, every other open proposal of the account is void.
 message MsgCustodySetMembers {

@@ -12,6 +12,13 @@
 - `MsgUpdateTxPolicy`, `Query/TxPolicy`, `Query/ProtocolQuota`, and
   `GenesisState` fields 126-127.
 
+### Custody accounts review pending penalties (`custody.v1`)
+
+- `MsgCustodyReviewPenalties`, `CUSTODY_ACTION_KIND_REVIEW_PENALTIES` (10) and
+  `CustodyAction.review_penalties` (10): the members of a custody account cancel
+  or hold pending penalties of `x/task`, so that no single key has that right. The
+  approval that reaches the threshold does it, without a delay.
+
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
