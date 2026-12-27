@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/TrueOpen/wire/tools/internal/protoimage"
 )
 
 func TestVersionedFrameFramedThrough(t *testing.T) {
@@ -67,5 +69,28 @@ func TestVersionedFrameFramedThrough(t *testing.T) {
 				t.Fatalf("framed through %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
+	names := []string{"earlier", "accept_expiry_blocks", "worker_record_window_blocks"}
+	message := protoimage.Message{Name: "DispatchParamsV1"}
+	for i, name := range names {
+		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 23 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	for _, tc := range []struct {
+		listed []string
+		valid  bool
+	}{{names[:1], true}, {names, true}, {names[:2], false}, {[]string{names[0], names[2]}, false}} {
+		var got []fixtureField
+		for _, name := range tc.listed {
+			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
+		}
+		var problems []string
+		compare(index, ".task.v1.DispatchParamsV1", got, "dispatch", rootVersions{}, &problems)
+		if (len(problems) == 0) != tc.valid {
+			t.Errorf("%v: problems %v", tc.listed, problems)
+		}
 	}
 }

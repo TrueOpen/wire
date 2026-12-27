@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### How long an accept is good for, and recording by the Worker (`task.v1`)
+
+- `DispatchParamsV1.accept_expiry_blocks` (24) and `worker_record_window_blocks`
+  (25): both zero keeps the earlier rule. They are framed in the params hash only
+  when at least one is set, so no existing params hash changes.
+- `DispatchAcceptV1.accept_height` (9): the committed height the Worker signed at.
+  It enters the signing projection only when set, so an accept without it keeps its
+  digest; an encoded zero is rejected. An implementation that does not know the
+  field rejects an accept that carries it, so a Worker sets it only for a Builder
+  that announced support.
+
 ### Copies of the locked audit material
 
 - New `nexus.v1.AuditReplicaService.FetchAuditReplica`, signed under
