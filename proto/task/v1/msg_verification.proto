@@ -485,7 +485,8 @@ message WorkerMaterialCommitmentV1 {
 // MsgRegisterAuditMaterial registers the bundle of a sampled task without a
 // Task Builder (material_lock_rule 1). The signer is the current Cortex service
 // address of the task's Worker, whose transaction signature is the commitment.
-// It is refused once a bundle is locked.
+// Once a bundle is locked, registering the same one (hash, size and key
+// fingerprint) answers NOOP and any other is refused with AlreadyExists.
 message MsgRegisterAuditMaterial {
   option (cosmos.msg.v1.signer) = "submitter_address";
   option (amino.name) = "trueopen/x/task/MsgRegisterAuditMaterial";
