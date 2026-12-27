@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -69,6 +70,13 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 	// V1 protocol, C3: the Hub service fields 30-32 are framed only by a Hub
 	// parameter body at schema_version 3 or higher.
 	".hub.v1.ServiceParamsV1": {root: ".hub.v1.HubParamsV2", selector: "schema_version", fromVersion: 3, lastField: 29},
+}
+
+// framedWhenSet maps a params message to the inclusive range of field numbers
+// that its canonical frame carries only when at least one of them is set. A
+// fixture lists all of them or none.
+var framedWhenSet = map[string][2]int{
+	".task.v1.DispatchParamsV1": {24, 25},
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,
@@ -201,6 +209,15 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 				}
 			}
 			fields = kept
+		}
+	}
+	if group, ok := framedWhenSet[typeName]; ok {
+		inGroup := func(field protoimage.Field) bool { return field.Number >= group[0] && field.Number <= group[1] }
+		listed := slices.ContainsFunc(fields, func(field protoimage.Field) bool {
+			return inGroup(field) && slices.ContainsFunc(got, func(have fixtureField) bool { return have.Name == field.Name })
+		})
+		if !listed {
+			fields = slices.DeleteFunc(fields, inGroup)
 		}
 	}
 	roots = roots.with(typeName, got)

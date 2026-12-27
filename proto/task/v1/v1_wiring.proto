@@ -64,6 +64,9 @@ message V1DataUnavailableReportState {
   // The outage clock was paused when the report was made: a false
   // WORKER_EVIDENCE_INVALID report made then is not charged.
   bool outage_paused_at_report = 13;
+  // material_lock_rule 1: height at which the material sources open unless the
+  // reporter's own seat has committed by then; zero when nothing is scheduled.
+  uint64 no_progress_due_height = 14;
 }
 
 // V1HolderDisputeStatsState counts, per holding Task Builder, its
