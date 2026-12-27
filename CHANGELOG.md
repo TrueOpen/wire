@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-### Emission rate by utilization, and governed emission limits (`emission.v1`)
+### Daily limits on what earns emission (`emission.v1`)
 
-- `EmissionParamsV1` fields 27-30, `EmissionRateTierV1`, and `DayModelFlow` fields
-  18-19: a model in use can earn a lower emission rate. Without tiers nothing
-  changes.
+- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
+  earn emission on a day, as a part of its bond.
+- `EmissionParamsV1.operator_daily_reward_caps` (28) with `OperatorDailyRewardCapV1`,
+  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
+  largest daily reward of a GPU node operator.
 - `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
   value of the constant.
-- `GenesisState` fields 27-30 with `NodeWeightShare`, `DayModelPoolWeight`,
-  `NodeDayBond` and `DayNodeQuota`: what the limits of open days read.
+- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
+  `NodeDayBond`: what the limits of open days read.
 
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 

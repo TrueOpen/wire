@@ -52,5 +52,4 @@ message GenesisState {
   repeated NodeWeightShare node_weight_shares = 27 [(gogoproto.nullable) = false];
   repeated DayModelPoolWeight day_model_pool_weights = 28 [(gogoproto.nullable) = false];
   repeated NodeDayBond node_day_bonds = 29 [(gogoproto.nullable) = false];
-  repeated DayNodeQuota day_node_quotas = 30 [(gogoproto.nullable) = false];
 }

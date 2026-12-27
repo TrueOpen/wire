@@ -273,32 +273,25 @@ message DayModelFlow {
   shared.v1.Amount min_pool_stake = 15 [(gogoproto.nullable) = false];
   uint32 min_entities = 16;
   uint32 cap_multiplier_bps = 17;
-  // The rate the model earned on the day when EmissionParamsV1.emission_rate_tiers
-  // is set; zero stands for DayRecord.params.emission_rate_ppm. The day's pay is
-  // then the sum over the models of counted_amount at the rate of each, and the
-  // pools are divided in proportion to counted_amount times the rate.
-  uint32 emission_rate_ppm = 18;
-  // amount - concentration_excluded_amount as a part of what the model's stake
-  // may carry on the day: lowest_pool_stake times the order quota of the hub. Can
-  // exceed 10000. Recorded only while emission_rate_tiers is set.
-  uint32 utilization_bps = 19;
+  // Sum of capped_weight over the model's rows, a part of gpu_total_weight. While
+  // it is not zero, gpu_amount is lower in the proportion (gpu_total_weight -
+  // capped_gpu_weight) / gpu_total_weight, and the rest stays in the bucket.
+  uint64 capped_gpu_weight = 18;
 }
 
-// NodeWeightShare is the largest share of the stake that counts for a model a node
-// had in any read of the pool on a day (key (day, worker_address, model_id,
-// profile_version)). The concentration limit reads it, divided by the number of
-// models the node has a row for in the days it looks at.
+// NodeWeightShare is the largest share of a model's pool weight a node had in any
+// read of the pool on a day (key (day, model_id, profile_version, worker_address)).
+// The concentration limit reads it.
 message NodeWeightShare {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 profile_version = 3;
   string worker_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // Parts per billion, times the number of models the node served at that read.
-  // Positive.
+  // Parts per billion, in [1, 1000000000].
   uint64 share_ppb = 5;
 }
 
-// DayModelPoolWeight is the stake that counts for a model at the last read of a day (key
+// DayModelPoolWeight is the pool weight of a model at the last read of a day (key
 // (day, model_id, profile_version)). The row tells that the pool was read.
 message DayModelPoolWeight {
   uint64 day = 1;
@@ -315,21 +308,15 @@ message NodeDayBond {
   shared.v1.Amount bond = 3 [(gogoproto.nullable) = false];
 }
 
-// DayNodeQuota is the part of its bond the flow of a node may count for on a day,
-// frozen when the day opens (key day).
-message DayNodeQuota {
-  uint64 day = 1;
-  uint32 value_bps_of_bond = 2;
-}
-
 // DayPayeeWeight is one payee's weight in a pool of one day (key (day,
 // model_id, profile_version, payee_address, role)). A VALIDATOR row has a zero
 // model_id and profile_version and its weight is the number of blocks signed
 // while eligible (see ValidatorDayReward); every other weight is an amount in atomic units: the inference fee, the check
 // fees received, or the flow dispatched.
 //
-// A GPU node or gateway row earns floor(amount * (weight - excluded_weight) /
-// total weight) of its model's amount and total in DayModelFlow. What a VALIDATOR
+// A GPU node or gateway row earns floor(amount * (weight - excluded_weight -
+// capped_weight) / total weight) of its model's amount and total in DayModelFlow,
+// where the total of a GPU node row is gpu_total_weight - capped_gpu_weight. What a VALIDATOR
 // row earns is ValidatorDayReward.minted_amount, the validator's and its
 // delegators' parts together.
 message DayPayeeWeight {
@@ -349,6 +336,9 @@ message DayPayeeWeight {
   // decimal integer because the product does not fit in 64 bits; empty for the
   // other roles.
   string stake_weight = 9;
+  // Part of weight - excluded_weight above EmissionParamsV1.operator_daily_reward_caps,
+  // in INFERENCE and CHECKER rows; zero for the other roles.
+  uint64 capped_weight = 10;
 }
 
 // DayDispatchFlow is the qualified flow one gateway dispatched to one worker
