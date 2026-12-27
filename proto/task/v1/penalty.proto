@@ -53,7 +53,8 @@ message RecordedOrderFlowV1 {
 
 // RevocationAnchorState leads from the task a fault is about to the renewals
 // that count on it (key (fault_id)). Renewals recorded after confirmation are found
-// through it. A fault is not executed before scan_done.
+// through it. A fault is not executed before scan_done. The row goes when nothing of
+// the fault is left to do.
 message RevocationAnchorState {
   bytes fault_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes anchor_task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -63,8 +64,17 @@ message RevocationAnchorState {
   uint64 next_sequence = 5;
   uint64 end_sequence = 6;
   bool scan_done = 7;
-  // The task was never recorded; it may not earn emission up to this height.
+  // The gateway has not recorded the task, and can do so up to this height; zero for
+  // a recorded task.
   uint64 unrecorded_until_height = 8;
+  // The most the order pays its GPU node. A claim is measured by it while the task
+  // has no settlement.
+  shared.v1.Amount worker_fee_max = 9 [(gogoproto.nullable) = false];
+  // The fault was executed: its tasks lose their emission, a bounded number per
+  // block, and its claims are paid.
+  bool executed = 10;
+  // The fault was cancelled: its rows are removed, a bounded number per block.
+  bool cancelled = 11;
 }
 
 // GatewayFaultPayClaimState is what one GPU node asks for an accepted ticket it

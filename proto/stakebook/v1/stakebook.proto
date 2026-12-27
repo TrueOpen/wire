@@ -231,8 +231,14 @@ message GatewayPenaltyState {
   // Rows of GatewayPendingFault.
   uint32 pending_faults = 7;
   // Coins of the running penalty that are not paid out yet. They wait until each of
-  // its faults was executed or cancelled.
+  // its faults was executed or cancelled, or until distribute_by_height.
   shared.v1.Amount undistributed = 8 [(gogoproto.nullable) = false];
+  // Height the gateway was stopped at; zero while it may dispatch. An order whose
+  // earliest_submit_height is at most 10 blocks above it is still recorded.
+  uint64 stopped_since_height = 9;
+  // The faults executed by this height share undistributed, whatever is still
+  // pending; zero while there is nothing to pay out.
+  uint64 distribute_by_height = 10;
 }
 
 // GatewayPendingFault is one proven fault that is not executed yet (key
