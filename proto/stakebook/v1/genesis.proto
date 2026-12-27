@@ -44,4 +44,8 @@ message GenesisState {
   // Ascending by address and role, one row for each gateway and validator that
   // meets the operator threshold.
   repeated OperatorFloor operator_floors = 26 [(gogoproto.nullable) = false];
+  // Unix time in seconds since which the total real stake has been at or above
+  // stake_voting_activation_total. 0 while it is lower and once stake_voting_active is
+  // true.
+  uint64 stake_voting_since_time = 27;
 }

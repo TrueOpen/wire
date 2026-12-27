@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
+
+- `StakebookParamsV1.stake_voting_activation_days` (27) and
+  `GenesisState.stake_voting_since_time` (27): voting moves to real stake only after
+  the total has been at `stake_voting_activation_total` for this many days without a
+  break. While the total is lower again afterwards, a proposal also needs a yes from
+  more than half of the validators.
+
 ### More than half of the validators must agree (`stakebook.v1`)
 
 - `StakebookParamsV1.validator_votes_need_majority` (26) and
