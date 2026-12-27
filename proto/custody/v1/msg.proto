@@ -184,6 +184,30 @@ message MsgCustodyReviewPenaltiesResponse {
   CustodyProposalStatus status = 2;
 }
 
+// MsgCustodyExpediteUpgrade proposes to let one operation in the timelock run
+// without the rest of its wait. The approval that reaches the threshold makes it
+// due in the same block. It fails unless the operation is still queued and
+// contains nothing but one cosmos.upgrade.v1beta1.MsgSoftwareUpgrade, and unless
+// the account is the timelock's canceller_address. An operation enters the timelock
+// only when a governance proposal has passed, and its id is never used again.
+message MsgCustodyExpediteUpgrade {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyExpediteUpgrade";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 operation_id = 3;
+  // Public reason, 1-256 bytes.
+  string reason = 4;
+}
+
+// MsgCustodyExpediteUpgradeResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyExpediteUpgradeResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
 // MsgCustodySetMembers proposes the complete new member list and threshold. Once
 // executed, every other open proposal of the account is void.
 message MsgCustodySetMembers {

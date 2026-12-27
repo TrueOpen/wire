@@ -456,6 +456,50 @@
       "signing_digest": "e7bc2423c8c7cbf8370f8e06861702dd3a58ae976f08fe27ec2d5c758db0f0d1"
     },
     {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyExpediteUpgrade\",\"value\":{\"custody_id\":\"2\",\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"operation_id\":\"7\",\"reason\":\"stops a running fault\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyExpediteUpgrade msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyExpediteUpgrade(TypeValue value,string type)TypeValue(string reason,string operation_id,string member_address,string custody_id)",
+      "hash_struct": "307cc0c9cc68a835efce19f47599a9391777de140ecb011eaaf2abf25f24721e",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyExpediteUpgrade",
+          "value": {
+            "custody_id": "2",
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "operation_id": "7",
+            "reason": "stops a running fault"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/custody.v1.MsgCustodyExpediteUpgrade",
+      "name": "expedite_upgrade",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "cee639aaa03ec5c21fa366feeaa26446ea6927d3bc249b2963f3c1481b062639",
+      "signature_65": "0d2da5761e5420daafae4df20026f3b5d2594566c97645c434d2fd4bd1c0d9d8541adbc4c59485d8d52f5c1ecf892f783f18a719f521c0378752342ccc71ffcd1b",
+      "signing_digest": "8285f6c982235dd66a17a5b6e8eed8f9627e73950f053b12a00a82a5d1ef0b88"
+    },
+    {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodySetMembers\",\"value\":{\"custody_id\":\"2\",\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"member_addresses\":[\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"trueopen1xvenxvenxvenxvenxvenxvenxvenxven7n5qcc\"],\"threshold\":2}}],\"sequence\":\"9\"}",
       "domain": {
         "chain_id": "424242",

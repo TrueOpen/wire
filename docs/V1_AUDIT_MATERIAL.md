@@ -63,12 +63,46 @@ Task Builder that holds the locked object: the submitter's Task Builder of the
 `MsgBatchAttestMaterialReceipts` item that locked it, or the
 `builder_operator_address` of the self-rescued `SignedMaterialReceiptV1`. A
 later lock (the re-upload) replaces it; a NOOP replay leaves it. Verifiers
-send `AuditDownloadRequestV1` to this Task Builder only (its ingress from the
+send `AuditDownloadRequestV1` to this Task Builder first (its ingress from the
 Hub's service descriptor), and only this Task Builder may submit
-`MsgResolveMaterialDispute` for the task. A Task Builder that does not hold the
-object refuses a download with `FAILED_PRECONDITION` naming the holder rather
+`MsgResolveMaterialDispute` for the task. A Task Builder that neither holds the
+object nor keeps a copy of it (below) refuses a download with `FAILED_PRECONDITION` naming the holder rather
 than ruling it unavailable. An empty value (a lock written before the field
 existed) takes no ruling at all: the task runs out its windows.
+
+### Copies
+
+The other selected Task Builders of the task may keep a copy, so that the task
+can be verified while the holder is unreachable. Copies are transport only and
+change nothing on chain.
+
+- A copy is exactly the object of `bundle_hash`, `size_bytes` and
+  `key_fingerprint` in `MaterialLockState`; whoever receives one checks all
+  three, so it needs no trust in its source.
+- A Verifier that gets nothing from the holder MAY send the same
+  `AuditDownloadRequestV1` to the task's other selected Task Builders. It
+  reports the material unusable only when none of them serves it. Bytes from a
+  copy that do not match the lock say nothing about the locked object: they are
+  that source's failure, never a report about the material.
+- A Task Builder obtains a copy with `AuditReplicaService.FetchAuditReplica`
+  (`nexus/v1/audit_replica.proto`), or from the Worker: `IssueAuditUploadTicket`
+  MAY accept a locked bundle, and the confirmation then answers with neither
+  `receipt` nor `failed_check_item`. `ALREADY_EXISTS` means the Task Builder has
+  the bundle, `FAILED_PRECONDITION` that it takes no copies.
+- The audit key opens the order's plaintext. A source hands it only to a
+  selected Task Builder of the task whose current ACTIVE service key signed the
+  request, sealed to that registered key (`auditmaterial.SealKeyForBuilder`),
+  and neither side logs it. Once Task Builders have attestation records, a source
+  also requires a valid record for that key.
+
+The sealed key is `0x01 || ephemeral public key (33, compressed) ||
+AES-256-GCM(key || iv)` (94 bytes). With `d = SHA-256` over the fields domain
+`TRUEOPEN_C4_SEALED_AUDIT_KEY_V1`, chain id, task id, bundle hash, source
+operator, recipient operator, ephemeral and recipient public key, each prefixed
+by its length as a big-endian uint64: the AES key is `HKDF-SHA256(ikm = x
+coordinate of the secp256k1 ECDH point, salt = domain, info = d)`, the nonce is
+zero (the key is used once) and `d` is the additional data. The test
+`auditmaterial/sealed_key_test.go` pins a vector.
 
 ## Reporting the material unusable
 
@@ -112,6 +146,46 @@ A Verifier that cannot use the locked material reports it with
   before it) are counted
   (`EventV1HolderDisputeCounted`, query `V1MaterialHolderStats`). Without a
   `holder_builder` no ruling is accepted.
+
+## The Worker's commitment (`material_lock_rule` 1)
+
+Everything above describes `material_lock_rule` 0, the rule of v0.7.0. Under
+rule 1 the following replaces it where they differ.
+
+- The Worker signs one `WorkerMaterialCommitmentV1` per task
+  (`TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`): bundle hash, size and key fingerprint.
+  It names no Task Builder. It hands it to a Task Builder with
+  `SubmitMaterialCommitment` before `ConfirmAuditMaterialUpload`.
+- A `MsgBatchAttestMaterialReceipts` item carries the commitment's nonce and
+  signature. The first valid one fixes the task's only bundle hash; another hash
+  is refused. A further selected Task Builder with the same bundle is added to
+  `MaterialLockState.holder_builders`; the verify window does not restart.
+- `MsgRegisterAuditMaterial`: the Worker registers its bundle itself while none
+  is locked. A registered task never concludes `WORKER_MATERIAL_EXPIRED`, and a
+  registration in the late window ends the late window's effects at once.
+- A bundle is judged against its commitment. Bytes, size or key that differ from
+  it are the source's: the Verifier tries the next source and does not report
+  `WORKER_EVIDENCE_INVALID`. Bytes that match it but fail checks 1-4 are the
+  Worker's.
+- There is no re-upload.
+
+### Sources
+
+A Verifier fetches the bundle from the recorded holders. The sources open, at
+most once per task, when the bundle is registered without a holder, a holder
+states it cannot serve it, a seat that reported `BUILDER_UNAVAILABLE` still has
+no commitment after `material_no_progress_blocks` or at the end of its commit
+window, or a reference Verifier reports it unavailable. From then on
+(`sources_open_height`) the Verifiers may also fetch it from the Worker, at the
+`SERVICE_ENDPOINT_KIND_WORKER_MATERIAL` endpoint of its service descriptor
+(`cortex.v1.WorkerMaterialService`), over a connection pinned to the
+descriptor's `tls_pubkey_hash`. Seats without a commitment get a fresh commit
+window; accepted commitments stay.
+
+### Conclusion `MATERIAL_UNAVAILABLE`
+
+The user is refunded in full, the Worker is neither paid nor penalised, and no
+verification fee is paid. `TaskAuditMetaState.unavailable_reason` says why.
 
 ## Step-sampled recompute (V1 panel)
 
@@ -250,8 +324,12 @@ response.
 ## Signed messages
 
 `task.v1.SignedMaterialReceiptV1` (`TRUEOPEN_SIGNED_MATERIAL_RECEIPT_V1`) and the
-four requests `nexus.v1.AuditUploadTicketRequestV1`,
+requests `nexus.v1.AuditUploadTicketRequestV1`,
 `nexus.v1.AuditUploadConfirmRequestV1`, `nexus.v1.AuditDownloadRequestV1`,
-`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`) are signed over
+`nexus.v1.AuditReplicaRequestV1`,
+`cortex.v1.FetchAuditKeyRequestV1` (`TRUEOPEN_C4_*_REQUEST_V1`), and
+`task.v1.WorkerMaterialCommitmentV1` (`TRUEOPEN_V1_MATERIAL_COMMITMENT_V1`) and
+`cortex.v1.FetchWorkerMaterialRequestV1` (`TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1`),
+are signed over
 the canonical projection of every field but the signature, in field-number
 order (`dispatch.SigningDigest`).
