@@ -56,6 +56,10 @@ message MsgRecordDispatchResponse {
 //   - the BuilderSet is the one the order names, which need not be current;
 //   - the Task Builder's present state does not refuse it. accept_height must
 //     be outside every retained lapse of its standing, see GatewayStandingState.
+//
+// The Worker may send it at any height up to that one. When the accept had
+// already expired, unsubmitted_gateway_share_rule decides the gateway share.
+//
 // The transaction fails, with the DispatchRejectCodeV1 name in the error, where
 // an entry of MsgRecordDispatch would be answered REJECTED. An entry already
 // recorded answers NOOP.

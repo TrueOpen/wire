@@ -314,6 +314,13 @@ Recording by the Worker (`MsgRecordOwnDispatch`):
   a stream whose request carried `Trueopen-Dispatch-Record-Notice: 1`, and
   announces with the same response header that it will. The bytes are the ones it
   submits; after a reconnect it sends them again unchanged.
+- When to sign `accept_height`. The Worker sets it only once the response of the
+  stream the accept goes out on has carried `Trueopen-Dispatch-Record-Notice: 1`.
+  Until it has read that response header it treats the Builder as one without
+  support, also for an accept queued before the stream was bound: it leaves
+  `accept_height` unset and delivers nothing before the order is recorded. A
+  Builder pinned to an earlier contract does not know the field, and an accept
+  that carries it fails its signature check there.
 - Before it starts, the Worker checks the whole record: every signature, the
   ticket hash, that it is the winner, the rounds, `bound_change_height` and the
   sticky fields, that `max(earliest_submit_height, bound_change_height)` is not
@@ -327,7 +334,11 @@ Recording by the Worker (`MsgRecordOwnDispatch`):
   the BuilderSet in force, had no active service key, or had a compensation
   account below `builder_compensation_account_min_balance`
   (`GatewayStandingState`, `QueryGatewayStanding`). `accept_height` must be
-  outside all of them. A Worker reads the same before it accepts.
+  outside all of them. A Worker reads the same before it accepts. The chain
+  starts to keep them when `worker_record_window_blocks` is first set and does not
+  stop when governance clears it, because a Session keeps the value it was created
+  with. The balance is compared with the parameters in force. A Builder without a
+  row is refused; the Worker then waits for the record before it delivers.
 - After it has confirmed, a Builder offers the order to another Worker only when
   the first can no longer record it: the last height above has passed, the Session
   is bound to another Builder, the order was cancelled or its sequence is used.

@@ -323,8 +323,10 @@ message GatewayLapseV1 {
 
 // GatewayStandingState records the heights at which a gateway could not record
 // orders (key builder_address). It is kept at the end of each block, for the
-// members of the BuilderSet and for the gateways that already have a row, while
-// worker_record_window_blocks is set. An order recorded with
+// members of the BuilderSet and for the gateways that already have a row. That
+// starts when worker_record_window_blocks is first set and does not stop when it
+// is cleared: a Session keeps the value it was created with. The balance is
+// compared with the parameters in force. An order recorded with
 // MsgRecordOwnDispatch needs an accept_height in no lapse, that is outside
 // from_height <= accept_height < until_height, and not below since_height.
 message GatewayStandingState {
