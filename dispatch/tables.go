@@ -246,6 +246,11 @@ var protoTables = map[string]messageSpec{
 		6: {name: "stream_nonce", kind: kindBytes},
 		7: {name: "service_signature", kind: kindBytes},
 	},
+	"nexus.v1.DispatchRecordNoticeV1": {
+		1: {name: "record", kind: kindMessage, message: "task.v1.DispatchRecordV1"},
+		2: {name: "dispatch_basis", kind: kindMessage, message: "task.v1.DispatchBasisV1", optional: true},
+		3: {name: "input_tokens_attestation", kind: kindMessage, message: "task.v1.OrderInputTokensAttestationV1", optional: true},
+	},
 	"nexus.v1.DispatchStreamFrameV1": {
 		1:  {name: "stream_nonce", kind: kindBytes},
 		2:  {name: "cursor", kind: kindVarint},
@@ -265,6 +270,7 @@ var protoTables = map[string]messageSpec{
 		16: {name: "verify_result_submitted", kind: kindMessage, message: "nexus.v1.VerifyResultSubmittedNoticeV1", oneof: 1},
 		17: {name: "ack", kind: kindMessage, message: "nexus.v1.StreamAckV1", oneof: 1},
 		18: {name: "keepalive", kind: kindMessage, message: "nexus.v1.StreamKeepaliveV1", oneof: 1},
+		23: {name: "dispatch_record", kind: kindMessage, message: "nexus.v1.DispatchRecordNoticeV1", oneof: 1},
 	},
 	"nexus.v1.HandraiseRootNoticeV1": {
 		1: {name: "root", kind: kindMessage, message: "task.v1.SignedHandraiseRootV1"},
@@ -388,6 +394,20 @@ var protoTables = map[string]messageSpec{
 		2: {name: "record", kind: kindMessage, message: "task.v1.DispatchRecordV1"},
 		3: {name: "winner_ticket", kind: kindMessage, message: "task.v1.DispatchTicketV1"},
 		4: {name: "accept", kind: kindMessage, message: "task.v1.DispatchAcceptV1"},
+	},
+	"task.v1.DispatchBasisV1": {
+		1: {name: "order_digest", kind: kindBytes, hash: true},
+		2: {name: "kind", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true}},
+		3: {name: "anchor_task_id", kind: kindBytes, hash: true},
+	},
+	"task.v1.OrderInputTokensAttestationV1": {
+		1: {name: "schema_version", kind: kindVarint, bits: 32},
+		2: {name: "chain_id", kind: kindString},
+		3: {name: "order_digest", kind: kindBytes, hash: true},
+		4: {name: "input_token_count", kind: kindVarint},
+		5: {name: "signature_scheme", kind: kindString},
+		6: {name: "user_signature", kind: kindBytes},
+		7: {name: "signature_chain_id", kind: kindVarint},
 	},
 	"task.v1.DispatchProfileV1": {
 		1: {name: "model_id", kind: kindBytes, hash: true},

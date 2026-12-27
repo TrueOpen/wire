@@ -306,6 +306,34 @@ record_deadline_blocks`, and only Task Builders record it. With both positive:
   Session with both parameters zero an accept that carries it is rejected.
 - The sum of the two parameters is at most `record_deadline_blocks`.
 
+Recording by the Worker (`MsgRecordOwnDispatch`):
+
+- Confirmation. A Builder that takes an accept sends the winner the signed
+  `DispatchRecordV1` it submits, as `DispatchStreamFrameV1.dispatch_record`, as
+  soon as it has stored it and before it waits for the chain. It sends it only on
+  a stream whose request carried `Trueopen-Dispatch-Record-Notice: 1`, and
+  announces with the same response header that it will. The bytes are the ones it
+  submits; after a reconnect it sends them again unchanged.
+- Before it starts, the Worker checks the whole record: every signature, the
+  ticket hash, that it is the winner, the rounds, `bound_change_height` and the
+  sticky fields, that `max(earliest_submit_height, bound_change_height)` is not
+  above the height it reads, and that the signing key was active there. A record
+  that fails is no confirmation.
+- BuilderSet. The chain takes the retained BuilderSet the order names, checked
+  against `builder_set_hash`, whether or not it is still in force. The recording
+  Builder must be a member of it.
+- Standing. What the Builder is at the recording height does not refuse the
+  Worker. The chain keeps, per Builder, the heights at whose end it was outside
+  the BuilderSet in force, had no active service key, or had a compensation
+  account below `builder_compensation_account_min_balance`
+  (`GatewayStandingState`, `QueryGatewayStanding`). `accept_height` must be
+  outside all of them. A Worker reads the same before it accepts.
+- After it has confirmed, a Builder offers the order to another Worker only when
+  the first can no longer record it: the last height above has passed, the Session
+  is bound to another Builder, the order was cancelled or its sequence is used.
+- A `CONFLICT` answer whose stored record has the Worker's own ticket hash and
+  names it the winner means the order is recorded.
+
 `accept_height` is framed in the signing projection after
 `service_authorization_nonce`, and only when it is set. An encoded zero is
 rejected. Neither party states the expiry itself: it follows from the parameter.
