@@ -349,9 +349,13 @@ message ProposalVoteState {
   // Pass rule of the tier, frozen when voting starts. A parameter change during
   // the voting does not apply to this proposal.
   VoteTierParams tier_params = 10 [(gogoproto.nullable) = false];
+  // StakebookParamsV1.validator_votes_need_majority, frozen together with
+  // tier_params. Always false with stake_voting.
+  bool validator_majority = 11;
 }
 
-// ProposalValidatorVoteState is the delegated power one validator does not vote
+// ProposalValidatorVoteState exists for every validator that voted on the proposal
+// or lost delegated power on it. It is the delegated power one validator does not vote
 // with on one proposal, because the delegators vote themselves (key (proposal_id,
 // validator_address)). Each such delegator adds its power at the proposal's
 // snapshot, computed from its shares (VotingCheckpoint), once, whatever it delegates later and however often it

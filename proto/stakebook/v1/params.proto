@@ -81,6 +81,10 @@ message StakebookParamsV1 {
   // Whether bootstrap funds a slash froze leave their role's cap. False: they
   // keep taking a part of it, so slashed funds cannot be allocated again.
   bool frozen_releases_role_cap = 25;
+  // While equal validator votes decide, a proposal also needs a yes from more than
+  // half of the validators that can vote when it is tallied. It has no effect once
+  // stake voting is active.
+  bool validator_votes_need_majority = 26;
 }
 
 // StakebookParamsMetaState is written atomically with StakebookParamsV1.
