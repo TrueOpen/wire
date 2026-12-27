@@ -15,6 +15,8 @@
   proven gateway fault can lead to a penalty, from a height per kind of fault. New
   `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
   `MsgResolveGatewayPenalty` and the `GatewayPendingFaults` query.
+- `DISPATCH_REJECT_CODE_V1_GATEWAY_STOPPED` (47): the record of an order from after a
+  penalty stopped the gateway. `dispatch.ChallengeID` takes challenge kind 6.
 - `task/v1/penalty.proto`: `MsgChallengeDispatchInputMismatch` (challenge kind 6),
   `MsgClaimGatewayFaultPay`, and the state that takes the emission of an order back.
 - `TaskFeeParamsV1.quota_retry_interval_blocks` (16),
