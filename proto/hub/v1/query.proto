@@ -4,6 +4,7 @@ package hub.v1;
 
 import "google/api/annotations.proto";
 import "hub/v1/dispatch.proto";
+import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/query_bridge.proto";
 import "hub/v1/query_registry.proto";
 import "hub/v1/query_rewards.proto";
@@ -212,6 +213,15 @@ service Query {
   // BuilderCompensationAccount executes the BuilderCompensationAccount operation.
   rpc BuilderCompensationAccount(QueryBuilderCompensationAccountRequest) returns (QueryBuilderCompensationAccountResponse) {
     option (google.api.http).get = "/TrueOpen/trueopenhub/v1/builder_compensation/{builder_address}";
+  }
+
+  // TxPolicy returns the rules on transaction fees in force.
+  rpc TxPolicy(QueryTxPolicyRequest) returns (QueryTxPolicyResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/tx_policy";
+  }
+  // ProtocolQuota returns what is left of an account's fee-free gas allowance.
+  rpc ProtocolQuota(QueryProtocolQuotaRequest) returns (QueryProtocolQuotaResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/protocol_quota/{holder_address}/{bucket_kind}";
   }
 }
 

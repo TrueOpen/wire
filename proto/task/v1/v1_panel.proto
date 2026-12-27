@@ -165,6 +165,10 @@ message V1JudgeSnapshotV1 {
   repeated uint32 step_pass_max_fp_1e6 = 6;
   repeated uint32 step_hard_reject_min_fp_1e6 = 7;
   uint64 tol_verified_billing_units = 8;
+  // Version of the bundle checks the task is judged under; zero on a task
+  // sampled before the version was recorded. A Verifier whose program does not
+  // implement it reports CHECK_VERSION_UNSUPPORTED.
+  uint32 material_check_version = 9;
 }
 
 // V1PanelVoteState is one Verifier's seat on one panel (key (task_id,

@@ -288,6 +288,28 @@ larger of the old-material proof interval and 7201 blocks, covering every
 admitted expiry, including a late takeover. Recording
 still requires the actual height not to exceed the signed expiry.
 
+`accept_expiry_blocks` and `worker_record_window_blocks` bound how long an accept
+is good for. The Session freezes both. With both zero an accept is good until the
+record deadline, `max(earliest_submit_height, bound_change_height) +
+record_deadline_blocks`, and only Task Builders record it. With both positive:
+
+- The Worker signs `accept_height`, the committed height it read. The accept
+  expires at `min(accept_height + accept_expiry_blocks, record deadline)`. The
+  Task Builder records it no later than that height.
+- After that height and up to `min(accept expiry + worker_record_window_blocks,
+  record deadline, order_expire_height)`, the accepted Worker may record the order
+  itself.
+- An accept without `accept_height` in such a Session is still recorded by the
+  Task Builder until the record deadline, as before, so an earlier Worker loses
+  nothing. The Worker cannot record it itself.
+- `accept_height` may not exceed the height of the block that records it. In a
+  Session with both parameters zero an accept that carries it is rejected.
+- The sum of the two parameters is at most `record_deadline_blocks`.
+
+`accept_height` is framed in the signing projection after
+`service_authorization_nonce`, and only when it is set. An encoded zero is
+rejected. Neither party states the expiry itself: it follows from the parameter.
+
 `ProtocolRotationWindowHardLimitsV1` freezes record/claim/rebuttal/challenge/
 response maxima at 600/7200/1800/7200/1800 blocks. The complete proof interval
 is 9601 blocks. At a nominal 0.5-second block these allow five-minute recording,
