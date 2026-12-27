@@ -284,19 +284,21 @@ message DayModelFlow {
   uint32 utilization_bps = 19;
 }
 
-// NodeWeightShare is the largest share of a model's pool weight a node had in any
-// read of the pool on a day (key (day, model_id, profile_version, worker_address)).
-// The concentration limit reads it.
+// NodeWeightShare is the largest share of the stake that counts for a model a node
+// had in any read of the pool on a day (key (day, worker_address, model_id,
+// profile_version)). The concentration limit reads it, divided by the number of
+// models the node has a row for in the days it looks at.
 message NodeWeightShare {
   uint64 day = 1;
   bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint32 profile_version = 3;
   string worker_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // Parts per billion, in [1, 1000000000].
+  // Parts per billion, times the number of models the node served at that read.
+  // Positive.
   uint64 share_ppb = 5;
 }
 
-// DayModelPoolWeight is the pool weight of a model at the last read of a day (key
+// DayModelPoolWeight is the stake that counts for a model at the last read of a day (key
 // (day, model_id, profile_version)). The row tells that the pool was read.
 message DayModelPoolWeight {
   uint64 day = 1;
