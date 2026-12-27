@@ -3824,6 +3824,57 @@
     },
     {
       "contract_section": "V1 audit material (C4) signing projections",
+      "digest_hex": "640c5b304ccf67747c9d5fd3adb5b3e017cacef5c01e3b18a92ae35701f4fe52",
+      "domain": "TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-phase1-vector-1"
+        },
+        {
+          "hex": "14bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf",
+          "name": "task_id",
+          "type": "bytes"
+        },
+        {
+          "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+          "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+          "name": "builder_operator_address",
+          "type": "address"
+        },
+        {
+          "bech32": "trueopen1zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3rsxm9a",
+          "hex": "1111111111111111111111111111111111111111",
+          "name": "source_operator_address",
+          "type": "address"
+        },
+        {
+          "name": "issued_unix_ms",
+          "type": "uint64",
+          "value": 1765700000000
+        },
+        {
+          "name": "service_authorization_nonce",
+          "type": "uint64",
+          "value": 1
+        }
+      ],
+      "message_name": "nexus.v1.AuditReplicaRequestV1",
+      "name": "nexus_v1_auditreplicarequestv1",
+      "preimage_hex": "000000000000001e545255454f50454e5f43345f5245504c4943415f524551554553545f56310000000000000004000000010000000000000018747275656f70656e2d7068617365312d766563746f722d31000000000000002014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf00000000000000141a642f0e3c3af545e7acbd38b07251b3990914f10000000000000014111111111111111111111111111111111111111100000000000000080000019b1bebd90000000000000000080000000000000001",
+      "protobuf_hex": "08011218747275656f70656e2d7068617365312d766563746f722d311a2014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf222f747275656f70656e3172666a7a3772337538743635746561766835757471756a336b7776736a39383370336a636c7a2a2f747275656f70656e317a7967337a7967337a7967337a7967337a7967337a7967337a7967337a7967337273786d39613080b2afdfb133380142404b0c3c8a6e8f76696c6912c268e2c683450c5d20eb2d48b7c06ad4f0456173140d7345f235a2eb57e5fc1c1acbb2bdc0d6d96c266a7195fa3cd6341a11058481",
+      "public_key_hex": "031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+      "signature_field": "service_signature",
+      "signature_hex": "4b0c3c8a6e8f76696c6912c268e2c683450c5d20eb2d48b7c06ad4f0456173140d7345f235a2eb57e5fc1c1acbb2bdc0d6d96c266a7195fa3cd6341a11058481"
+    },
+    {
+      "contract_section": "V1 audit material (C4) signing projections",
       "digest_hex": "4491b13c6b9731cacdc6aa8bb09c6e08b99dce128803dc69ccaf77971a0b38a0",
       "domain": "TRUEOPEN_C4_FETCH_KEY_REQUEST_V1",
       "fields": [
