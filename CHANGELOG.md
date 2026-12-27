@@ -10,7 +10,8 @@
   `SETTLEMENT_ITEM_KIND_V1_SECURITY_FUND` (14). The plan frames its field only
   when it is true, so no existing settlement_plan_hash changes.
 - `DayDispatchFlow.gateway_amount` (9, `emission.v1`): such an order earns the
-  gateway no emission.
+  gateway no emission. Empty in a row written before the field existed, where it
+  means `amount`; `"0"` is a real zero.
 
 ### Receipts submitted by the Worker (`task.v1`)
 
