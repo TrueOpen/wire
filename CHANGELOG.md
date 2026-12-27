@@ -87,17 +87,6 @@
   Zero keeps the earlier walk. It is framed in the params hash only when set, so
   no existing params hash changes.
 
-### Where the gateway share went (`task.v1`)
-
-- `TaskAuditMetaState.gateway_share_rule` (42),
-  `SettlementPlanV1.gateway_fee_to_security_fund` (43),
-  `TaskSettlementState.gateway_fee_to_security_fund` (56) and
-  `SETTLEMENT_ITEM_KIND_V1_SECURITY_FUND` (14). The plan frames its field only
-  when it is true, so no existing settlement_plan_hash changes.
-- `DayDispatchFlow.gateway_amount` (9, `emission.v1`): such an order earns the
-  gateway no emission. Empty in a row written before the field existed, where it
-  means `amount`; `"0"` is a real zero.
-
 ### Receipts submitted by the Worker (`task.v1`)
 
 - `VerificationParamsV1.receipt_worker_window_blocks` (230) and
