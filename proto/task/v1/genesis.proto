@@ -155,6 +155,8 @@ message GenesisState {
   V1WiringGenesisState v1_wiring = 120;
   // Fee rule 5. Unset on a chain that never used it.
   FeeRule5GenesisState fee_rule_5 = 121;
+  // Empty unless worker_record_window_blocks was ever set.
+  repeated GatewayStandingState gateway_standings = 122 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

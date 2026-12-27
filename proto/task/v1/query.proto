@@ -282,6 +282,12 @@ service Query {
   rpc V1TaskBillingInputs(QueryV1TaskBillingInputsRequest) returns (QueryV1TaskBillingInputsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/v1_billing_inputs";
   }
+
+  // GatewayStanding returns the heights at which a gateway could not record
+  // orders. NotFound when the chain keeps no row for it.
+  rpc GatewayStanding(QueryGatewayStandingRequest) returns (QueryGatewayStandingResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/gateway_standing/{builder_address}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or
