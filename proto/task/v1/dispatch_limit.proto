@@ -1,0 +1,40 @@
+syntax = "proto3";
+package task.v1;
+
+import "gogoproto/gogo.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// DispatchLimitTermsState holds what numbers the settlement periods, as it was set
+// at height. A row is added when one of the values changes. The rows ascend by
+// height and their number is bounded. In the block of a change both the earlier
+// and the new terms count as in force.
+message DispatchLimitTermsState {
+  uint64 height = 1;
+  // 0 when no settlement period, and so no order quota, was set.
+  uint64 batch_settlement_period_blocks = 2;
+  // Periods are numbered by SettlementPeriodBaseState rather than by
+  // height / batch_settlement_period_blocks.
+  bool scheduled = 3;
+  uint64 pause_propagation_grace_blocks = 4;
+}
+
+// ModelEnvPauseHistoryState keeps the pauses of new dispatch for a (model,
+// environment class) pair that ended lately. The current one is in
+// ModelEnvVerifyBacklogState.
+message ModelEnvPauseHistoryState {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 2;
+  // Ascending by end_height, and bounded in number.
+  repeated ModelEnvPauseSpanState pauses = 3 [(gogoproto.nullable) = false];
+}
+
+// ModelEnvPauseSpanState is one pause of a pair.
+message ModelEnvPauseSpanState {
+  uint64 start_height = 1;
+  // Height the pause ended at, itself included.
+  uint64 end_height = 2;
+  // 1 = reference backlog, 2 = no reference Verifier covers the pair.
+  uint32 reason = 3;
+}

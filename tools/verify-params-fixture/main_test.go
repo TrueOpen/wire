@@ -104,3 +104,40 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionalHubFieldIsFramedWithItsNumber(t *testing.T) {
+	message := protoimage.Message{Name: "HubParamsV2", Field: []protoimage.Field{
+		{Name: "schema_version", Number: 1, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT32"},
+		{Name: "worker_limit_history_start_height", Number: 20, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"},
+	}}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "hub.v1", MessageType: []protoimage.Message{message}}}})
+	pair := func(number, value string) *fixtureField {
+		return &fixtureField{Name: "worker_limit_history_start_height", Type: "frame", Fields: []fixtureField{
+			{Name: "field_number", Type: "uint32", Value: json.RawMessage(number)},
+			{Name: "value", Type: "uint64", Value: json.RawMessage(value)},
+		}}
+	}
+	for _, tc := range []struct {
+		name    string
+		version string
+		field   *fixtureField
+		valid   bool
+	}{
+		{"unset", "4", nil, true},
+		{"set", "4", pair("20", "7"), true},
+		{"another_number", "4", pair("21", "7"), false},
+		{"zero", "4", pair("20", "0"), false},
+		{"bare_value", "4", &fixtureField{Name: "worker_limit_history_start_height", Type: "uint64", Value: json.RawMessage("7")}, false},
+		{"schema_3", "3", pair("20", "7"), false},
+	} {
+		got := []fixtureField{{Name: "schema_version", Type: "uint32", Value: json.RawMessage(tc.version)}}
+		if tc.field != nil {
+			got = append(got, *tc.field)
+		}
+		var problems []string
+		compare(index, ".hub.v1.HubParamsV2", got, "hub", rootVersions{}, &problems)
+		if (len(problems) == 0) != tc.valid {
+			t.Errorf("%s: problems %v", tc.name, problems)
+		}
+	}
+}

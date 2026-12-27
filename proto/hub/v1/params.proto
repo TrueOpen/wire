@@ -48,6 +48,14 @@ message HubParamsV2 {
   // 3600 to 2592000. Intended genesis value 432000 (5 days). It must be zero when
   // schema_version is below 4, and is framed in params_hash from version 4 on.
   uint64 max_end_block_step_failure_seconds = 19;
+  // First height from which the chain keeps WorkerLimitHistoryState,
+  // WorkerLimitTermsState and their Task counterparts. Zero keeps none of them.
+  //
+  // It must be zero when schema_version is below 4. Unlike fields 18 and 19 it is
+  // framed in params_hash only when it is not zero, and then as a frame of two
+  // values: the field number 20 as uint32, and the height as uint64. A body that
+  // leaves it unset keeps its commitment.
+  uint64 worker_limit_history_start_height = 20;
 }
 
 // EconomicsParamsV1 groups the Hub side of the TO1 economic model.

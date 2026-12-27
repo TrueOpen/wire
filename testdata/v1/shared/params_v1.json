@@ -16,7 +16,8 @@
     "ServiceParamsV1 field 29 worker_bond_order_value_multiple is framed for every body, so this addition changes the TRUEOPEN_HUB_PARAMS_V2 commitment. 400 is the design value the v0.6.9-worker-bond-multiple upgrade writes; zero leaves the rule off.",
     "TaskFeeParamsV1 fields 10-15 are framed only when the body's own fee_rule_version is 5. task_params_v1_fee_rule_5 is such a body with schema_version 2; the fee rule 2 and fee rule 3 vectors keep their published commitments. HubParamsV2 fields 18-19 (economics, max_end_block_step_failure_seconds) are framed only when schema_version is 4 or higher: hub_params_v2 keeps its commitment and hub_params_v2_economics is a schema_version 4 body, which also frames ServiceParamsV1 fields 30-32. The values are conformance examples, not network defaults.",
     "DispatchParamsV1 fields 24-25 (accept_expiry_blocks, worker_record_window_blocks) are framed only when at least one of them is set, so no earlier body changes its commitment. task_params_v1_accept_window is the task_params_v1_fee_rule_5 body with both set. The values are conformance examples, not network defaults.",
-    "DispatchParamsV1 field 31 (full_walk_height) is framed only when it is set, so no earlier body changes its commitment. task_params_v1_full_walk is the task_params_v1_fee_rule_5 body with it set. The value is a conformance example, not a network default."
+    "DispatchParamsV1 field 31 (full_walk_height) is framed only when it is set, so no earlier body changes its commitment. task_params_v1_full_walk is the task_params_v1_fee_rule_5 body with it set. The value is a conformance example, not a network default.",
+    "HubParamsV2 field 20 (worker_limit_history_start_height) is framed only when it is not zero, as a frame of its field number (uint32) and its value (uint64), so no earlier body changes its commitment. hub_params_v2_worker_limit_history is the hub_params_v2_economics body with it set. The value is a conformance example, not a network default."
   ],
   "schema": "trueopen-params-domains-v1",
   "source": "Hub and Task parameter commitment wire contract",
@@ -2550,6 +2551,1326 @@
           "bit": 0,
           "byte": 0,
           "digest_hex": "c7ae9b7a45bc683e68fa0f39b166f38c8059ff024adfe2c6aa6a718a6cc03a1a",
+          "field": 2,
+          "name": "params_frame_first_byte"
+        }
+      ]
+    },
+    {
+      "chain_id": "trueopen-hub-params-v2-vector-1",
+      "contract_section": "Public wire fixture testdata/v1/shared/params_v1.json",
+      "digest_hex": "27409529d354b7c92128b49af2b7f9b94fc6eca4618837a90ae7fa9e9aaa3ff2",
+      "domain": "TRUEOPEN_HUB_PARAMS_V2",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-hub-params-v2-vector-1"
+        },
+        {
+          "name": "params_version",
+          "type": "uint64",
+          "value": 7
+        },
+        {
+          "fields": [
+            {
+              "name": "schema_version",
+              "type": "uint32",
+              "value": 4
+            },
+            {
+              "fields": [
+                {
+                  "name": "epoch_length_blocks",
+                  "type": "uint64",
+                  "value": 60480000
+                },
+                {
+                  "name": "delta_w_blocks",
+                  "type": "uint64",
+                  "value": 5
+                },
+                {
+                  "name": "delta_m_blocks",
+                  "type": "uint64",
+                  "value": 100
+                }
+              ],
+              "name": "epoch",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "support_window_epochs",
+                  "type": "uint32",
+                  "value": 2
+                },
+                {
+                  "name": "active_supporter_min_count",
+                  "type": "uint32",
+                  "value": 2
+                },
+                {
+                  "name": "active_support_stake_multiple",
+                  "type": "uint32",
+                  "value": 2
+                },
+                {
+                  "name": "active_support_stake_cap_multiplier",
+                  "type": "uint32",
+                  "value": 3
+                },
+                {
+                  "name": "max_supported_models_per_operator",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_daily_support_confirmations_per_batch",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_daily_support_items_per_batch",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_daily_support_batch_bytes",
+                  "type": "uint64",
+                  "value": 1048576
+                },
+                {
+                  "name": "daily_support_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "model_support_row_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "max_model_support_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "max_support_expiry_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "max_model_support_recheck_items_per_block",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_model_support_deactivate_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                }
+              ],
+              "name": "support",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "candidate_slot_hard_capacity",
+                  "type": "uint32",
+                  "value": 4096
+                },
+                {
+                  "name": "candidate_bitmap_segment_bytes",
+                  "type": "uint32",
+                  "value": 512
+                },
+                {
+                  "name": "candidate_pool_build_lead_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "max_candidate_pool_build_members_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_candidate_pool_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "candidate_pool_header_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "candidate_slot_binding_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "max_candidate_slot_binding_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "candidate_pool_query_default_limit",
+                  "type": "uint32",
+                  "value": 100
+                },
+                {
+                  "name": "candidate_pool_query_hard_limit",
+                  "type": "uint32",
+                  "value": 1000
+                }
+              ],
+              "name": "candidate_pool",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "service_unbonding_period_blocks",
+                  "type": "uint64",
+                  "value": 302400
+                },
+                {
+                  "name": "unbonding_slash_safety_margin_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "max_open_unbonding_entries_per_operator",
+                  "type": "uint32",
+                  "value": 16
+                },
+                {
+                  "name": "unbonding_receipt_retention_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "max_unbonding_receipt_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "jail_clear_normal_action_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "name": "tombstone_jail_count_threshold",
+                  "type": "uint32",
+                  "value": 3
+                },
+                {
+                  "name": "max_service_descriptor_endpoints",
+                  "type": "uint32",
+                  "value": 16
+                },
+                {
+                  "name": "max_service_descriptor_bytes",
+                  "type": "uint64",
+                  "value": 16384
+                },
+                {
+                  "name": "max_service_endpoint_uri_bytes",
+                  "type": "uint32",
+                  "value": 512
+                },
+                {
+                  "name": "max_service_endpoint_protocol_version_bytes",
+                  "type": "uint32",
+                  "value": 64
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000"
+                    }
+                  ],
+                  "name": "service_bond_min_initial",
+                  "type": "frame"
+                },
+                {
+                  "name": "max_service_material_expiry_blocks",
+                  "type": "uint64",
+                  "value": 604800
+                },
+                {
+                  "name": "max_unbonding_withdraw_items_per_tx",
+                  "type": "uint32",
+                  "value": 16
+                },
+                {
+                  "name": "max_unbonding_maturity_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "record_retention_blocks",
+                  "type": "uint64",
+                  "value": 604800
+                },
+                {
+                  "name": "max_role_fault_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "objective_forgery_slash_bps",
+                  "type": "uint32",
+                  "value": 300
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "15000"
+                    }
+                  ],
+                  "name": "min_task_liability",
+                  "type": "frame"
+                },
+                {
+                  "name": "max_service_bond_effective_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "task_liability_order_coverage_bps",
+                  "type": "uint32",
+                  "value": 10000
+                },
+                {
+                  "name": "min_stake_grace_period_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "worker_bond_floor_revenue_periods",
+                  "type": "uint32",
+                  "value": 7
+                },
+                {
+                  "name": "worker_quota_period_value_bps_of_bond",
+                  "type": "uint32",
+                  "value": 1428
+                },
+                {
+                  "bool": true,
+                  "name": "stop_dispatch_on_unbond_request",
+                  "type": "bool"
+                },
+                {
+                  "bool": true,
+                  "name": "unbond_requires_no_open_tasks",
+                  "type": "bool"
+                },
+                {
+                  "bool": true,
+                  "name": "min_validator_separation",
+                  "type": "bool"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 1
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "resource_tier",
+                          "type": "uint32",
+                          "value": 2
+                        },
+                        {
+                          "fields": [
+                            {
+                              "name": "atomic_units",
+                              "type": "string",
+                              "utf8": "1000000"
+                            }
+                          ],
+                          "name": "min_bond",
+                          "type": "frame"
+                        }
+                      ],
+                      "name": "element",
+                      "type": "frame"
+                    }
+                  ],
+                  "name": "worker_bond_floor_by_tier",
+                  "type": "frame"
+                },
+                {
+                  "name": "worker_bond_order_value_multiple",
+                  "type": "uint32",
+                  "value": 400
+                },
+                {
+                  "name": "enforce_third_party_validator_miner_sep",
+                  "bool": true,
+                  "type": "bool"
+                },
+                {
+                  "name": "verifier_pause_cooldown_blocks",
+                  "type": "uint64",
+                  "value": 600
+                },
+                {
+                  "name": "max_operators_per_entity",
+                  "type": "uint32",
+                  "value": 4
+                }
+              ],
+              "name": "service",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "builder_set_cap",
+                  "type": "uint32",
+                  "value": 15
+                },
+                {
+                  "name": "builder_set_update_lead_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "open_verify_builder_proposal_window_blocks",
+                  "type": "uint64",
+                  "value": 5
+                },
+                {
+                  "name": "settlement_builder_grace_blocks",
+                  "type": "uint64",
+                  "value": 2
+                },
+                {
+                  "name": "builder_set_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "builder_set_header_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "max_builder_set_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "builder_fault_retention_blocks",
+                  "type": "uint64",
+                  "value": 604800
+                },
+                {
+                  "name": "max_builder_fault_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_builder_set_id_bytes",
+                  "type": "uint32",
+                  "value": 128
+                }
+              ],
+              "name": "builder",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "max_order_value_histogram_buckets",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 4
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "1000000"
+                        }
+                      ],
+                      "name": "order_value_bucket_boundaries_0",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "5000000"
+                        }
+                      ],
+                      "name": "order_value_bucket_boundaries_1",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "10000000"
+                        }
+                      ],
+                      "name": "order_value_bucket_boundaries_2",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "50000000"
+                        }
+                      ],
+                      "name": "order_value_bucket_boundaries_3",
+                      "type": "frame"
+                    }
+                  ],
+                  "name": "order_value_bucket_boundaries",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1"
+                    }
+                  ],
+                  "name": "p30_bootstrap_order_value_floor",
+                  "type": "frame"
+                },
+                {
+                  "name": "min_epoch_sample",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "max_reward_epoch_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "reward_audit_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1"
+                    }
+                  ],
+                  "name": "min_claim_amount",
+                  "type": "frame"
+                }
+              ],
+              "name": "reward",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "freeze_risk_window_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "min_freeze_signal_failure_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "name": "freeze_signal_vote_window_blocks",
+                  "type": "uint64",
+                  "value": 100
+                },
+                {
+                  "name": "freeze_signal_detail_retention_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "freeze_signal_summary_retention_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "freeze_failure_index_retention_blocks",
+                  "type": "uint64",
+                  "value": 604800
+                },
+                {
+                  "name": "max_freeze_signal_schedule_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_freeze_signal_build_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_freeze_signal_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_freeze_failure_index_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_freeze_signal_build_items_per_tx",
+                  "type": "uint32",
+                  "value": 32
+                }
+              ],
+              "name": "freeze",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "governance_action_replay_window_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "max_treasury_spend_receipt_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000"
+                    }
+                  ],
+                  "name": "model_profile_registration_fee",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000"
+                    }
+                  ],
+                  "name": "profile_version_update_fee",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "treasury_spend_limit_per_proposal",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "treasury_spend_limit_per_epoch",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "treasury_spend_limit_per_recipient",
+                  "type": "frame"
+                }
+              ],
+              "name": "treasury",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "max_parameter_bucket_entries",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_parameter_bucket_update_bytes",
+                  "type": "uint64",
+                  "value": 1048576
+                },
+                {
+                  "name": "parameter_bucket_version_retention_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "max_parameter_bucket_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 32
+                }
+              ],
+              "name": "bucket",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "max_query_page_token_bytes",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_query_page_limit",
+                  "type": "uint32",
+                  "value": 1000
+                },
+                {
+                  "name": "max_query_response_bytes",
+                  "type": "uint64",
+                  "value": 4194304
+                },
+                {
+                  "name": "max_protocol_event_payload_bytes",
+                  "type": "uint32",
+                  "value": 65536
+                },
+                {
+                  "name": "max_endblock_visited_items_total",
+                  "type": "uint32",
+                  "value": 10000
+                }
+              ],
+              "name": "query_event",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "price_step_ppm",
+                  "type": "uint32",
+                  "value": 1000000
+                },
+                {
+                  "name": "price_max_steps_per_block",
+                  "type": "uint32",
+                  "value": 10
+                },
+                {
+                  "name": "price_floor_bps",
+                  "type": "uint32",
+                  "value": 1000
+                },
+                {
+                  "name": "price_hard_min",
+                  "type": "uint64",
+                  "value": 1
+                },
+                {
+                  "name": "price_hard_max",
+                  "type": "uint64",
+                  "value": 18446744073709551615
+                }
+              ],
+              "name": "price",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "beacon_retention_blocks",
+                  "type": "uint64",
+                  "value": 60480
+                },
+                {
+                  "name": "beacon_checkpoint_interval_blocks",
+                  "type": "uint64",
+                  "value": 1024
+                },
+                {
+                  "name": "max_beacon_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "vrf_required_from_height",
+                  "type": "uint64",
+                  "value": 0
+                },
+                {
+                  "name": "max_beacon_carrier_bytes",
+                  "type": "uint32",
+                  "value": 1024
+                },
+                {
+                  "name": "max_vrf_key_history_epochs",
+                  "type": "uint32",
+                  "value": 30
+                }
+              ],
+              "name": "beacon",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "business_denom",
+                  "type": "string",
+                  "utf8": "utrueopen"
+                },
+                {
+                  "name": "consensus_bond_denom",
+                  "type": "string",
+                  "utf8": "ubond"
+                },
+                {
+                  "name": "validator_bond_unit",
+                  "type": "string",
+                  "utf8": "1000000"
+                },
+                {
+                  "bool": false,
+                  "name": "native_token_enabled",
+                  "type": "bool"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "0"
+                    }
+                  ],
+                  "name": "epoch_block_reward",
+                  "type": "frame"
+                },
+                {
+                  "name": "fee_policy_version",
+                  "type": "uint64",
+                  "value": 1
+                },
+                {
+                  "name": "min_fee_per_gas_numerator",
+                  "type": "uint64",
+                  "value": 1
+                },
+                {
+                  "name": "min_fee_per_gas_denominator",
+                  "type": "uint64",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 0
+                    }
+                  ],
+                  "name": "fee_bypass_type_urls",
+                  "type": "frame"
+                },
+                {
+                  "name": "max_bypass_gas_per_block",
+                  "type": "uint64",
+                  "value": 10000000
+                }
+              ],
+              "name": "phase0",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000000"
+                    }
+                  ],
+                  "name": "bridge_limit_hard_max",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "initial_inbound_limit_per_epoch",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "initial_outbound_limit_per_epoch",
+                  "type": "frame"
+                },
+                {
+                  "name": "bridge_usage_retention_epochs",
+                  "type": "uint32",
+                  "value": 30
+                },
+                {
+                  "name": "max_bridge_usage_prune_items_per_block",
+                  "type": "uint32",
+                  "value": 256
+                },
+                {
+                  "name": "max_bridge_cutover_inflight_messages",
+                  "type": "uint32",
+                  "value": 10000
+                },
+                {
+                  "name": "bridge_bootstrap_max_gas",
+                  "type": "uint64",
+                  "value": 10000000
+                }
+              ],
+              "name": "bridge",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 0
+                    }
+                  ],
+                  "name": "supported_tool_call_parsers",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 0
+                    }
+                  ],
+                  "name": "supported_reasoning_parsers",
+                  "type": "frame"
+                },
+                {
+                  "name": "max_supported_tool_call_parsers",
+                  "type": "uint32",
+                  "value": 128
+                },
+                {
+                  "name": "max_supported_reasoning_parsers",
+                  "type": "uint32",
+                  "value": 128
+                },
+                {
+                  "name": "max_parser_name_bytes",
+                  "type": "uint32",
+                  "value": 64
+                },
+                {
+                  "name": "max_provider_bytes",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "max_source_uri_bytes",
+                  "type": "uint32",
+                  "value": 2048
+                },
+                {
+                  "name": "max_revision_bytes",
+                  "type": "uint32",
+                  "value": 128
+                },
+                {
+                  "name": "max_resolver_version_bytes",
+                  "type": "uint32",
+                  "value": 64
+                },
+                {
+                  "name": "max_repo_id_bytes",
+                  "type": "uint32",
+                  "value": 255
+                },
+                {
+                  "name": "max_repo_type_bytes",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "max_manifest_uri_bytes",
+                  "type": "uint32",
+                  "value": 2048
+                }
+              ],
+              "name": "model",
+              "type": "frame"
+            },
+            {
+              "name": "dispatch_weight",
+              "type": "frame",
+              "fields": [
+                {
+                  "name": "weight_rule_version",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "name": "stakeless_admission",
+                  "type": "bool",
+                  "bool": false
+                },
+                {
+                  "name": "score_floor_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "worker_reject_weight_ppm",
+                  "type": "uint32",
+                  "value": 400000
+                },
+                {
+                  "name": "worker_speed_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "worker_volume_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "worker_seniority_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "verifier_reliability_weight_ppm",
+                  "type": "uint32",
+                  "value": 400000
+                },
+                {
+                  "name": "verifier_response_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "verifier_audited_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "verifier_seniority_weight_ppm",
+                  "type": "uint32",
+                  "value": 200000
+                },
+                {
+                  "name": "performance_day_blocks",
+                  "type": "uint64",
+                  "value": 86400
+                },
+                {
+                  "name": "rate_smoothing_count",
+                  "type": "uint32",
+                  "value": 20
+                },
+                {
+                  "name": "speed_smoothing_orders",
+                  "type": "uint32",
+                  "value": 100
+                },
+                {
+                  "name": "effective_week_min_settled",
+                  "type": "uint32",
+                  "value": 20
+                },
+                {
+                  "name": "anchor_verifier_effective_week_min_settled",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "name": "seniority_full_weeks",
+                  "type": "uint32",
+                  "value": 12
+                },
+                {
+                  "name": "newbie_full_count",
+                  "type": "uint32",
+                  "value": 1000
+                },
+                {
+                  "name": "newbie_ramp_count",
+                  "type": "uint32",
+                  "value": 1000
+                },
+                {
+                  "name": "anchor_verifier_newbie_full_count",
+                  "type": "uint32",
+                  "value": 50
+                },
+                {
+                  "name": "anchor_verifier_newbie_ramp_count",
+                  "type": "uint32",
+                  "value": 50
+                },
+                {
+                  "name": "penalty_cheat_ppm",
+                  "type": "uint32",
+                  "value": 500000
+                },
+                {
+                  "name": "penalty_jail_tier1_ppm",
+                  "type": "uint32",
+                  "value": 850000
+                },
+                {
+                  "name": "penalty_jail_tier2_ppm",
+                  "type": "uint32",
+                  "value": 700000
+                },
+                {
+                  "name": "penalty_jail_tier3_ppm",
+                  "type": "uint32",
+                  "value": 550000
+                },
+                {
+                  "name": "recovery_jail_units",
+                  "type": "uint32",
+                  "value": 1000
+                },
+                {
+                  "name": "recovery_cheat_units",
+                  "type": "uint32",
+                  "value": 10000
+                },
+                {
+                  "name": "anchor_verifier_recovery_unit",
+                  "type": "uint32",
+                  "value": 20
+                },
+                {
+                  "name": "collision_window_blocks",
+                  "type": "uint64",
+                  "value": 10
+                },
+                {
+                  "name": "unstaked_inflight_cap",
+                  "type": "uint32",
+                  "value": 300
+                },
+                {
+                  "name": "unstaked_slot_share_ppm",
+                  "type": "uint32",
+                  "value": 250000
+                },
+                {
+                  "name": "max_candidate_slot_waitlist_scan_per_release",
+                  "type": "uint32",
+                  "value": 32
+                },
+                {
+                  "name": "max_jail_migration_items_per_block",
+                  "type": "uint32",
+                  "value": 64
+                },
+                {
+                  "name": "unstaked_slot_idle_blocks",
+                  "type": "uint64",
+                  "value": 604800
+                },
+                {
+                  "name": "unstaked_idle_exit_blocks",
+                  "type": "uint64",
+                  "value": 2592000
+                },
+                {
+                  "name": "max_idle_exit_items_per_block",
+                  "type": "uint32",
+                  "value": 64
+                }
+              ]
+            },
+            {
+              "fields": [
+                {
+                  "name": "service_unbonding_seconds",
+                  "type": "uint64",
+                  "value": 1209600
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "1000000000"
+                    }
+                  ],
+                  "name": "model_registration_deposit",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "420000000000000"
+                    }
+                  ],
+                  "name": "treasury_annual_spend_cap",
+                  "type": "frame"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "atomic_units",
+                      "type": "string",
+                      "utf8": "10000000000000"
+                    }
+                  ],
+                  "name": "treasury_large_spend_amount",
+                  "type": "frame"
+                },
+                {
+                  "name": "role_fault_retention_seconds",
+                  "type": "uint64",
+                  "value": 1814400
+                },
+                {
+                  "name": "model_deposit_hold_seconds",
+                  "type": "uint64",
+                  "value": 2592000
+                }
+              ],
+              "name": "economics",
+              "type": "frame"
+            },
+            {
+              "name": "max_end_block_step_failure_seconds",
+              "type": "uint64",
+              "value": 432000
+            },
+            {
+              "fields": [
+                {
+                  "name": "field_number",
+                  "type": "uint32",
+                  "value": 20
+                },
+                {
+                  "name": "value",
+                  "type": "uint64",
+                  "value": 1500000
+                }
+              ],
+              "name": "worker_limit_history_start_height",
+              "type": "frame"
+            }
+          ],
+          "name": "params",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "leaf_accounting": {
+        "submessages": 40,
+        "repeated": 5,
+        "scalars": 190
+      },
+      "name": "hub_params_v2_worker_limit_history",
+      "params_version": 7,
+      "preimage_hex": "0000000000000016545255454f50454e5f4855425f504152414d535f5632000000000000001f747275656f70656e2d6875622d706172616d732d76322d766563746f722d31000000000000000800000000000000070000000000000b8b0000000000000004000000040000000000000030000000000000000800000000039ada00000000000000000800000000000000050000000000000008000000000000006400000000000000ac0000000000000004000000020000000000000004000000020000000000000004000000020000000000000004000000030000000000000004000001000000000000000004000001000000000000000004000001000000000000000008000000000010000000000000000000040000001e00000000000000040000001e000000000000000400000020000000000000000400000020000000000000000400000100000000000000000400000020000000000000007c0000000000000004000010000000000000000004000002000000000000000008000000000000006400000000000000040000040000000000000000040000002000000000000000040000001e00000000000000040000001e0000000000000004000000200000000000000004000000640000000000000004000003e800000000000001db00000000000000080000000000049d40000000000000000800000000000000640000000000000004000000100000000000000008000000000000ec4000000000000000040000002000000000000000040000000100000000000000040000000300000000000000040000001000000000000000080000000000004000000000000000000400000200000000000000000400000040000000000000000f00000000000000073130303030303000000000000000080000000000093a8000000000000000040000001000000000000000040000040000000000000000080000000000093a8000000000000000040000010000000000000000040000012c000000000000000d000000000000000531353030300000000000000004000004000000000000000004000027100000000000000008000000000000006400000000000000040000000700000000000000040000059400000000000000010100000000000000010100000000000000010100000000000000370000000000000004000000010000000000000023000000000000000400000002000000000000000f00000000000000073130303030303000000000000000040000019000000000000000010100000000000000080000000000000258000000000000000400000004000000000000008800000000000000040000000f00000000000000080000000000000064000000000000000800000000000000050000000000000008000000000000000200000000000000040000001e00000000000000040000001e00000000000000040000002000000000000000080000000000093a8000000000000000040000010000000000000000040000008000000000000000c4000000000000000400000100000000000000006a000000000000000400000004000000000000000f000000000000000731303030303030000000000000000f000000000000000735303030303030000000000000001000000000000000083130303030303030000000000000001000000000000000083530303030303030000000000000000900000000000000013100000000000000040000001e00000000000000040000040000000000000000040000001e0000000000000009000000000000000131000000000000009800000000000000080000000000000064000000000000000400000001000000000000000800000000000000640000000000000008000000000000ec400000000000000008000000000000ec4000000000000000080000000000093a8000000000000000040000040000000000000000040000040000000000000000040000040000000000000000040000040000000000000000040000002000000000000000980000000000000008000000000000ec40000000000000000400000020000000000000000f000000000000000731303030303030000000000000000f0000000000000007313030303030300000000000000012000000000000000a313030303030303030300000000000000012000000000000000a313030303030303030300000000000000012000000000000000a313030303030303030300000000000000038000000000000000400000400000000000000000800000000001000000000000000000008000000000000ec4000000000000000040000002000000000000000400000000000000004000004000000000000000004000003e80000000000000008000000000040000000000000000000040001000000000000000000040000271000000000000000440000000000000004000f424000000000000000040000000a0000000000000004000003e8000000000000000800000000000000010000000000000008ffffffffffffffff00000000000000540000000000000008000000000000ec40000000000000000800000000000004000000000000000004000001000000000000000008000000000000000000000000000000040000040000000000000000040000001e000000000000009b000000000000000975747275656f70656e000000000000000575626f6e640000000000000007313030303030300000000000000001000000000000000009000000000000000130000000000000000800000000000000010000000000000008000000000000000100000000000000080000000000000001000000000000000c0000000000000004000000000000000000000008000000000098968000000000000000850000000000000015000000000000000d313030303030303030303030300000000000000012000000000000000a313030303030303030300000000000000012000000000000000a3130303030303030303000000000000000040000001e0000000000000004000001000000000000000004000027100000000000000008000000000098968000000000000000a0000000000000000c000000000000000400000000000000000000000c0000000000000004000000000000000000000004000000800000000000000004000000800000000000000004000000400000000000000004000000200000000000000004000008000000000000000004000000800000000000000004000000400000000000000004000000ff00000000000000040000002000000000000000040000080000000000000001bd000000000000000400000001000000000000000100000000000000000400030d40000000000000000400061a80000000000000000400030d40000000000000000400030d40000000000000000400030d40000000000000000400061a80000000000000000400030d40000000000000000400030d40000000000000000400030d400000000000000008000000000001518000000000000000040000001400000000000000040000006400000000000000040000001400000000000000040000000100000000000000040000000c0000000000000004000003e80000000000000004000003e800000000000000040000003200000000000000040000003200000000000000040007a1200000000000000004000cf8500000000000000004000aae600000000000000004000864700000000000000004000003e80000000000000004000027100000000000000004000000140000000000000008000000000000000a00000000000000040000012c00000000000000040003d09000000000000000040000002000000000000000040000004000000000000000080000000000093a8000000000000000080000000000278d000000000000000004000000400000000000000087000000000000000800000000001275000000000000000012000000000000000a313030303030303030300000000000000017000000000000000f3432303030303030303030303030300000000000000016000000000000000e3130303030303030303030303030000000000000000800000000001baf8000000000000000080000000000278d0000000000000000080000000000069780000000000000001c0000000000000004000000140000000000000008000000000016e360",
+      "preimage_size_bytes": 3048,
+      "producer": "HubParamsHashV2",
+      "proto_message": "hub.v1.HubParamsV2",
+      "replay": [
+        {
+          "chain_id": "trueopen-hub-params-v2-vector-2",
+          "digest_hex": "ad96de8067cc1c2759c9a2853a35c0203b92999e47072f5eeee186633daf2258",
+          "name": "cross_chain",
+          "params_version": 7,
+          "reason": "the same parameter body is scoped to one chain"
+        },
+        {
+          "chain_id": "trueopen-hub-params-v2-vector-1",
+          "digest_hex": "40a8317e97cb242300b5efaa57d61f707deaa9ed3ada812b949c2e796bb3a353",
+          "name": "stale_params_version",
+          "params_version": 6,
+          "reason": "the same parameter body at another version is a different commitment"
+        }
+      ],
+      "tamper": [
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "8af223305438f0af01e52df3d7ba1a959d5abbd184532a4e2d4ab441619e09f8",
+          "field": 0,
+          "name": "chain_id_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "19ca0fbaa19de1e6b63d4f5d6ada89980115136802dcf7cc6a2a23408eabdef8",
+          "field": 1,
+          "name": "params_version_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "a45e96592c171c9a10d703c9330b36b331baa06f946cf014bf9a6a8321d428e8",
           "field": 2,
           "name": "params_frame_first_byte"
         }

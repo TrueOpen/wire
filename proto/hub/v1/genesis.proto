@@ -20,6 +20,7 @@ import "hub/v1/reward.proto";
 import "hub/v1/service_bond.proto";
 import "hub/v1/treasury.proto";
 import "hub/v1/vrf.proto";
+import "hub/v1/worker_limit.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
 
@@ -184,4 +185,7 @@ message GenesisState {
   // fee-free allowances.
   TxPolicyState tx_policy = 126;
   repeated ProtocolQuotaState protocol_quotas = 127 [(gogoproto.nullable) = false];
+  // Empty unless worker_limit_history_start_height was ever set.
+  repeated WorkerLimitHistoryState worker_limit_histories = 129 [(gogoproto.nullable) = false];
+  repeated WorkerLimitTermsState worker_limit_terms = 130 [(gogoproto.nullable) = false];
 }

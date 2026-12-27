@@ -38,6 +38,18 @@
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
 
+### Recent limits of a Worker (`hub.v1`, `task.v1`)
+
+- `HubParamsV2.worker_limit_history_start_height` (20): the first height from which
+  the chain keeps the lowest bond and the lowest order quota left of each Worker over
+  the latest blocks, and its dispatch pauses. Zero, the default, keeps nothing. It is
+  allowed from schema version 4 on and framed only when set, together with its field
+  number, so no published commitment changes. New vector
+  `hub_params_v2_worker_limit_history`.
+- `GenesisState.worker_limit_histories` (129) and `worker_limit_terms` (130) in
+  `hub.v1`; `dispatch_limit_terms` (124) and `model_env_pause_histories` (125) in
+  `task.v1`. State only: no message, query or event changes.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task

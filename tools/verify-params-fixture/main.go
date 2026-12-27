@@ -77,6 +77,14 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 // set. A fixture lists all fields of a range or none.
 var framedWhenSet = map[string][][2]int{
 	".task.v1.DispatchParamsV1": {{24, 25}, {31, 31}},
+	".hub.v1.HubParamsV2":       {{20, 20}},
+}
+
+// framedWithNumber maps a params message to the scalar field that it frames as a
+// pair of its field number and its value, so that two optional fields holding the
+// same value never encode alike.
+var framedWithNumber = map[string]int{
+	".hub.v1.HubParamsV2": 20,
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,
@@ -249,6 +257,11 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 				continue
 			}
 			count += compare(index, field.TypeName, got[i].Fields, path, roots, problems)
+		case framedWithNumber[typeName] == field.Number:
+			if !isNumberedPair(got[i], field.Number) {
+				*problems = append(*problems, fmt.Sprintf("%s: field is not a frame of field_number %d and value", path, field.Number))
+			}
+			count++
 		default:
 			count++
 		}
@@ -270,4 +283,15 @@ func (rule versionedFrame) framedThrough(got []fixtureField) (int, error) {
 		return rule.lastField[version], nil
 	}
 	return 0, fmt.Errorf("frame has no %s", rule.selector)
+}
+
+// isNumberedPair reports whether field is a frame of the given field number and a
+// value other than zero.
+func isNumberedPair(field fixtureField, number int) bool {
+	if field.Type != "frame" || len(field.Fields) != 2 {
+		return false
+	}
+	first, second := field.Fields[0], field.Fields[1]
+	return first.Name == "field_number" && first.Type == "uint32" && string(first.Value) == strconv.Itoa(number) &&
+		second.Name == "value" && second.Type == "uint64" && len(second.Value) > 0 && string(second.Value) != "0"
 }
