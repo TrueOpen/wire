@@ -962,7 +962,8 @@
         "task_hash",
         "dispatch_ticket_hash",
         "member",
-        "service_authorization_nonce"
+        "service_authorization_nonce",
+        "accept_height"
       ],
       "producer": "current registered service key or canonical verifier",
       "consumers": "Node, Nexus, Cortex and SDK",
@@ -971,7 +972,8 @@
       "query": "-",
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
-      "preimage_diverges_from_contract": false
+      "preimage_diverges_from_contract": false,
+      "note": "accept_height is framed only when it is set; an accept without it keeps the seven-field preimage."
     },
     {
       "domain": "TRUEOPEN_DISPATCH_CHALLENGE_ID_V1",

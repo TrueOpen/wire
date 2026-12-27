@@ -1544,6 +1544,82 @@
     },
     {
       "contract_section": "Direct dispatch canonical signing projections",
+      "digest_hex": "7d8b27f2372d5f604df82bf7d52a2506f712f4e975f872d9750af233db245bb0",
+      "domain": "TRUEOPEN_DISPATCH_ACCEPT_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-phase1-vector-1"
+        },
+        {
+          "hex": "14bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf",
+          "name": "task_id",
+          "type": "bytes"
+        },
+        {
+          "hex": "33f1a382569171e2074fd3d53de747784a756544636a87be94ed84e711434976",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "6c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa6",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "68f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a",
+              "name": "candidate_pool_snapshot_id",
+              "type": "bytes"
+            },
+            {
+              "name": "slot",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "slot_version",
+              "type": "uint64",
+              "value": 1
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "operator_address",
+              "type": "address"
+            }
+          ],
+          "name": "member",
+          "type": "frame"
+        },
+        {
+          "name": "service_authorization_nonce",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "accept_height",
+          "type": "uint64",
+          "value": 1200
+        }
+      ],
+      "message_name": "task.v1.DispatchAcceptV1",
+      "name": "task_v1_dispatchacceptv1_with_accept_height",
+      "preimage_hex": "000000000000001b545255454f50454e5f44495350415443485f4143434550545f56310000000000000004000000010000000000000018747275656f70656e2d7068617365312d766563746f722d31000000000000002014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf000000000000002033f1a382569171e2074fd3d53de747784a756544636a87be94ed84e71143497600000000000000206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa60000000000000060000000000000002068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a0000000000000004000000010000000000000008000000000000000100000000000000141a642f0e3c3af545e7acbd38b07251b3990914f100000000000000080000000000000001000000000000000800000000000004b0",
+      "protobuf_hex": "08011218747275656f70656e2d7068617365312d766563746f722d311a2014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf222033f1a382569171e2074fd3d53de747784a756544636a87be94ed84e7114349762a206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa632570a2068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a10011801222f747275656f70656e3172666a7a3772337538743635746561766835757471756a336b7776736a39383370336a636c7a380142408fcbbe746bb10c5913ea262427b52fffdc1bce4918634788a220cc665dbf485466148d9d549bc603a76c90079f0b88c7aa0c78651d5b8bacfa49542c3179771848b009",
+      "public_key_hex": "031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+      "signature_field": 8,
+      "signature_hex": "8fcbbe746bb10c5913ea262427b52fffdc1bce4918634788a220cc665dbf485466148d9d549bc603a76c90079f0b88c7aa0c78651d5b8bacfa49542c31797718"
+    },
+    {
+      "contract_section": "Direct dispatch canonical signing projections",
       "digest_hex": "bd59143d424960f40625d87454e84f814eb973043493163ff05dd32bba197c00",
       "domain": "TRUEOPEN_DISPATCH_RECORD_V1",
       "fields": [

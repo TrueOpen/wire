@@ -664,6 +664,20 @@ message DispatchParamsV1 {
   // including takeover registration. Positive and at most 10800 blocks in V1;
   // the Session freezes this policy. Compensation does not reauthorize orders.
   uint64 max_order_lifetime_blocks = 23;
+
+  // How long an accept is good for, and how long after that the Worker may put
+  // the order on chain itself. Both are zero (the earlier rule: an accept is
+  // good until the record deadline and only Task Builders record it) or both
+  // positive; the Session freezes them. They are framed in the params hash only
+  // when at least one of them is set.
+  // An accept without accept_height keeps the earlier rule. One that carries it
+  // expires at min(accept_height + accept_expiry_blocks, record deadline).
+  uint64 accept_expiry_blocks = 24;
+  // The Worker may record the order after its accept expired and up to
+  // min(accept expiry + worker_record_window_blocks, record deadline,
+  // order_expire_height). The sum of both parameters is at most
+  // record_deadline_blocks.
+  uint64 worker_record_window_blocks = 25;
 }
 
 // PrefillCompensationV1 defines the canonical PrefillCompensationV1 fields.
