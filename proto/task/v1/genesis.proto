@@ -157,6 +157,9 @@ message GenesisState {
   FeeRule5GenesisState fee_rule_5 = 121;
   // Empty unless worker_record_window_blocks was ever set.
   repeated GatewayStandingState gateway_standings = 122 [(gogoproto.nullable) = false];
+  // Receipt counts by (builder_address, period), kept as long as the period's
+  // other counters.
+  repeated GatewayReceiptCountState gateway_receipt_counts = 126 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

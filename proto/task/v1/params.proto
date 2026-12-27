@@ -484,6 +484,15 @@ message VerificationParamsV1 {
   // receipt after the Task Builders' window, or recorded the order itself.
   // 0: to the recording Task Builder, as before. 1: to the security fund.
   uint32 unsubmitted_gateway_share_rule = 231;
+  // A receipt the Worker submitted after the Task Builders' window waits this
+  // many blocks for the recording Task Builder's check; without one the user is
+  // refunded and nothing is audited (ReceiptConfirmationV1). Framed in the
+  // params hash, with 239, only when one of the two is set, and frozen per task.
+  // 0 exactly when receipt_worker_window_blocks is 0, otherwise 150..43200.
+  uint64 receipt_pending_blocks = 238;
+  // Receipts of one Worker waiting under 238 that do not count against its
+  // number of orders in flight. Read from the params in force.
+  uint32 receipt_pending_max_per_worker = 239;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.

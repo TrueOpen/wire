@@ -241,3 +241,13 @@ message QueryGatewayStandingRequest {
 message QueryGatewayStandingResponse {
   GatewayStandingState standing = 1 [(gogoproto.nullable) = false];
 }
+
+// QueryGatewayReceiptCountsRequest selects one gateway.
+message QueryGatewayReceiptCountsRequest {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryGatewayReceiptCountsResponse returns the periods the chain still keeps.
+message QueryGatewayReceiptCountsResponse {
+  repeated GatewayReceiptCountState counts = 1 [(gogoproto.nullable) = false];
+}
