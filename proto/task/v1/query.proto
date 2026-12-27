@@ -294,6 +294,10 @@ service Query {
   rpc QuotaOvercharge(QueryQuotaOverchargeRequest) returns (QueryQuotaOverchargeResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/quota_overcharge/{task_id}";
   }
+  // PenaltyHoldCount returns how many holds of an account ran out undecided.
+  rpc PenaltyHoldCount(QueryPenaltyHoldCountRequest) returns (QueryPenaltyHoldCountResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/penalty_hold_count/{authority_address}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or

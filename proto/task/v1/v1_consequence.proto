@@ -375,7 +375,7 @@ message PendingCheatEffectState {
   // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
   bool keep_batch = 24;
   // Fields 26-32 are written only while withdraw_hold_max_blocks is positive.
-  // Slash and clawback fixed at confirmation.
+  // Slash fixed at confirmation. Taking back a paid trigger batch comes on top.
   shared.v1.Amount fixed_amount = 26;
   // Height the hold, freeze or failed execution began, and who set a hold.
   uint64 waiting_since_height = 27;

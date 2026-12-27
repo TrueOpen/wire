@@ -235,6 +235,16 @@ message QueryQuotaOverchargeResponse {
   QuotaOverchargeState overcharge = 1 [(gogoproto.nullable) = false];
 }
 
+// QueryPenaltyHoldCountRequest names an account that can hold penalties.
+message QueryPenaltyHoldCountRequest {
+  string authority_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryPenaltyHoldCountResponse has a zero count for an account without a row.
+message QueryPenaltyHoldCountResponse {
+  PenaltyHoldCountState count = 1 [(gogoproto.nullable) = false];
+}
+
 // EventPenaltyHoldExpired is emitted when nobody decided on a held penalty in
 // time and it was withdrawn.
 message EventPenaltyHoldExpired {
