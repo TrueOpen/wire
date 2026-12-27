@@ -368,7 +368,8 @@ message DayPayeeWeight {
   // vault and is not shared among the other payees.
   bool forfeited = 7;
   // Part of weight above the concentration limit, taken out of the INFERENCE row
-  // of the worker and of the GATEWAY row; zero for the other roles.
+  // of the worker and of the GATEWAY row. In a CHECKER row, the sum of
+  // DayCheckFee.excluded_weight. Zero for a VALIDATOR row.
   uint64 excluded_weight = 8;
   // weight * ValidatorDayReward.weighted_stake of a VALIDATOR row, as a canonical
   // decimal integer because the product does not fit in 64 bits; empty for the
