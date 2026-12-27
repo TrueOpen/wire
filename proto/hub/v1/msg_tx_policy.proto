@@ -1,0 +1,132 @@
+syntax = "proto3";
+package hub.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/common.proto";
+
+option go_package = "github.com/TrueOpen/node/x/hub/types";
+
+// ProtocolQuotaBucketKind names one gas allowance for protocol messages sent
+// without a fee. The buckets are independent of each other. Values are frozen.
+enum ProtocolQuotaBucketKind {
+  // Rejects an unset bucket.
+  PROTOCOL_QUOTA_BUCKET_KIND_UNSPECIFIED = 0;
+  // The protocol messages of a gateway in the governed set.
+  PROTOCOL_QUOTA_BUCKET_KIND_GATEWAY = 1;
+  // The dispatch challenges of a GPU node.
+  PROTOCOL_QUOTA_BUCKET_KIND_CHALLENGE = 2;
+  // The operations of a custody member or a hot wallet operator.
+  PROTOCOL_QUOTA_BUCKET_KIND_CUSTODY = 3;
+}
+
+// TxPolicyGasCap is the most gas a transaction of one message type may request
+// and still go without a fee.
+message TxPolicyGasCap {
+  string type_url = 1;
+  uint64 gas = 2;
+}
+
+// TxPolicyParamsV1 are the rules on transaction fees that every block enforces.
+// They are kept apart from HubParamsV2. The zero value turns them off: fees are
+// then only each node's own mempool setting.
+message TxPolicyParamsV1 {
+  // 0: off. 1: the rules below apply.
+  uint32 rule_version = 1;
+  // The least fee per requested gas, in the business denom, as a fraction. The
+  // fee of a transaction is rounded up.
+  uint64 min_gas_price_numerator = 2;
+  uint64 min_gas_price_denominator = 3;
+  // Limits of a transaction that pays its fee.
+  uint64 max_ordinary_tx_gas = 4;
+  uint64 max_ordinary_tx_bytes = 5;
+  // A duty message, one the chain itself waits for from the signer, never needs a
+  // fee. Its gas limit is the one listed for its type, and otherwise
+  // max_duty_tx_gas_node; the limit of a gateway's duty messages is
+  // max_exempt_tx_gas_gateway.
+  uint64 max_duty_tx_gas_node = 6;
+  // Sorted by type_url, without duplicates.
+  repeated TxPolicyGasCap duty_gas_caps = 7 [(gogoproto.nullable) = false];
+  uint64 max_exempt_tx_gas_gateway = 8;
+  // Gas allowance of each gateway, and the blocks an empty one takes to refill.
+  uint64 gateway_quota_gas = 9;
+  uint64 gateway_quota_refill_blocks = 10;
+  // With an empty allowance a gateway may still send one dispatch record without
+  // a fee in this many blocks.
+  uint64 gateway_reserve_interval_blocks = 11;
+  // Gas allowance for the dispatch challenges of each GPU node. 0: they pay.
+  uint64 challenge_quota_gas = 12;
+  uint64 challenge_quota_refill_blocks = 13;
+  uint64 max_challenge_tx_gas = 14;
+  // Gas allowance of each custody member or hot wallet operator. 0: they pay.
+  uint64 custody_quota_gas = 15;
+  uint64 custody_quota_refill_blocks = 16;
+  uint64 max_custody_tx_gas = 17;
+  // Message types that pay although their role is exempt. Sorted, without
+  // duplicates; a duty message is not allowed here.
+  repeated string disabled_exempt_type_urls = 18;
+}
+
+// TxPolicyState is the policy in force and its version, 0 before the first one.
+message TxPolicyState {
+  uint64 version = 1;
+  TxPolicyParamsV1 params = 2 [(gogoproto.nullable) = false];
+}
+
+// ProtocolQuotaState is the used part of one allowance. A full allowance has no
+// row.
+message ProtocolQuotaState {
+  ProtocolQuotaBucketKind bucket_kind = 1;
+  // The node account, not its service address: a new service key does not reset it.
+  string holder_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Gas used as of updated_height; it falls with every later block.
+  uint64 used_gas = 3;
+  uint64 updated_height = 4;
+  // Block of the last dispatch record sent from the reserve.
+  uint64 last_reserve_height = 5;
+}
+
+// MsgUpdateTxPolicy replaces the transaction policy; signed by the governance
+// authority.
+message MsgUpdateTxPolicy {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/hub/MsgUpdateTxPolicy";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The version this replaces.
+  uint64 expected_version = 2;
+  TxPolicyParamsV1 params = 3 [(gogoproto.nullable) = false];
+}
+
+// MsgUpdateTxPolicyResponse returns the new version.
+message MsgUpdateTxPolicyResponse {
+  uint64 version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// QueryTxPolicyRequest requests the policy in force.
+message QueryTxPolicyRequest {}
+
+// QueryTxPolicyResponse returns the policy in force.
+message QueryTxPolicyResponse {
+  TxPolicyState policy = 1 [(gogoproto.nullable) = false];
+  // The denom fees are paid in.
+  string fee_denom = 2;
+}
+
+// QueryProtocolQuotaRequest requests one allowance of one account.
+message QueryProtocolQuotaRequest {
+  string holder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  ProtocolQuotaBucketKind bucket_kind = 2;
+}
+
+// QueryProtocolQuotaResponse returns the allowance as of the queried height. It
+// does not say whether the account holds the role the allowance is for.
+message QueryProtocolQuotaResponse {
+  uint64 capacity_gas = 1;
+  uint64 available_gas = 2;
+  // First height a dispatch record may use the reserve again; 0 when it may now.
+  uint64 next_reserve_height = 3;
+}
