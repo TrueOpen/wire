@@ -19,6 +19,8 @@
   `EconomicsParamsV1.overcharge_refund_daily_cap` (7), `QuotaOverchargeState` and
   `MsgDecideQuotaRefunds`: a fee charged above a channel quota that could not be read
   is refunded from the treasury.
+- `DispatchCompensationClaimState.accept_height` (19) keeps the height the Worker
+  signed in its acceptance.
 - `DayClawback` (`emission.v1`) bounds what is taken back from one address per day.
 - `GatewayLapseReasonV1` 4 and 5: stake and penalty.
 - Every new parameter is zero by default, which keeps the earlier rules and every
