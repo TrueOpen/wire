@@ -617,6 +617,47 @@
       "sha256": "c99e55705b57e3e3ad5eff6f0ada2018d1dedb22a08b6b416bcf41a8f73e5f70",
       "signature_65": "3a409f3f1b7bf91a7fbf33c6fca8e1161b9dba3df7f74e89dd9624f187a49a2354960828ced981ba1484bf186a94c778d5d950f8c2c0d5866ca83ffae7f2694d1b",
       "signing_digest": "f22cdac75bcb5124c4d1d5150a2b520bbfa583ce59718b33f8c58eb22d82e9c7"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgResumeGatewayDispatch\",\"value\":{\"gateway_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgResumeGatewayDispatch msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgResumeGatewayDispatch(TypeValue value,string type)TypeValue(string gateway_address)",
+      "hash_struct": "bc40d21a3a6b154696245069e958d12a00dae3a1cb14213aa25fc54fd82d1f02",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgResumeGatewayDispatch",
+          "value": {
+            "gateway_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgResumeGatewayDispatch",
+      "name": "resume_gateway_dispatch",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "92cbc91ffd5133217662993c44b597fff33ae7d7de60dd2a0a1ce90f70277237",
+      "signature_65": "26e1ccae63973a32b00a89c29e40f5649f926de2523516e9916f27ab615a7efc72e7c48026c6dda2338368a1035ac36f40c3bf1a72e75293c5ee45d34f079e0d1b",
+      "signing_digest": "38218e72d9a99a24671a6d0b8e7c692ce5029c90cc365ff71f6467f2a2969c81"
     }
   ],
   "notes": [
