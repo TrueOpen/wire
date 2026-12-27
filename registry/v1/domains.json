@@ -442,6 +442,28 @@
       "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, the signer's current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
     },
     {
+      "domain": "TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "builder_operator_address",
+        "source_operator_address",
+        "issued_unix_ms",
+        "service_authorization_nonce"
+      ],
+      "producer": "Task Builder current Builder service key",
+      "consumers": "Task Builder (Nexus AuditReplicaService)",
+      "store": "not persisted (off-chain request authentication)",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_C4_REPLICA_REQUEST_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); the receiver checks chain_id, that source_operator_address is itself, that the signer is a selected Task Builder of the task with a current ACTIVE service key and nonce, and its issued_unix_ms replay window. Off-chain only; the chain never sees it."
+    },
+    {
       "domain": "TRUEOPEN_C4_UPLOAD_CONFIRM_REQUEST_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -956,7 +978,8 @@
         "task_hash",
         "dispatch_ticket_hash",
         "member",
-        "service_authorization_nonce"
+        "service_authorization_nonce",
+        "accept_height"
       ],
       "producer": "current registered service key or canonical verifier",
       "consumers": "Node, Nexus, Cortex and SDK",
@@ -965,7 +988,8 @@
       "query": "-",
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
-      "preimage_diverges_from_contract": false
+      "preimage_diverges_from_contract": false,
+      "note": "accept_height is framed only when it is set; an accept without it keeps the seven-field preimage."
     },
     {
       "domain": "TRUEOPEN_DISPATCH_CHALLENGE_ID_V1",
@@ -4186,6 +4210,29 @@
       "note": "Height seed on a chain with a single bonded validator (min_distinct_vrf_proposers 1): the first verified proposer beacon from anchor_height + 2 on."
     },
     {
+      "domain": "TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "worker_operator_address",
+        "material_bundle_hash",
+        "material_size_bytes",
+        "audit_key_fingerprint",
+        "service_authorization_nonce"
+      ],
+      "producer": "Worker current Cortex service key",
+      "consumers": "Task Builder (AuditMaterialService.SubmitMaterialCommitment), Task Keeper MsgBatchAttestMaterialReceipts, Verifier",
+      "store": "the signature is not persisted; the bundle hash, size and key fingerprint enter MaterialLockState",
+      "event": "EventV1MaterialLocked",
+      "query": "QueryV1AuditMaterial",
+      "contract_section": "Public wire domain TRUEOPEN_V1_MATERIAL_COMMITMENT_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of WorkerMaterialCommitmentV1 without service_signature, in field-number order (dispatch.SigningDigest). The chain rebuilds it from the task's Worker and the MaterialReceiptAttestationV1 item and verifies the Worker's current ACTIVE service key and nonce."
+    },
+    {
       "domain": "TRUEOPEN_V1_PANEL_RESULT_V1",
       "framing": "H_FIELDS_V1",
       "fields": [
@@ -4226,6 +4273,30 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "Per-task draw seed. The audit coin is BigEndian.Uint64(SHA-256(ascii('TRUEOPEN_V1_AUDIT_COIN_V1') || task_draw_seed)[0:8]) mod 10000, selected when below the task's rate in basis points; the coin is a plain SHA-256, not a framed digest."
+    },
+    {
+      "domain": "TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "schema_version",
+        "chain_id",
+        "task_id",
+        "worker_operator_address",
+        "requester_type",
+        "requester_operator_address",
+        "offset",
+        "issued_unix_ms",
+        "service_authorization_nonce"
+      ],
+      "producer": "Verifier current Cortex service key or Task Builder current service key",
+      "consumers": "Worker (Cortex WorkerMaterialService)",
+      "store": "not persisted (off-chain request authentication)",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_V1_WORKER_MATERIAL_REQUEST_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Projection of every field but service_signature, in field-number order (dispatch.SigningDigest); requester_type is uint32_be. The receiver checks chain_id, that worker_operator_address is its own, the caller's role in the audit, its current ACTIVE service key and nonce, and its issued_unix_ms replay window."
     },
     {
       "domain": "TRUEOPEN_VALIDATOR_SET_SNAPSHOT_V1",
