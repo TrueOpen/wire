@@ -151,6 +151,35 @@ message MaterialLockState {
   // locked material (the batch submitter, or the signer of a self-rescued
   // receipt). Verifiers download from it and only it rules on the material.
   string holder_builder = 19 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // material_lock_rule 1: the operator address of every Task Builder that holds
+  // the locked bundle, in the order they were recorded; the first is
+  // holder_builder. Empty when only the Worker registered the bundle.
+  repeated string holder_builders = 20 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The bundle was registered by the Worker with MsgRegisterAuditMaterial.
+  bool worker_registered = 21;
+  // Height the sources opened: from then on the Verifiers of the task may also
+  // fetch the bundle from the Worker. Zero while they are closed; they open at
+  // most once.
+  uint64 sources_open_height = 22;
+  V1MaterialSourcesOpenReasonV1 sources_open_reason = 23;
+  // Opening the sources restarted the commit window of the seats without a
+  // commitment, or the reference window.
+  bool windows_restarted = 24;
+}
+
+// V1MaterialSourcesOpenReasonV1 is why the material sources of a task opened.
+enum V1MaterialSourcesOpenReasonV1 {
+  // The sources are closed.
+  V1_MATERIAL_SOURCES_OPEN_REASON_V1_UNSPECIFIED = 0;
+  // The bundle was registered while no Task Builder held it.
+  V1_MATERIAL_SOURCES_OPEN_REASON_V1_NO_HOLDER = 1;
+  // A holder stated that it cannot serve the bundle.
+  V1_MATERIAL_SOURCES_OPEN_REASON_V1_HOLDER_UNAVAILABLE = 2;
+  // A seat reported the bundle unavailable and still had not committed after
+  // material_no_progress_blocks, or when its commit window ended.
+  V1_MATERIAL_SOURCES_OPEN_REASON_V1_NO_PROGRESS = 3;
+  // A reference Verifier reported the bundle unavailable.
+  V1_MATERIAL_SOURCES_OPEN_REASON_V1_REFERENCE_REPORT = 4;
 }
 
 // MinerEscalationState is the escalation after a Worker's hard reject
@@ -173,6 +202,8 @@ message MinerEscalationState {
   uint32 resolved_orders = 13;
   // Model of the origin hard reject.
   bytes model_id = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // material_lock_rule 1: times the supplement phase was extended.
+  uint32 extensions = 15;
 }
 
 // SporadicHitEntryV1 is one sporadic hit of a Worker.
@@ -225,9 +256,13 @@ message V1LatePeriodEntryV1 {
 
 // V1UnsubmittedEntryV1 is one audit whose material was never delivered.
 message V1UnsubmittedEntryV1 {
+  // 0 when nothing was to be executed.
   uint64 effect_id = 1;
   uint64 height = 2;
   bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Kept for the record only, not counted later (late_unsubmitted_rule 1 with
+  // every value zero).
+  bool uncounted = 4;
 }
 
 // WorkerV1LateLedgerState is a Worker's late submission ledger (key worker):
@@ -325,6 +360,9 @@ message PendingCheatEffectState {
   // Executing the effect failed; it is frozen until governance applies or
   // cancels it.
   bool execution_failed = 23;
+  // Executing the effect leaves the trigger batch alone: it is neither held nor
+  // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
+  bool keep_batch = 24;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty
@@ -461,6 +499,20 @@ message EventV1MaterialLocked {
   bytes bundle_hash = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 verify_deadline_height = 4;
   bool is_reupload = 5;
+  // material_lock_rule 1: the Task Builder this lock recorded as a holder;
+  // empty when the Worker registered the bundle itself. Emitted again for each
+  // further holder, with the unchanged verify_deadline_height.
+  string holder_builder = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool registered_by_worker = 7;
+}
+
+// EventV1MaterialSourcesOpened is emitted when the Verifiers of a task may also
+// fetch its bundle from the Worker.
+message EventV1MaterialSourcesOpened {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  V1MaterialSourcesOpenReasonV1 reason = 3;
+  bool windows_restarted = 4;
 }
 
 // EventV1MaterialWindowExpired is emitted when a Worker-side material window
