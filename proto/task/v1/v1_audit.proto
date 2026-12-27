@@ -301,6 +301,7 @@ message TaskAuditMetaState {
 // GatewayLapseReasonV1 is why a gateway lost its standing. When several apply
 // at once the lowest number is recorded.
 enum GatewayLapseReasonV1 {
+  // Never written.
   GATEWAY_LAPSE_REASON_V1_UNSPECIFIED = 0;
   // It is not in the BuilderSet in force, or its admission was revoked.
   GATEWAY_LAPSE_REASON_V1_NOT_IN_SET = 1;
