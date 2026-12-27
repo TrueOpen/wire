@@ -419,6 +419,7 @@ var protoTables = map[string]messageSpec{
 		19: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
 		20: {name: "builder_service_signature", kind: kindBytes},
 		22: {name: "service_authorization_nonce", kind: kindVarint},
+		23: {name: "walk_rule", kind: kindVarint, bits: 32},
 	},
 	"task.v1.DispatchRejectV1": {
 		1: {name: "schema_version", kind: kindVarint, bits: 32},

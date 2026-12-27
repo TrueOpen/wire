@@ -1841,6 +1841,232 @@
     },
     {
       "contract_section": "Direct dispatch canonical signing projections",
+      "digest_hex": "0f0b6f0883f8f632c06fe8ae3349335a68e1cb4fefac9799cba47dbb1a3be260",
+      "domain": "TRUEOPEN_DISPATCH_RECORD_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-phase1-vector-1"
+        },
+        {
+          "hex": "14bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf",
+          "name": "task_id",
+          "type": "bytes"
+        },
+        {
+          "hex": "33f1a382569171e2074fd3d53de747784a756544636a87be94ed84e711434976",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "5c3a09bf22e12411b6af48dfe0b85c2d9d1181cd391e089574c8cf3ca1e5e4ad",
+          "name": "session_id",
+          "type": "bytes"
+        },
+        {
+          "name": "order_sequence",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+          "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+          "name": "builder_address",
+          "type": "address"
+        },
+        {
+          "name": "reference_height",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "hex": "68f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a",
+          "name": "candidate_pool_snapshot_id",
+          "type": "bytes"
+        },
+        {
+          "name": "vrf_epoch",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "hex": "0e6797a38ee44b389ab2ae6ec9f51ce733f6a877817a8c4a14c8d69aed7608e5",
+          "name": "vrf_output",
+          "type": "bytes"
+        },
+        {
+          "hex": "01010101",
+          "name": "vrf_proof",
+          "type": "bytes"
+        },
+        {
+          "name": "randomness_scheme",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "name": "bound_change_height",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "sticky_anchor_sequence",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "sticky_run_count",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "bool": true,
+          "name": "sticky_applied",
+          "type": "bool"
+        },
+        {
+          "fields": [
+            {
+              "name": "element_count",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "fields": [
+                {
+                  "name": "dispatch_round",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "hex": "3740ece5895ee82cb48b86014a34342426581d40a5cb387814a2582f3421dfde",
+                  "name": "handraise_root_digest",
+                  "type": "bytes"
+                },
+                {
+                  "hex": "c153fc65b67ab290079bf413121510975bc03b69c54fa991908c9b5b6d1ea9b8",
+                  "name": "roster_hash",
+                  "type": "bytes"
+                },
+                {
+                  "fields": [
+                    {
+                      "name": "element_count",
+                      "type": "uint32",
+                      "value": 1
+                    },
+                    {
+                      "fields": [
+                        {
+                          "hex": "6c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa6",
+                          "name": "dispatch_ticket_hash",
+                          "type": "bytes"
+                        },
+                        {
+                          "name": "rank",
+                          "type": "uint32",
+                          "value": 1
+                        },
+                        {
+                          "fields": [
+                            {
+                              "hex": "68f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a",
+                              "name": "candidate_pool_snapshot_id",
+                              "type": "bytes"
+                            },
+                            {
+                              "name": "slot",
+                              "type": "uint32",
+                              "value": 1
+                            },
+                            {
+                              "name": "slot_version",
+                              "type": "uint64",
+                              "value": 1
+                            },
+                            {
+                              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+                              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+                              "name": "operator_address",
+                              "type": "address"
+                            }
+                          ],
+                          "name": "member",
+                          "type": "frame"
+                        },
+                        {
+                          "name": "outcome",
+                          "type": "enum",
+                          "value": 1
+                        },
+                        {
+                          "hex": "75c4d9b253dc84b622cad25556ef21ba11070a2265dd1743bae567f2b2a7b584",
+                          "name": "reject_digest_or_zero32",
+                          "type": "bytes"
+                        },
+                        {
+                          "name": "timeout_tier_or_zero",
+                          "type": "uint32",
+                          "value": 1
+                        },
+                        {
+                          "name": "reject_reason",
+                          "type": "enum",
+                          "value": 0
+                        }
+                      ],
+                      "name": "element",
+                      "type": "frame"
+                    }
+                  ],
+                  "name": "attempts",
+                  "type": "frame"
+                },
+                {
+                  "name": "pass",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "element",
+              "type": "frame"
+            }
+          ],
+          "name": "rounds",
+          "type": "frame"
+        },
+        {
+          "hex": "6c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa6",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "name": "service_authorization_nonce",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "walk_rule",
+          "type": "uint32",
+          "value": 2
+        }
+      ],
+      "message_name": "task.v1.DispatchRecordV1",
+      "name": "task_v1_dispatchrecordv1_with_walk_rule",
+      "preimage_hex": "000000000000001b545255454f50454e5f44495350415443485f5245434f52445f56310000000000000004000000010000000000000018747275656f70656e2d7068617365312d766563746f722d31000000000000002014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf000000000000002033f1a382569171e2074fd3d53de747784a756544636a87be94ed84e71143497600000000000000205c3a09bf22e12411b6af48dfe0b85c2d9d1181cd391e089574c8cf3ca1e5e4ad0000000000000008000000000000000100000000000000141a642f0e3c3af545e7acbd38b07251b3990914f100000000000000080000000000000001000000000000002068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a0000000000000008000000000000000100000000000000200e6797a38ee44b389ab2ae6ec9f51ce733f6a877817a8c4a14c8d69aed7608e500000000000000040101010100000000000000040000000100000000000000080000000000000001000000000000000800000000000000010000000000000004000000010000000000000001010000000000000180000000000000000400000001000000000000016c00000000000000040000000100000000000000203740ece5895ee82cb48b86014a34342426581d40a5cb387814a2582f3421dfde0000000000000020c153fc65b67ab290079bf413121510975bc03b69c54fa991908c9b5b6d1ea9b800000000000000fc00000000000000040000000100000000000000e800000000000000206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa60000000000000004000000010000000000000060000000000000002068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a0000000000000004000000010000000000000008000000000000000100000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000400000001000000000000002075c4d9b253dc84b622cad25556ef21ba11070a2265dd1743bae567f2b2a7b58400000000000000040000000100000000000000040000000000000000000000040000000000000000000000206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa600000000000000080000000000000001000000000000000400000002",
+      "protobuf_hex": "08011218747275656f70656e2d7068617365312d766563746f722d311a2014bc7aeea995cfb037517220d0e981df255def7318b07ac0cba6ad82e3ac7ccf222033f1a382569171e2074fd3d53de747784a756544636a87be94ed84e7114349762a205c3a09bf22e12411b6af48dfe0b85c2d9d1181cd391e089574c8cf3ca1e5e4ad30013a2f747275656f70656e3172666a7a3772337538743635746561766835757471756a336b7776736a39383370336a636c7a40014a2068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a50015a200e6797a38ee44b389ab2ae6ec9f51ce733f6a877817a8c4a14c8d69aed7608e56204010101016801700178018001018801019201ec01080112203740ece5895ee82cb48b86014a34342426581d40a5cb387814a2582f3421dfde1a20c153fc65b67ab290079bf413121510975bc03b69c54fa991908c9b5b6d1ea9b822a3010a206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa610011a570a2068f89adb3e96f536e4f34e8d2145381c18ffe6841d5c7a90fe372a194bed070a10011801222f747275656f70656e3172666a7a3772337538743635746561766835757471756a336b7776736a39383370336a636c7a20012a2075c4d9b253dc84b622cad25556ef21ba11070a2265dd1743bae567f2b2a7b58430019a01206c0361e96e048f4d3c0658781abd9c82f4d1f8acd1490940f5896469daebefa6a20140d2799959c7cd74002509e51905e6cba157c3c65fb91f8da075a5c11a64513c0a2f125fb51b9f66930bb0fc4218c61ff09c48707f30c1a4233314da7f9218ad39b00101b80102",
+      "public_key_hex": "037ac89bda96fa90d6e960742ab5fc3ed2fe8a89694e686ba8bf49d6c0c01a3e3c",
+      "signature_field": 20,
+      "signature_hex": "7d15e028ed73d1a9077673e7964b9ddbebfe5d72f5ea7d45bbb51cbb2d58231a60d7b9ed20d3f275cc3b0b9b3f1aed40bb899014ead055aafe839c4cbb012657"
+    },
+    {
+      "contract_section": "Direct dispatch canonical signing projections",
       "digest_hex": "cc332cfa7a68567a3394ce2594fcdb9fc58164ca08324dd271b5e6f58aa2f9de",
       "domain": "TRUEOPEN_DISPATCH_REJECT_V1",
       "fields": [

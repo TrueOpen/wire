@@ -48,7 +48,10 @@ type fieldSpec struct {
 // first release. One that is unset is left out of the projection, so messages
 // signed before it existed keep their digest; an encoded zero is rejected,
 // because it would be a second encoding of the same digest.
-var framedWhenSet = map[string]string{"task.v1.DispatchAcceptV1": "accept_height"}
+var framedWhenSet = map[string]string{
+	"task.v1.DispatchAcceptV1": "accept_height",
+	"task.v1.DispatchRecordV1": "walk_rule",
+}
 
 type value struct {
 	varint uint64

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Every dispatch round starts at rank 0 (`task.v1`)
+
+- `DispatchRecordV1.walk_rule` (23): how the rounds of a record walk the drawn
+  order. It enters the signing projection only when set, so a record without it
+  keeps its digest; an encoded zero is rejected. An implementation that does not
+  know the field rejects a record that carries it, so the chain is upgraded
+  before the Task Builders.
+- `DispatchParamsV1.full_walk_height` (31): orders with an
+  `earliest_submit_height` at or above it are walked from rank 0 in every round.
+  Zero keeps the earlier walk. It is framed in the params hash only when set, so
+  no existing params hash changes.
+
 ### Receipts submitted by the Worker (`task.v1`)
 
 - `VerificationParamsV1.receipt_worker_window_blocks` (230) and
