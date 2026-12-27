@@ -75,6 +75,9 @@ message RevocationAnchorState {
   bool executed = 10;
   // The fault was cancelled: its rows are removed, a bounded number per block.
   bool cancelled = 11;
+  // The ticket the gateway recorded the task with, or empty. Its GPU node is paid by
+  // the task and cannot claim. The record itself is kept for a shorter time.
+  bytes recorded_ticket_hash = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // GatewayFaultPayClaimState is what one GPU node asks for an accepted ticket it
