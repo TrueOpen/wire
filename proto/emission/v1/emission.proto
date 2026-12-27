@@ -306,8 +306,9 @@ message DayPayeeWeight {
 
 // DayDispatchFlow is the qualified flow one gateway dispatched to one worker
 // for one model on one day, read by the concentration limit. When the day closes,
-// excluded_amount leaves the model's counted flow, the GATEWAY weight of
-// gateway_address, and, as ceil(excluded_amount * inference_amount / amount), the
+// excluded_amount leaves the model's counted flow; as
+// ceil(excluded_amount * gateway_amount / amount) it leaves the GATEWAY weight of
+// gateway_address, and as ceil(excluded_amount * inference_amount / amount) the
 // INFERENCE weight of worker_address.
 message DayDispatchFlow {
   uint64 day = 1;
@@ -320,6 +321,9 @@ message DayDispatchFlow {
   shared.v1.Amount excluded_amount = 7 [(gogoproto.nullable) = false];
   // Inference fee part of amount.
   shared.v1.Amount inference_amount = 8 [(gogoproto.nullable) = false];
+  // Part of amount that counts for the gateway: all of it, except the orders
+  // whose gateway share went to the security fund.
+  shared.v1.Amount gateway_amount = 9 [(gogoproto.nullable) = false];
 }
 
 // RewardBalance is the account of one minted reward after its day matured (key
