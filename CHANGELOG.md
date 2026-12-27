@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### How a replaced service key ended (`hub.v1`)
+
+- `BuilderState.previous_key_revoked` (16), `CortexNodeState.previous_key_revoked`
+  (17) and `CurrentServiceKeyViewV1.previous_key_revoked` (14) record whether the
+  previous generation was revoked or retired by an ordinary rotation. False in rows
+  written before the field existed.
+
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
 - `StakebookParamsV1.stake_voting_activation_days` (27) and

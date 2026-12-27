@@ -370,6 +370,8 @@ message CurrentServiceKeyViewV1 {
   optional uint64 previous_retired_height = 12;
   // Explicit current-key revoke cutoff, with presence matching its binding.
   optional uint64 revoked_height = 13;
+  // How the previous generation ended, as stored in the participant's state.
+  bool previous_key_revoked = 14;
 }
 
 // ServiceLifecycleViewV1 joins the identity and bond authorities.
