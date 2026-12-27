@@ -231,3 +231,13 @@ message QueryV1OutageClockResponse {
   // checks its own row to see whether its declaration is still in force.
   repeated V1ManualOutageDeclarationState declarations = 5 [(gogoproto.nullable) = false];
 }
+
+// QueryGatewayStandingRequest selects one gateway.
+message QueryGatewayStandingRequest {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryGatewayStandingResponse returns its row.
+message QueryGatewayStandingResponse {
+  GatewayStandingState standing = 1 [(gogoproto.nullable) = false];
+}
