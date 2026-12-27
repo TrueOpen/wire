@@ -26,6 +26,7 @@
 - `DispatchCompensationClaimState.accept_height` (19) keeps the height the Worker
   signed in its acceptance.
 - `DayClawback` (`emission.v1`) bounds what is taken back from one address per day.
+  `EmissionParamsV1.minted_day_clawback_from_day` (31) is the first day it applies to.
 - `GatewayLapseReasonV1` 4 and 5: stake and penalty.
 - Every new parameter is zero by default, which keeps the earlier rules and every
   published params hash.
