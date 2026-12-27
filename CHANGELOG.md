@@ -55,9 +55,9 @@
 
 - `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
   earn emission on a day, as a part of its bond.
-- `EmissionParamsV1.operator_daily_reward_caps` (28) with `OperatorDailyRewardCapV1`,
+- `EmissionParamsV1.operator_daily_reward_bps_of_bond` (28), with
   `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
-  largest daily reward of a GPU node operator.
+  largest daily reward of a GPU node operator, as a part of its bond.
 - `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
   value of the constant.
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and

@@ -362,7 +362,7 @@ message DayPayeeWeight {
   // decimal integer because the product does not fit in 64 bits; empty for the
   // other roles.
   string stake_weight = 9;
-  // Part of weight - excluded_weight above EmissionParamsV1.operator_daily_reward_caps,
+  // Part of weight - excluded_weight above EmissionParamsV1.operator_daily_reward_bps_of_bond,
   // in INFERENCE and CHECKER rows; zero for the other roles.
   uint64 capped_weight = 10;
 }
