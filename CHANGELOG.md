@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### A day whose settlement fails no longer holds back later days (`emission.v1`)
+
+- `DAY_STATUS_SET_ASIDE` (4) and `DayRecord.set_aside` (35, `DaySetAside`): after
+  repeated failures the most the day can pay is reserved, later days are settled as
+  usual, and the day is paid once its settlement succeeds.
+- `RewardClaimCursor.skipped_minted_days` (5): the days a delegator is still to be
+  paid minted rewards for although later ones were claimed.
+
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
 - `StakebookParamsV1.stake_voting_activation_days` (27) and
