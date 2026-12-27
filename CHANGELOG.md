@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Rules of the final economic model (`timelock.v1`, `custody.v1`, `stakebook.v1`, `task.v1`, `emission.v1`)
+
+- `MsgAcceptTimelockCanceller`, `MsgCustodyAcceptCanceller` (kind 12): a new canceller
+  of the timelock has to accept before it replaces the present one.
+  `GenesisState.pending_canceller_address` (5) holds the one that has not.
+- `MsgSetDelegationClosed`, `ValidatorStake.delegation_closed` (11): a validator can
+  stop taking new delegations. `ValidatorView.accepts_delegation` (5) tells it.
+- `verified_cards` in `MsgAllocateBootstrap` (6), `BootstrapSlot` (6) and the custody
+  proposal (7 and 5), with `RoleCap.per_cluster_cap` (4): the bootstrap funds of a GPU
+  node with several cards. It is part of the custody action hash.
+- `UnreportedOrderState`: an order that could not be written to the day ledger is
+  written later.
+- `EmissionParamsV1.max_order_amount` (29): the most of one order that earns emission.
+
 ### A day whose settlement fails no longer holds back later days (`emission.v1`)
 
 - `DAY_STATUS_SET_ASIDE` (4) and `DayRecord.set_aside` (35, `DaySetAside`): after

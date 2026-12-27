@@ -483,6 +483,48 @@
       "signing_digest": "c98754995226d77b6bbc665a2f5634c8f957be5667ce411a1645ac871d9d2255"
     },
     {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgSetDelegationClosed\",\"value\":{\"closed\":true,\"validator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgSetDelegationClosed msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgSetDelegationClosed(TypeValue value,string type)TypeValue(string validator_address,bool closed)",
+      "hash_struct": "e7da2c1ff9ab2b06cecd8767bd4b0c43297a269362843c66de98d731a6859664",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgSetDelegationClosed",
+          "value": {
+            "closed": true,
+            "validator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgSetDelegationClosed",
+      "name": "set_delegation_closed",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "a8e133e4e7d3499fd73d19abe224d39895c3a469540671e5632e8f026e33dde3",
+      "signature_65": "716c3bae8b28e01a07292234cd25758198f0b8f36fd47b69c5774ff510bc66dd7663680e33f72adab7860efe898f6b6178053cf3c270e28ef5e244a5b747e5aa1b",
+      "signing_digest": "e08f77f1853de7701cfa6717b21a67408622bc7a4230c8182dfc88a6271ddbf4"
+    },
+    {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgSetAutoCompound\",\"value\":{\"auto_compound_bps\":2500,\"owner_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":1}}],\"sequence\":\"9\"}",
       "domain": {
         "chain_id": "424242",
@@ -571,6 +613,54 @@
       "sha256": "2c951b33147a65e14436b6f3b8380ea631f96dcab99dd3aa55ad0d884a3b6795",
       "signature_65": "2ae1f8ec53bc9f51cda0523cca446eaee53627780aa726e61261a73ec2984a41211a991d31b62d0366aa0209e5949b20aa5a5069ad9217fe8440f8341c1021cd1c",
       "signing_digest": "b452e4f52617f5f271a6a7a1c566685d35a6e4ed9dacf6f6c7a4ad6c3e9fbbdd"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgAllocateBootstrap\",\"value\":{\"address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"amount\":{\"atomic_units\":\"30000000000000\"},\"expiry_day\":\"21000\",\"operator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":1,\"verified_cards\":4}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgAllocateBootstrap msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgAllocateBootstrap(TypeValue value,string type)TypeValue(int64 verified_cards,int64 role,string operator_address,string expiry_day,TypeValueAmount amount,string address)TypeValueAmount(string atomic_units)",
+      "hash_struct": "aa597d7d0951b8df75f75c74dc633373cfea9d8c88473f1094b6adcd9bc87fdc",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgAllocateBootstrap",
+          "value": {
+            "address": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+            "amount": {
+              "atomic_units": "30000000000000"
+            },
+            "expiry_day": "21000",
+            "operator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "role": 1,
+            "verified_cards": 4
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgAllocateBootstrap",
+      "name": "allocate_bootstrap_cards",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "a2898c81260d63972e83b13f1a7e9b7c8c0f77ec67292f788549f91dc42e16e8",
+      "signature_65": "85ddabe36ef81c5f37c476ccf7068ef7f72a4d64e6c2b1bf7b4240420d4842a52f9cf34793c038b036cad9f23e31929501107704b3781a8d3a5889be5d8e0c7d1c",
+      "signing_digest": "72fc317e91603bd454754d3cada876a461bbe23857ed74a2e930e8cb04b42b6b"
     },
     {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgRecallBootstrap\",\"value\":{\"address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"amount\":{\"atomic_units\":\"1000000\"},\"operator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":2}}],\"sequence\":\"9\"}",

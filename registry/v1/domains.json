@@ -758,12 +758,19 @@
           ]
         },
         {
+          "key": "kind=12",
+          "fields": [
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",
             "role",
             "amount",
-            "expiry_day"
+            "expiry_day",
+            "verified_cards"
           ]
         },
         {

@@ -31,6 +31,8 @@ service Msg {
   rpc Redelegate(MsgRedelegate) returns (MsgRedelegateResponse);
   // EditCommission changes a validator's commission.
   rpc EditCommission(MsgEditCommission) returns (MsgEditCommissionResponse);
+  // SetDelegationClosed says whether a validator takes new delegations.
+  rpc SetDelegationClosed(MsgSetDelegationClosed) returns (MsgSetDelegationClosedResponse);
   // SetAutoCompound sets the part of matured rewards kept as stake.
   rpc SetAutoCompound(MsgSetAutoCompound) returns (MsgSetAutoCompoundResponse);
   // AllocateBootstrap allocates or extends bootstrap funds.

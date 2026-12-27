@@ -75,6 +75,7 @@ message EventBootstrapAllocated {
   StakeRole role = 3;
   shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
   uint64 expiry_day = 5;
+  uint32 verified_cards = 6;
 }
 
 // EventBootstrapReplaced is emitted when real stake replaces bootstrap funds.
@@ -143,6 +144,13 @@ message EventCommissionEdited {
   uint32 old_commission_bps = 2;
   uint32 new_commission_bps = 3;
   uint64 effective_time = 4;
+}
+
+// EventDelegationClosedSet is emitted when a validator stops or starts taking new
+// delegations.
+message EventDelegationClosedSet {
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool closed = 2;
 }
 
 // EventStakeVotingActivated is emitted once, when voting moves to real stake.
