@@ -4,10 +4,10 @@ package hub.v1;
 
 import "google/api/annotations.proto";
 import "hub/v1/dispatch.proto";
+import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/query_bridge.proto";
 import "hub/v1/query_registry.proto";
 import "hub/v1/query_rewards.proto";
-import "hub/v1/tx_policy.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
 

@@ -11,8 +11,8 @@ import "hub/v1/msg_model_profile.proto";
 import "hub/v1/msg_registry.proto";
 import "hub/v1/msg_rewards.proto";
 import "hub/v1/msg_treasury.proto";
+import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/msg_vrf.proto";
-import "hub/v1/tx_policy.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
 

@@ -12,13 +12,13 @@ import "hub/v1/dispatch.proto";
 import "hub/v1/emergency_freeze.proto";
 import "hub/v1/fault.proto";
 import "hub/v1/model_profile_state.proto";
+import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/params.proto";
 import "hub/v1/participant_identity.proto";
 import "hub/v1/performance.proto";
 import "hub/v1/reward.proto";
 import "hub/v1/service_bond.proto";
 import "hub/v1/treasury.proto";
-import "hub/v1/tx_policy.proto";
 import "hub/v1/vrf.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
