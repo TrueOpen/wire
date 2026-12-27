@@ -13,7 +13,9 @@
 - `MsgSubmitInferReceipt.output_confirmation` (4) with `OutputStorageConfirmationV1`,
   and `TaskAuditMetaState.output_confirmed_by_gateway` (45): a Task Builder that
   confirmed the storage of the output cannot state that none reached it.
-- `GenesisState.gateway_receipt_counts` (126) and the query `GatewayReceiptCounts`.
+- `GenesisState.gateway_receipt_counts` (126) and the query `GatewayReceiptCounts`;
+  `QueryTaskBillingAttestationResponse.receipt_confirmation` (7) and
+  `check_due_height` (8).
 
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
