@@ -18,6 +18,7 @@ import "hub/v1/performance.proto";
 import "hub/v1/reward.proto";
 import "hub/v1/service_bond.proto";
 import "hub/v1/treasury.proto";
+import "hub/v1/tx_policy.proto";
 import "hub/v1/vrf.proto";
 
 option go_package = "github.com/TrueOpen/node/x/hub/types";
@@ -179,4 +180,8 @@ message GenesisState {
   repeated TreasurySpendRecordState treasury_spend_records = 123 [(gogoproto.nullable) = false];
   TreasurySpendYearState treasury_spend_year = 124;
   uint64 next_treasury_spend_sequence = 125;
+  // The transaction policy, absent on a chain that never had one, and the used
+  // fee-free allowances.
+  TxPolicyState tx_policy = 126;
+  repeated ProtocolQuotaState protocol_quotas = 127 [(gogoproto.nullable) = false];
 }

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Transaction fee rules enforced by every block (`hub.v1`)
+
+- `TxPolicyParamsV1`: the least fee per gas, the size of a paying transaction, and
+  the gas allowances under which gateways, GPU nodes and custody members send
+  protocol messages without a fee. A message the chain waits for from its signer
+  never needs one. The zero value keeps today's behavior, where the least fee is
+  each node's own mempool setting.
+- `MsgUpdateTxPolicy`, `Query/TxPolicy`, `Query/ProtocolQuota`, and
+  `GenesisState` fields 126-127.
+
 ### Frozen bootstrap funds per role, days the chain ran and beneficiary changes (`stakebook.v1`, `emission.v1`, `task.v1`)
 
 - `BootstrapRoleUsage.frozen` (3) and `StakebookParamsV1.frozen_releases_role_cap`
