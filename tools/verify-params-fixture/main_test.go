@@ -75,11 +75,13 @@ func TestVersionedFrameFramedThrough(t *testing.T) {
 func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	names := []string{"earlier", "accept_expiry_blocks", "worker_record_window_blocks"}
 	const height = "full_walk_height"
+	const schedule = "input_attestation_schedule"
 	message := protoimage.Message{Name: "DispatchParamsV1"}
 	for i, name := range names {
 		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 23 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	}
 	message.Field = append(message.Field, protoimage.Field{Name: height, Number: 31, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	message.Field = append(message.Field, protoimage.Field{Name: schedule, Number: 32, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
 	for _, tc := range []struct {
 		listed []string
@@ -92,6 +94,9 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 		{[]string{names[0], height}, true},
 		{[]string{names[0], names[1], names[2], height}, true},
 		{[]string{names[0], names[1], height}, false},
+		{[]string{names[0], schedule}, true},
+		{[]string{names[0], names[1], names[2], schedule}, true},
+		{[]string{names[0], names[1], schedule}, false},
 	} {
 		var got []fixtureField
 		for _, name := range tc.listed {
