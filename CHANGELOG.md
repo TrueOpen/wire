@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### More than half of the validators must agree (`stakebook.v1`)
+
+- `StakebookParamsV1.validator_votes_need_majority` (26) and
+  `ProposalVoteState.validator_majority` (11): before stake voting is active, a
+  proposal can also require a yes from more than half of the validators that can
+  vote. False, the default, changes nothing.
+
 ### A software upgrade can leave the timelock early (`custody.v1`, `timelock.v1`)
 
 - `MsgCustodyExpediteUpgrade`, `CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE` (11) and
