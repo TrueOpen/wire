@@ -514,13 +514,49 @@ message VerificationParamsV1 {
   // 0 exactly when receipt_worker_window_blocks is 0, otherwise 150..43200.
   uint64 receipt_pending_blocks = 238;
 
-  // Faults of being late. Fields 246-249 are framed in the params hash only when
-  // at least one of them is set, and frozen per task.
+  // V1 protocol: what follows when the audit material of a drawn order cannot be
+  // had. Fields 209, 211, 212, 213 and 240-243 are framed in the params hash only
+  // when at least one of them is set, and frozen per task. They need
+  // material_lock_rule 1, and must_audit_orders and recheck_unpaid_orders are set
+  // together. recheck_unpaid_orders excludes immediate settlement.
+  // The Worker's next orders that are all audited. Every further time in
+  // must_audit_decay_blocks doubles the number, up to must_audit_orders_max.
+  // 0: none.
+  uint32 must_audit_orders = 209;
+  uint32 must_audit_orders_max = 211;
+  // The Worker's orders that were not drawn and are not paid yet, of which this
+  // many are picked at random and audited. 0: none.
+  uint32 recheck_unpaid_orders = 212;
+  // Rechecked orders with a registered bundle that may be audited at a time, all
+  // Workers together; further ones wait in a queue. 0: no limit.
+  uint32 must_audit_network_max_open = 213;
+  // Largest age, from the receipt, of an order that can be picked.
+  uint64 recheck_max_order_age_blocks = 240;
+  // Longest a picked order waits for a place, and longest its audit takes; each
+  // is counted on its own. At least max_audit_lifecycle_blocks.
+  uint64 recheck_hold_max_blocks = 241;
+  // 1: the reports of reference Verifiers together count as one Verifier when the
+  // two reports that start a recheck are counted; one panel seat is still needed.
+  uint32 recheck_count_reference_reports = 242;
+  // Blocks without a further count after which must_audit_orders applies again
+  // from the start, provided the Worker delivered at least as many orders as the
+  // last count added.
+  uint64 must_audit_decay_blocks = 243;
+  // An order whose panel has no seat (every Verifier is busy, say) is reported by
+  // reference Verifiers only: this many different ones that report its material
+  // unavailable start a recheck. Such a recheck never counts towards
+  // must_audit_orders. 0: none does; otherwise at least 3.
+  uint32 recheck_unseated_reference_reports = 244;
+  // Faults of being late. Fields 246-249 are framed in the params hash as one group
+  // that the uint32 246 leads, only when at least one of them is set. The group comes
+  // last, after the one of fields 209, 211-213 and 240-244. Frozen per task.
   // 0: as before. 1: an accepted order without a result, a ticket both accepted
   // and rejected, and a Verifier seat that was missed are only recorded. They take
   // nothing from the bond, stop nobody and change neither the fault counters nor
   // the dispatch weight. It needs late_unsubmitted_rule 1 with every consequence
-  // zero, and it cannot be set back to 0.
+  // zero. The bits 2 and 4 of objective_fault_ladder_kinds and fields 233-235 have to
+  // be 0 with it: they charge or stop for the same faults. It cannot be set back
+  // to 0.
   uint32 timeout_fault_rule = 246;
   // Under rule 1: how long a Worker gets no new orders after audit material that
   // came late or not at all. A further one within material_pause_window_blocks
