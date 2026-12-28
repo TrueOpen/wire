@@ -789,6 +789,27 @@
           ]
         },
         {
+          "key": "kind=16",
+          "fields": [
+            "recipient_address",
+            "amount",
+            "deposit_reference"
+          ]
+        },
+        {
+          "key": "kind=17",
+          "fields": [
+            "burn_sequence",
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=18",
+          "fields": [
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",

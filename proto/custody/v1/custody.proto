@@ -42,6 +42,14 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_WITHDRAW_EMERGENCY = 14;
   // Refuse an emergency upgrade as the timelock's canceller. It has no delay.
   CUSTODY_ACTION_KIND_VETO_EMERGENCY = 15;
+  // Create coins of the business denom against a deposit; for the issuer's account.
+  // It has a delay above the limits of issuance.v1.IssuanceParamsV1.
+  CUSTODY_ACTION_KIND_MINT = 16;
+  // Create the amount of one burn again for its burner, because the payout failed. The
+  // delay is that of MINT.
+  CUSTODY_ACTION_KIND_REMINT = 17;
+  // Allow mints again after a member stopped them. It has no delay.
+  CUSTODY_ACTION_KIND_RESUME_ISSUANCE = 18;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -265,6 +273,27 @@ message CustodyVetoEmergency {
   string reason = 2;
 }
 
+// CustodyMint is the content of a MINT proposal.
+message CustodyMint {
+  string recipient_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+  // Number of the deposit, see issuance.v1.MintRecord. Each is minted once.
+  string deposit_reference = 3;
+}
+
+// CustodyRemint is the content of a REMINT proposal. The recipient and the amount are
+// those of the burn, which is reminted at most once.
+message CustodyRemint {
+  uint64 burn_sequence = 1;
+  // Why the payout failed.
+  string reason = 2;
+}
+
+// CustodyResumeIssuance is the content of a RESUME_ISSUANCE proposal.
+message CustodyResumeIssuance {
+  string reason = 1;
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -285,6 +314,9 @@ message CustodyAction {
     CustodyProposeEmergency propose_emergency = 13;
     CustodyWithdrawEmergency withdraw_emergency = 14;
     CustodyVetoEmergency veto_emergency = 15;
+    CustodyMint mint = 16;
+    CustodyRemint remint = 17;
+    CustodyResumeIssuance resume_issuance = 18;
   }
 }
 

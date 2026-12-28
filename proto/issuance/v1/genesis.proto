@@ -1,0 +1,26 @@
+syntax = "proto3";
+package issuance.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "issuance/v1/issuance.proto";
+
+option go_package = "github.com/TrueOpen/node/x/issuance/types";
+
+// GenesisState contains every issuance primary state needed for an exact export
+// and import round trip.
+message GenesisState {
+  IssuanceParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  IssuanceParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
+  IssuancePauseState pause = 3 [(gogoproto.nullable) = false];
+  // With no record in mints and burns the chain sets opening_supply to the supply it
+  // finds and every other total to zero.
+  IssuanceTotals totals = 4 [(gogoproto.nullable) = false];
+  IssuanceDayUsage day_usage = 5 [(gogoproto.nullable) = false];
+  // Both ascending by sequence.
+  repeated MintRecord mints = 6 [(gogoproto.nullable) = false];
+  repeated BurnRecord burns = 7 [(gogoproto.nullable) = false];
+}

@@ -882,6 +882,139 @@
       ],
       "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000000f0000000000000008000000000000000300000000000000196e6f74206275696c742066726f6d2074686520736f75726365",
       "action_hash": "19cbd4ac7f7cbe2432911b3c3fbf84e95f6beccb671de96b290dc9b5f3e93d15"
+    },
+    {
+      "name": "mint",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 16
+        },
+        {
+          "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+          "name": "recipient_address",
+          "type": "address"
+        },
+        {
+          "fields": [
+            {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "2500000000"
+            }
+          ],
+          "name": "amount",
+          "type": "frame"
+        },
+        {
+          "name": "deposit_reference",
+          "type": "string",
+          "utf8": "20261228-000123"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000010000000000000008000000000000000b000000000000000800000000000000010000000000000004000000100000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d30000000000000012000000000000000a32353030303030303030000000000000000f32303236313232382d303030313233",
+      "action_hash": "225dcb6205a4ffbc66bbf52558ad3dc14befe6d43645cb3f7e259255df12c29f"
+    },
+    {
+      "name": "remint",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 17
+        },
+        {
+          "name": "burn_sequence",
+          "type": "uint64",
+          "value": 42
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "the bank returned the payment"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000010000000000000008000000000000000b000000000000000800000000000000010000000000000004000000110000000000000008000000000000002a000000000000001d7468652062616e6b2072657475726e656420746865207061796d656e74",
+      "action_hash": "597d9373e6d75443950c75b4211e299dcff0782c559319e5f02a0d1c97189ca5"
+    },
+    {
+      "name": "resume_issuance",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 18
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "the deposit list was checked"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000010000000000000008000000000000000b00000000000000080000000000000001000000000000000400000012000000000000001c746865206465706f736974206c6973742077617320636865636b6564",
+      "action_hash": "7d87c9bd8613662d85fa1de8b55fe0946327a62b10d2abed21519e2a1712b287"
     }
   ]
 }

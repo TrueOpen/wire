@@ -1,0 +1,119 @@
+syntax = "proto3";
+package issuance.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/issuance/types";
+
+// IssuanceParamsV1 is the governed parameter root of the issuance module. Every
+// amount is in atomic units of the business denom.
+message IssuanceParamsV1 {
+  option (amino.name) = "trueopen/x/issuance/IssuanceParamsV1";
+  option (gogoproto.equal) = true;
+
+  // Parameter body schema version; 1 for this contract.
+  uint32 schema_version = 1;
+  // The largest amount one mint creates without waiting. Zero makes every mint wait
+  // for CustodyLimits.delay_seconds, at least 48 hours, after it is approved.
+  shared.v1.Amount mint_limit = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // The most that is created on one UTC day without waiting. A mint that would go
+  // above it waits. Mints that waited count too.
+  shared.v1.Amount daily_mint_limit = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // The smallest amount one MsgBurn takes. Zero sets no such limit.
+  shared.v1.Amount min_burn_amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// IssuanceParamsMetaState is written atomically with IssuanceParamsV1.
+message IssuanceParamsMetaState {
+  option (gogoproto.equal) = true;
+
+  uint64 params_version = 1;
+  uint64 updated_height = 2;
+}
+
+// IssuancePauseState says whether mints are stopped. Burns are never stopped.
+message IssuancePauseState {
+  bool paused = 1;
+  // The member that stopped them, empty when they are not.
+  string paused_by_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 3;
+  uint64 paused_height = 4;
+  uint64 paused_time = 5;
+}
+
+// IssuanceTotals ties the supply of the business denom to the records. At all times
+// supply = opening_supply + minted + reminted - burned.
+message IssuanceTotals {
+  // The supply when the module started.
+  shared.v1.Amount opening_supply = 1 [(gogoproto.nullable) = false];
+  // Created against deposits.
+  shared.v1.Amount minted = 2 [(gogoproto.nullable) = false];
+  // Created again for burns that could not be paid out.
+  shared.v1.Amount reminted = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount burned = 4 [(gogoproto.nullable) = false];
+  uint64 mint_count = 5;
+  uint64 remint_count = 6;
+  uint64 burn_count = 7;
+}
+
+// IssuanceDayUsage counts what was created on one UTC day, mints and remints together.
+message IssuanceDayUsage {
+  // UNIX seconds divided by 86400.
+  uint64 day = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+}
+
+// MintRecord is one mint against a deposit. It is kept forever, so a deposit cannot
+// be credited twice.
+message MintRecord {
+  // From 1, without gaps.
+  uint64 sequence = 1;
+  // Number of the deposit in the books of the issuer: 1-64 of A-Z, 0-9, '-', '.' and
+  // '_'. Lower case is refused, so one number has one spelling. It is public and must
+  // not say anything about the person or the bank account.
+  string deposit_reference = 2;
+  string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // The proposal of custody.v1 that created it.
+  uint64 proposal_id = 5;
+  uint64 height = 6;
+  // UNIX seconds.
+  uint64 time = 7;
+}
+
+// BurnRecord is one burn. The issuer pays it out off chain and names it by sequence.
+message BurnRecord {
+  // From 1, without gaps.
+  uint64 sequence = 1;
+  string burner_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // MsgBurn.withdrawal_reference. Not unique: anyone may repeat one, so a payment is
+  // matched by burner_address as well.
+  string withdrawal_reference = 4;
+  uint64 height = 5;
+  // UNIX seconds.
+  uint64 time = 6;
+  // Set when the payment failed and the amount was created again, which happens at
+  // most once.
+  BurnRemint remint = 7;
+}
+
+// BurnRemint says when the amount of a burn went back to its burner.
+message BurnRemint {
+  uint64 proposal_id = 1;
+  uint64 height = 2;
+  // UNIX seconds.
+  uint64 time = 3;
+}
