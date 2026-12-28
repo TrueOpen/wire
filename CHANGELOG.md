@@ -19,6 +19,13 @@
 - `verify-params-fixture` accepts two groups of one shape when they start with
   different lead numbers at the same offset.
 
+### How a replaced service key ended (`hub.v1`)
+
+- `BuilderState.previous_key_revoked` (16), `CortexNodeState.previous_key_revoked`
+  (17) and `CurrentServiceKeyViewV1.previous_key_revoked` (14) record whether the
+  previous generation was revoked or retired by an ordinary rotation. False in rows
+  written before the field existed.
+
 ### Reject code of a late dispatch record (`task.v1`)
 
 - The contract text of `DispatchParamsV1.unbonding_claim_exclusion_height` (33) says
