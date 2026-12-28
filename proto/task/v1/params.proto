@@ -519,6 +519,11 @@ message VerificationParamsV1 {
   // from the start, provided the Worker delivered at least as many orders as the
   // last count added.
   uint64 must_audit_decay_blocks = 243;
+  // An order whose panel has no seat (every Verifier is busy, say) is reported by
+  // reference Verifiers only: this many different ones that report its material
+  // unavailable start a recheck. Such a recheck never counts towards
+  // must_audit_orders. 0: none does; otherwise at least 3.
+  uint32 recheck_unseated_reference_reports = 244;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.

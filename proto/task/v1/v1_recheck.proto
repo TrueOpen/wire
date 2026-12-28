@@ -24,6 +24,10 @@ enum RecheckReasonV1 {
   RECHECK_REASON_V1_NOT_REGISTERED = 1;
   // Two distinct Verifiers of the panel reported BUILDER_UNAVAILABLE.
   RECHECK_REASON_V1_UNREACHABLE = 2;
+  // The panel has no seat, and recheck_unseated_reference_reports different
+  // reference Verifiers reported BUILDER_UNAVAILABLE. No new order is audited
+  // because of it, and it does not count towards must_audit_orders.
+  RECHECK_REASON_V1_REFERENCE_REPORTS = 3;
 }
 
 // RecheckTriggerStatusV1 is where a recheck stands.
@@ -190,6 +194,18 @@ message EventRecheckTriggered {
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   RecheckReasonV1 reason = 3;
   uint64 candidates = 4;
+}
+
+// EventRecheckNotStarted is emitted when the audit of an order without panel seats
+// ends without its material and too few reference Verifiers reported it, so that
+// no recheck started. in_service counts the reference Verifiers of the order's
+// model and environment class at that height.
+message EventRecheckNotStarted {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 reference_reports = 3;
+  uint32 required = 4;
+  uint32 in_service = 5;
 }
 
 // EventRecheckSeedWaiting is emitted from time to time while a recheck waits

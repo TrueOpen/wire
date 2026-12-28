@@ -16,6 +16,9 @@
   `TaskAuditMetaState.recheck_open` (46).
 - `WorkerBatchState`: `recheck_held_amount` (19), `recheck_held_count` (20),
   `recheck_refunded_amount` (21) and `recheck_selecting_count` (22).
+- `VerificationParamsV1.recheck_unseated_reference_reports` (244),
+  `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
+  whose panel has no seat can start a recheck from reference reports.
 
 ### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
 
