@@ -50,6 +50,10 @@ enum DispatchRejectReasonV1 {
   // cap. The chain checks the claim at record height and counts the reject
   // only when it does not hold.
   DISPATCH_REJECT_REASON_V1_LIABILITY_EXHAUSTED = 5;
+  // INPUT_NOT_RECEIVED means the complete order input was not at the Worker when
+  // it had to answer. Used only for orders under a row of
+  // DispatchParamsV1.input_attestation_schedule.
+  DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED = 6;
 }
 // AdmitRejectReasonV1 is the closed AdmitRejectReasonV1 registry.
 enum AdmitRejectReasonV1 {
@@ -335,6 +339,15 @@ message DispatchTicketV1 {
   bytes builder_service_signature = 25 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   reserved 26;
   uint64 service_authorization_nonce = 27;
+  // The committed height the Task Builder read when it issued the ticket, and the
+  // time by which it asks for an answer, before accept_deadline_ms. Both are set
+  // or neither: set only for an order under a row of
+  // DispatchParamsV1.input_attestation_schedule whose mode is not 0, and a Worker
+  // that announced support. They follow the other fields in the signing
+  // projection and are left out of it when unset, so tickets without them keep
+  // their digest. An encoded zero is rejected.
+  uint64 issue_height = 28;
+  uint64 answer_by_ms = 29;
 }
 // DispatchAttemptV1 defines the canonical DispatchAttemptV1 fields.
 message DispatchAttemptV1 {
@@ -420,6 +433,14 @@ message DispatchAcceptV1 {
   // when unset, so accepts without it keep their digest. An encoded zero is
   // rejected.
   uint64 accept_height = 9;
+  // The Worker states that it has received the complete order input: every part
+  // the Task Builder provides has arrived, and its size and hash match the ticket
+  // and the order. It does not state that the input is stored: keeping it is the
+  // Worker's own responsibility. Set only for a ticket that carries issue_height.
+  // It follows the other fields in the signing projection and is left out of it
+  // when unset, so accepts without it keep their digest. An encoded false is
+  // rejected.
+  bool input_held = 10;
 }
 // DispatchRejectV1 defines the canonical DispatchRejectV1 fields.
 message DispatchRejectV1 {
