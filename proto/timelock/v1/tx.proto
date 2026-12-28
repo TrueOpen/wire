@@ -15,6 +15,8 @@ service Msg {
   rpc QueueTimelocked(MsgQueueTimelocked) returns (MsgQueueTimelockedResponse);
   // CancelTimelocked cancels one queued operation; signed by the canceller.
   rpc CancelTimelocked(MsgCancelTimelocked) returns (MsgCancelTimelockedResponse);
+  // AcceptTimelockCanceller makes the signer the canceller governance named.
+  rpc AcceptTimelockCanceller(MsgAcceptTimelockCanceller) returns (MsgAcceptTimelockCancellerResponse);
   // UpdateTimelockParams applies one governed parameter version.
   rpc UpdateTimelockParams(MsgUpdateTimelockParams) returns (MsgUpdateTimelockParamsResponse);
 }

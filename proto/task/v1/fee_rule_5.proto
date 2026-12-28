@@ -118,6 +118,28 @@ message ImmediatePaidState {
   shared.v1.Amount clawed_back = 4 [(gogoproto.nullable) = false];
 }
 
+// UnreportedOrderState is an order, or the Checkers paid for it, that could not be
+// written to the day ledger when it was final (key (task_id, checkers_only)). The money
+// is paid already. The chain tries again until it succeeds, and the order then counts
+// for the day it succeeds on.
+message UnreportedOrderState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Set when only the Checkers were due, because the settlement of the task waited.
+  bool checkers_only = 2;
+  // Net compute amount of the settlement and the output tokens it is for.
+  shared.v1.Amount compute_amount = 3 [(gogoproto.nullable) = false];
+  uint64 output_tokens = 4;
+  repeated UnreportedCheckerFeeV1 checker_fees = 5 [(gogoproto.nullable) = false];
+  uint64 next_attempt_height = 6;
+  uint32 failed_attempts = 7;
+}
+
+// UnreportedCheckerFeeV1 is what one Checker was paid.
+message UnreportedCheckerFeeV1 {
+  string checker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+}
+
 // FeeRule5GenesisState carries the fee rule 5 stores.
 message FeeRule5GenesisState {
   repeated TaskDispatchBasisState dispatch_bases = 1 [(gogoproto.nullable) = false];
@@ -126,6 +148,8 @@ message FeeRule5GenesisState {
   // Validator fees that already are in the validator cash account and that
   // emission.v1 has not booked yet. The next settlement books them.
   shared.v1.Amount unbooked_validator_cash = 4 [(gogoproto.nullable) = false];
+  // Ascending by (task_id, checkers_only).
+  repeated UnreportedOrderState unreported_orders = 5 [(gogoproto.nullable) = false];
 }
 
 // EventImmediatePaid is emitted when a task is paid at finality instead of with

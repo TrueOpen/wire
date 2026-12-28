@@ -706,6 +706,34 @@ message DispatchParamsV1 {
   // notice; see docs/PHASE1_CONTRACT.md. It is framed in the params hash only
   // when it is set.
   uint64 full_walk_height = 31;
+
+  // From which height an order is dispatched with an input attestation. Rows are
+  // in strictly increasing order of effective_height. The row of an order is the
+  // last one at or below max(earliest_submit_height, bound_change_height); an
+  // order before the first row is under mode 0. The chain, Task Builders and
+  // Workers read the current list, never the one a Session froze. Outside genesis
+  // rows are only appended, with notice; see docs/PHASE1_CONTRACT.md. The list is
+  // framed in the params hash only when it is not empty.
+  repeated InputAttestationRowV1 input_attestation_schedule = 32;
+}
+
+// InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.
+message InputAttestationRowV1 {
+  option (gogoproto.equal) = true;
+
+  uint64 effective_height = 1;
+  // 0: no attestation. 1: a Worker may attest that it holds the order input.
+  // 2: only an accept that attests it can be recorded.
+  uint32 mode = 2;
+  // Largest number of passed-over members of an order that carry no statement of
+  // a second Task Builder. 0: not limited by this rule.
+  uint32 max_unwitnessed_skips = 3;
+  // Largest distance between a ticket's issue_height and the height that records
+  // it for the attestation to count toward the inference deadline.
+  uint64 attested_record_lag_blocks = 4;
+  // How far before the winner ticket's issue_height the dispatch of an order may
+  // have begun.
+  uint64 dispatch_walk_max_blocks = 5;
 }
 
 // PrefillCompensationV1 defines the canonical PrefillCompensationV1 fields.

@@ -2,6 +2,7 @@ syntax = "proto3";
 package timelock.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 import "timelock/v1/timelock.proto";
@@ -34,6 +35,8 @@ message QueryParamsResponse {
     (amino.dont_omitempty) = true
   ];
   TimelockParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+  // See GenesisState.pending_canceller_address.
+  string pending_canceller_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
 // QueryOperationRequest names one operation.

@@ -2,6 +2,7 @@ syntax = "proto3";
 package timelock.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "timelock/v1/timelock.proto";
 
@@ -17,4 +18,7 @@ message GenesisState {
   TimelockParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
   repeated QueuedOperation operations = 3 [(gogoproto.nullable) = false];
   uint64 next_operation_id = 4;
+  // The address governance named as the next canceller and that has not accepted yet;
+  // empty when there is none.
+  string pending_canceller_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }

@@ -48,6 +48,16 @@ const (
 	DispatchRecordCapabilityHeader = "Trueopen-Dispatch-Record-Notice"
 	// DispatchRecordCapabilityValue is the only value that declares it.
 	DispatchRecordCapabilityValue = "1"
+	// InputAttestationCapabilityHeader is the HTTP header that opts a stream in
+	// to DispatchTicketV1.issue_height and answer_by_ms,
+	// DispatchAcceptV1.input_held, DispatchStreamFrameV1.input_pending and the
+	// reject reason INPUT_NOT_RECEIVED. A Cortex that can decode the ticket fields
+	// sets it to InputAttestationCapabilityValue on its DispatchStream request. A
+	// Builder that takes the answers sets the same header on the response, and
+	// only when the request carried it. Without both, nothing changes.
+	InputAttestationCapabilityHeader = "Trueopen-Input-Attestation"
+	// InputAttestationCapabilityValue is the only value that declares it.
+	InputAttestationCapabilityValue = "1"
 )
 
 // Task types whose order input is text and may travel inline
@@ -124,6 +134,10 @@ func validateStreamShape(name string, fields decoded) error {
 	case "nexus.v1.DispatchOfferV1":
 		if len(fields[3]) != 0 && len(fields[3][0].bytes) > MaxInlineInputBytes {
 			return fmt.Errorf("%w: inline_input exceeds %d bytes", ErrDecode, MaxInlineInputBytes)
+		}
+	case "nexus.v1.DispatchInputPendingV1":
+		if len(bytesAt(fields, 1)) != sha256.Size || len(bytesAt(fields, 2)) != sha256.Size {
+			return fmt.Errorf("%w: input pending requires raw32 task and ticket hashes", ErrDecode)
 		}
 	case "nexus.v1.DispatchInputResponseV1":
 		index, count, total := scalarAt(fields, 6), scalarAt(fields, 7), scalarAt(fields, 4)

@@ -17,6 +17,28 @@
   `QueryTaskBillingAttestationResponse.receipt_confirmation` (7) and
   `check_due_height` (8).
 
+### Rules of the final economic model (`timelock.v1`, `custody.v1`, `stakebook.v1`, `task.v1`, `emission.v1`)
+
+- `MsgAcceptTimelockCanceller`, `MsgCustodyAcceptCanceller` (kind 12): a new canceller
+  of the timelock has to accept before it replaces the present one.
+  `GenesisState.pending_canceller_address` (5) holds the one that has not.
+- `MsgSetDelegationClosed`, `ValidatorStake.delegation_closed` (11): a validator can
+  stop taking new delegations. `ValidatorView.accepts_delegation` (5) tells it.
+- `verified_cards` in `MsgAllocateBootstrap` (6), `BootstrapSlot` (6) and the custody
+  proposal (7 and 5), with `RoleCap.per_cluster_cap` (4): the bootstrap funds of a GPU
+  node with several cards. It is part of the custody action hash.
+- `UnreportedOrderState`: an order that could not be written to the day ledger is
+  written later.
+- `EmissionParamsV1.max_order_amount` (29): the most of one order that earns emission.
+
+### A day whose settlement fails no longer holds back later days (`emission.v1`)
+
+- `DAY_STATUS_SET_ASIDE` (4) and `DayRecord.set_aside` (35, `DaySetAside`): after
+  repeated failures the most the day can pay is reserved, later days are settled as
+  usual, and the day is paid once its settlement succeeds.
+- `RewardClaimCursor.skipped_minted_days` (5): the days a delegator is still to be
+  paid minted rewards for although later ones were claimed.
+
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
 - `StakebookParamsV1.stake_voting_activation_days` (27) and
@@ -52,6 +74,23 @@
   value of the constant.
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
+
+### Input attestation on an accept (`task.v1`, `nexus.v1`)
+
+- `DispatchParamsV1.input_attestation_schedule` (32, `InputAttestationRowV1`): from
+  which height orders are dispatched with an input attestation. Empty keeps the
+  earlier rule. It is framed in the params hash only when it is not empty, so no
+  existing params hash changes.
+- `DispatchAcceptV1.input_held` (10) and `DispatchTicketV1.issue_height` (28) and
+  `answer_by_ms` (29). They enter the signing projection only when set, so messages
+  without them keep their digest; an encoded zero or false is rejected, and so is a
+  ticket with only one of its two fields. An implementation that does not know the
+  fields rejects a message that carries them: both sides of a stream opt in with
+  the header `Trueopen-Input-Attestation`.
+- `DispatchStreamFrameV1.input_pending` (24, `DispatchInputPendingV1`) and
+  `DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED` (6), for such streams only.
+- `TaskAssignmentState.input_attested` (27), `ticket_issue_height` (28) and
+  `attestation_rule_height` (29), unset for every order under mode 0.
 
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
