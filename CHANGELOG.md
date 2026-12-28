@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Reject code of a late dispatch record (`task.v1`)
+
+- The contract text of `DispatchParamsV1.unbonding_claim_exclusion_height` (33) says
+  which code a record past its deadline gets when it is refused for another reason,
+  too. No field, encoding or rule changes.
+
 ### Refused receipts of a Worker are recorded (`task.v1`)
 
 - `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid
