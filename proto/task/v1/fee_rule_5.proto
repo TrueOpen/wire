@@ -149,6 +149,9 @@ message FeeRule5GenesisState {
   shared.v1.Amount unbooked_validator_cash = 4 [(gogoproto.nullable) = false];
   // Ascending by task_id.
   repeated UnreportedOrderState unreported_orders = 5 [(gogoproto.nullable) = false];
+  // The check fees of rechecks that the day ledger did not take, ascending by task_id.
+  // Their compute_amount is 0: the order itself was written, or waits in the list above.
+  repeated UnreportedOrderState unreported_recheck_fees = 6 [(gogoproto.nullable) = false];
 }
 
 // EventImmediatePaid is emitted when a task is paid at finality instead of with
