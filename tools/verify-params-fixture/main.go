@@ -77,7 +77,7 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 // set. A fixture lists all fields of a range or none.
 var framedWhenSet = map[string][][2]int{
 	".task.v1.DispatchParamsV1":     {{24, 25}, {31, 31}, {32, 32}, {33, 35}},
-	".task.v1.VerificationParamsV1": {{232, 237}},
+	".task.v1.VerificationParamsV1": {{232, 237}, {246, 249}},
 	".task.v1.TaskFeeParamsV1":      {{16, 16}},
 	".hub.v1.EconomicsParamsV1":     {{7, 7}},
 }

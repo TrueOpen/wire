@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Faults of being late are recorded only (`task.v1`)
+
+- `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
+  without a result, a ticket both accepted and rejected, and a missed Verifier seat
+  without taking or stopping anything. `material_pause_blocks`, `_window_blocks` and
+  `_max_blocks` stop new orders for a short time after late or missing audit
+  material. `MaterialPauseState` and `EventMaterialPaused` go with them.
+- All four are zero by default, which keeps the earlier rules and every published
+  params hash.
+
 ### Limits of the dispatch compensation (`task.v1`)
 
 - `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
@@ -33,7 +43,6 @@
 - `VerificationParamsV1.recheck_unseated_reference_reports` (244),
   `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
   whose panel has no seat can start a recheck from reference reports.
-
 
 ### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
 
