@@ -100,6 +100,16 @@ message WorkerBatchState {
   // the batch is created from the settlement period schedule. Zero on a batch
   // created before the schedule existed, whose close is period * length + length.
   uint64 close_height = 18;
+  // V1 protocol: Worker net of member tasks that a recheck holds (not part of
+  // worker_due), how many tasks that is, and what rechecks refunded to users.
+  // Unset until a recheck holds a member. worker_due (paid_amount once paid),
+  // held, refunded and forfeited amounts add up to the worker_net of the members.
+  shared.v1.Amount recheck_held_amount = 19;
+  uint32 recheck_held_count = 20;
+  shared.v1.Amount recheck_refunded_amount = 21;
+  // Rechecks that still pick orders of this batch; while non-zero the batch is
+  // not paid.
+  uint32 recheck_selecting_count = 22;
 }
 
 // WorkerBatchTaskState records that one task belongs to one Worker batch and

@@ -253,6 +253,22 @@ bound_change_height) must be below closed_height. Its sequence must be below
 next_expected_sequence + max_pending_per_session, with checked addition.
 Lifecycle checks read the Session's fixed parameter version.
 
+`DispatchParamsV1.unbonding_claim_exclusion_height` (33) and the pair
+`worker_claim_window_blocks` (34) and `max_worker_claims_per_window` (35) are read
+from the current parameters, not from the Session's version. A record refused at or
+above the first height because of its winner's own unbonding leaves a winner-ineligible
+marker with reason UNBONDING. That is: the winner has a pause for an outstanding
+unbonding, or its bond is below the tier floor or the order value multiple and would
+meet it together with the amount it is unbonding. That marker is not a fault. From
+the same height on, a record past its deadline leaves no marker of any reason and no
+fault, and the ticket keeps its claim. Where such a record would have left a marker, it
+is refused with RECORD_LATE. Any other refusal that comes before the check of the
+deadline keeps its own code, also for a record past its deadline: for example
+WINNER_NOT_ELIGIBLE for a winner without an active service key. The pair limits how many claims one Worker
+registers in any run of consecutive blocks of that length, whatever became of them,
+except one whose row was replaced; a claim above the limit is refused with
+COMPENSATION_CLAIM_LIMIT, is not consumed and may be sent again within its claim window.
+
 Claims verify the Builder proof, acceptance and order hash without reconstructing
 historical user/session-key authorization. PENDING or PAID blocks another ticket
 at that sequence; DISMISSED may be replaced atomically, deleting the old ticket
@@ -348,6 +364,63 @@ Recording by the Worker (`MsgRecordOwnDispatch`):
 `accept_height` is framed in the signing projection after
 `service_authorization_nonce`, and only when it is set. An encoded zero is
 rejected. Neither party states the expiry itself: it follows from the parameter.
+
+`DispatchParamsV1.full_walk_height` (H) selects how the rounds of an order walk the
+drawn order. H is compared with the signed `earliest_submit_height`, so the chain,
+the Task Builder and the Workers derive the same answer at any time:
+
+| `DispatchRecordV1.walk_rule` | Written by | Accepted while H is zero or above the start height | Accepted from H on |
+|---|---|---|---|
+| 0 (unset) | a Task Builder that does not know the field | yes | no |
+| 1 | a Task Builder that knows the field, earlier walk | yes | no |
+| 2 | a Task Builder that knows the field, full walk | no | yes |
+
+- A record under another rule is rejected alone. It is no fault of its Builder and
+  brings no penalty, but the order is not recorded.
+- Earlier walk: each round continues after the last rank of the round before it.
+- Full walk: each round starts at rank 0 and passes over the members the order
+  already asked. Ranks rise within a round, and no rank occurs twice in a record. A
+  VOIDED or REVOKED attempt counts against `max_skips` and ends its round.
+- A draw challenge accounts for every rank from 0 in the last round of an order from
+  H on. Its earlier rounds are judged as before, because an order sent again may
+  have had them before H.
+- Rounds under a pass (admission without a bond) keep their own rules.
+- Record admission, challenges and Workers read the current value of H, never the
+  one a Session froze: a Session opened before H was set would otherwise keep the
+  earlier rule for its whole life.
+- H is set to at least the notice ahead of the current height. Once H is the notice
+  or less ahead, it can no longer be moved or cleared. The notice is a constant of
+  the chain, 28800 blocks. A genesis may set any H.
+- Before H is set, the latest record of every current Task Builder should carry
+  `walk_rule` 1. A Task Builder that has not been upgraded by H has its records
+  rejected and owes its Workers the dispatch compensation.
+
+`walk_rule` is framed in the signing projection after
+`service_authorization_nonce`, and only when it is set. An encoded zero is rejected.
+
+### Graded gateway penalties
+
+A proven draw deviation, double dispatch or input mismatch leads to a penalty when the
+height of its kind in `StakebookParamsV1` (30, 29, 31) is set and the order's signed
+`earliest_submit_height` is at or above it. Otherwise the earlier rule applies.
+
+- Outside genesis a height is set, or moved, to at least 28800 blocks ahead of the
+  current one. It can be cleared at any time, with immediate effect; faults that are
+  already pending stay until they are cancelled one by one. The draw height is not below
+  `full_walk_height`, and zero while that is.
+- Once proven, the gateway dispatches nothing. After `gateway_fault_delay_blocks` the
+  fault is executed, unless governance or the review authority cancelled or held it.
+- Several pending faults make one penalty. The stake is taken once, when the first
+  fault that is neither cancelled nor held falls due. Each fault takes back the
+  emission of its own order, and of the renewals that count on it, when it falls due.
+- The coins taken first pay the GPU nodes that claimed unpaid work, in proportion when
+  they do not suffice, and the rest goes to the security fund. This waits until every
+  fault of the penalty was executed or cancelled. Payments never exceed the coins taken.
+- After the first penalty the operator resumes with `MsgResumeGatewayDispatch`, not
+  before the end of the epoch that contains the height ten blocks after the proof. Only
+  an order with an `earliest_submit_height` above the resumed height plus one can lead to
+  the next penalty, which takes the rest and is final.
+- Pending faults have no limit in number.
 
 `ProtocolRotationWindowHardLimitsV1` freezes record/claim/rebuttal/challenge/
 response maxima at 600/7200/1800/7200/1800 blocks. The complete proof interval
@@ -762,6 +835,77 @@ the header ignores it, (3) the Builder, which sets
 order of the last two: a Builder with the setting on sends nothing inline to a
 Cortex that did not declare it. To turn the feature off, set either side to 0;
 a Builder stops at its next offer, a Cortex at its next reconnect.
+
+### Input attestation
+
+`DispatchParamsV1.input_attestation_schedule` lets a Worker state on its accept
+that it holds the complete order input. The list is empty by default: then no
+field below is used and every message and digest is what it was.
+
+Row of an order. Each `InputAttestationRowV1` starts at `effective_height`. The
+row of an order is the last one at or below `max(earliest_submit_height,
+bound_change_height)` (`dispatch.InputAttestationRuleHeight`,
+`InputAttestationRowAt`). Both heights are signed, so the chain, the Task Builder
+and the Worker derive the same row at any time. All of them read the current list,
+never the one a Session froze. An order before the first row is under mode 0.
+
+| `mode` | Tickets | Accepts |
+|---|---|---|
+| 0 | carry no `issue_height` or `answer_by_ms` | carry no `input_held` |
+| 1 | may carry both | may carry `input_held` |
+| 2 | the winner ticket carries both | must carry `input_held` to be recorded |
+
+Changing the list. Rows are in strictly increasing order of `effective_height`.
+Outside genesis a row is only appended, and it starts at least the notice ahead of
+the current height: one epoch plus `record_deadline_blocks`. A row that was
+published is never changed or removed, so an earlier mode is restored by appending
+a row. A mode rises by one at a time and may return to 0 at any row. There are at
+most 64 rows; the last four may only have mode 0.
+
+Negotiation. The new fields are strictly decoded, so they are used only on a stream
+where both sides declared the HTTP header `Trueopen-Input-Attestation: 1`
+(`dispatch.InputAttestationCapabilityHeader`): the Cortex on its `DispatchStream`
+request, the Builder on the response, and only when the request carried it. A
+winner ticket and accept also reach the other selected Task Builders and the
+chain. The chain is therefore upgraded first, then every Task Builder, then the
+Workers, and a row above mode 0 is appended last.
+
+Ticket. `issue_height` is the committed height the Builder read when it issued the
+ticket; `answer_by_ms` is the time by which it asks for an answer, before
+`accept_deadline_ms`. They are set together: a ticket with one of them is
+malformed, because the two frames have the same width and either alone would have
+the projection of the other. A Worker answers only a ticket whose `issue_height` is
+near the height it reads itself (50 blocks is recommended); `issue_height` may not
+exceed the height that records the order.
+
+Accept. A Worker sets `input_held` only for a ticket that carries `issue_height`,
+and only after every part of the input the Builder provides has arrived and its
+size and SHA-256 match the ticket and the order. `input_held` states receipt, not
+storage: keeping the input is the Worker's own responsibility, and an input lost
+afterwards does not change what the accept states. The Worker stores the signed
+accept durably before it sends it, signs a ticket once, and sends the stored bytes
+again after a reconnect or restart. The input may be stored before or after the
+send, but is stored before the Worker signs an infer receipt for the order. A
+Worker that lost it asks the Builder for it again. The Worker keeps the input until
+the task is final, or until the record deadline when the order is never recorded.
+`input_held` needs no `accept_height` and does not change its rules.
+
+Input not there yet. Under mode 1 with `max_unwitnessed_skips` 0 the Worker may
+accept without `input_held`, as before. Otherwise, before `answer_by_ms`, it sends
+`DispatchInputPendingV1` once to each Builder that sent it the ticket and declared
+the header. That message is no answer, has no signature and is never recorded; it
+takes a business cursor and is not sent again on another binding. When the input
+arrives the Worker sends its one accept or reject. If it is still missing shortly
+before `accept_deadline_ms`, the Worker rejects with `INPUT_NOT_RECEIVED`. For an
+order under mode 1 or 2, bytes whose size or hash differ from the ticket are input
+that has not arrived, not an invalid ticket.
+
+Record. The chain stores `input_attested`, `ticket_issue_height` and
+`attestation_rule_height` in `TaskAssignmentState`. Under mode 0 all three stay
+unset; otherwise `attestation_rule_height` is always written.
+
+The new fields follow the others in the signing projection and only when set; an
+encoded zero or false is rejected.
 
 ## Event routing and gap recovery
 

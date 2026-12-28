@@ -7,11 +7,18 @@
   ],
   "files": [
     {
+      "path": "emergency_upgrade_v1.json",
+      "origin": "wire",
+      "contract_section": "Public wire domains TRUEOPEN_EMERGENCY_UPGRADE_V1 and TRUEOPEN_EMERGENCY_PROGRAM_V1",
+      "bytes": 6383,
+      "sha256": "03a1acac35a75709416dbb29e6bc30dd69a14fdb364e7e035e87ded699cb5d38"
+    },
+    {
       "path": "wallet_messages_amino_v1.json",
       "origin": "wire",
       "contract_section": "EIP-712 signing of the wallet messages of timelock.v1",
-      "bytes": 2759,
-      "sha256": "ecfb7ba3aa1cbd65e3192d5cea3caa35a2f6e2b4a3d53d36cee38dc4aa9f1348"
+      "bytes": 9680,
+      "sha256": "e5068201689b362bebae46fc6c02c0085343acfdcecc5588b7a75b040555724b"
     }
   ]
 }

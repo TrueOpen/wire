@@ -51,6 +51,42 @@ message MsgCancelTimelockedResponse {
   shared.v1.MutationStatusV1 status = 1;
 }
 
+// MsgAcceptTimelockCanceller makes the signer the canceller. Governance must have named
+// it with MsgUpdateTimelockParams. A custody account accepts with
+// custody.v1.MsgCustodyAcceptCanceller.
+message MsgAcceptTimelockCanceller {
+  option (cosmos.msg.v1.signer) = "canceller_address";
+  option (amino.name) = "trueopen/x/timelock/MsgAcceptTimelockCanceller";
+
+  string canceller_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// MsgAcceptTimelockCancellerResponse returns the committed parameter version.
+message MsgAcceptTimelockCancellerResponse {
+  uint64 new_version = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgSignEmergencyUpgrade gives the consent of one validator to the emergency upgrade
+// that is open, or takes it back. Both work only until the plan is written.
+message MsgSignEmergencyUpgrade {
+  option (cosmos.msg.v1.signer) = "validator_address";
+  option (amino.name) = "trueopen/x/timelock/MsgSignEmergencyUpgrade";
+
+  // Account address of the operator, which signs.
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 emergency_id = 2;
+  // EmergencyUpgrade.content_hash.
+  string content_hash = 3;
+  // Takes an earlier consent back.
+  bool withdraw = 4;
+}
+
+// MsgSignEmergencyUpgradeResponse reports whether the consent changed.
+message MsgSignEmergencyUpgradeResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
 // MsgUpdateTimelockParams applies one governed TimelockParamsV1 update.
 message MsgUpdateTimelockParams {
   option (cosmos.msg.v1.signer) = "authority";

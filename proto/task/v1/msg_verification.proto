@@ -61,6 +61,24 @@ message MsgSubmitInferReceipt {
 
   InferReceiptV3 receipt = 1 [(gogoproto.nullable) = false];
   string submitter_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Optional, for a receipt that will wait under receipt_pending_blocks: the
+  // recording Task Builder's own confirmation that it stored the output. When it
+  // verifies, that Task Builder can no longer state OUTPUT_NOT_RECEIVED. One that
+  // does not verify is ignored and does not make the receipt fail.
+  OutputStorageConfirmationV1 output_confirmation = 4;
+}
+
+// OutputStorageConfirmationV1 carries what the chain does not know of a
+// nexus.v1.BuilderStorageConfirmationV1 over the OUTPUT object of a receipt. The
+// rest of the signed fields are: schema_version 1, the chain's id, the recording
+// Task Builder, the object (task_hash, session_id and task_id of the order,
+// content_hash = receipt.output_hash), size_bytes = receipt.output_size_bytes
+// and artifact_total_size_bytes 0.
+message OutputStorageConfirmationV1 {
+  uint64 service_authorization_nonce = 1;
+  uint64 retention_until_height = 2;
+  // Compact low-S raw64 signature.
+  bytes service_signature = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
 }
 
 // MsgSubmitInferReceiptResponse is the receipt acknowledgement.
@@ -93,6 +111,9 @@ message BatchReceiptEntryV1 {
   // C6: 0 when billing_status is VERIFIED; SUSPECTED_MISMATCH (1) or
   // RULE_UNCOVERED (2) when billing_status is PENDING.
   BillingAnomalyClassV1 billing_anomaly_class = 6;
+  // Required when the receipt already waits on chain under
+  // receipt_pending_blocks.
+  ReceiptDeliveryCheckV1 delivery_check = 7;
 }
 
 // MsgBatchSubmitInferReceipts is the only entry by which a Task Builder
@@ -125,6 +146,10 @@ message SlowReceiptAttestationV1 {
   // and anomaly class rules as BatchReceiptEntryV1.
   bytes attested_billing_digest = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   BillingAnomalyClassV1 billing_anomaly_class = 11;
+  // Required for a receipt that waits under receipt_pending_blocks. Only the
+  // recording Task Builder's item has an effect on such a receipt; another
+  // selected one is answered NOOP.
+  ReceiptDeliveryCheckV1 delivery_check = 12;
 }
 
 // MsgAttestSlowReceipts checks slow-channel receipts: inside the check window
@@ -797,14 +822,14 @@ message MsgDeclareOperatorEnvClass {
 message MsgDeclareOperatorEnvClassResponse {}
 
 // MsgResolveVerifierPenalty acts on pending Verifier penalties inside their
-// publication window (C3, LEAD_DECISIONS 7): x/gov may CANCEL, HOLD or
-// APPLY; the cheat review authority (verification.cheat_review_authority)
-// may only CANCEL or HOLD. CANCEL removes the penalty and the fault ledger
-// entry it belongs to and shortens the Verifier's automatic suspension to
-// what its remaining findings impose. A ledger entry is a whole settlement
-// period's finding: cancelling the penalty of a period's first wrong vote
-// also forgives the wrong votes of that period merged into it, which are not
-// charged again; to keep the period charged, HOLD instead.
+// publication window (C3, LEAD_DECISIONS 7): x/gov may CANCEL, HOLD, APPLY or
+// EXTEND; the cheat review authority (verification.cheat_review_authority) may
+// only CANCEL or HOLD. CANCEL removes the penalty and the fault ledger entry
+// it belongs to and shortens the Verifier's automatic suspension to what its
+// remaining findings impose. A ledger entry is a whole settlement period's
+// finding: cancelling the penalty of a period's first wrong vote also forgives
+// the wrong votes of that period merged into it, which are not charged again;
+// to keep the period charged, HOLD instead.
 message MsgResolveVerifierPenalty {
   option (cosmos.msg.v1.signer) = "authority";
   option (amino.name) = "trueopen/x/task/MsgResolveVerifierPenalty";

@@ -75,6 +75,7 @@ message EventBootstrapAllocated {
   StakeRole role = 3;
   shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
   uint64 expiry_day = 5;
+  uint32 verified_cards = 6;
 }
 
 // EventBootstrapReplaced is emitted when real stake replaces bootstrap funds.
@@ -143,6 +144,61 @@ message EventCommissionEdited {
   uint32 old_commission_bps = 2;
   uint32 new_commission_bps = 3;
   uint64 effective_time = 4;
+}
+
+// EventGatewayFaultConfirmed is emitted when a proven fault stops a gateway.
+message EventGatewayFaultConfirmed {
+  GatewayPendingFault fault = 1 [(gogoproto.nullable) = false];
+}
+
+// EventGatewayPenaltyExecuted is emitted when a pending fault is executed.
+message EventGatewayPenaltyExecuted {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Zero for a merged fault.
+  uint32 slash_bps = 3;
+  // Coins taken, and bootstrap funds frozen.
+  shared.v1.Amount taken = 4 [(gogoproto.nullable) = false];
+  shared.v1.Amount bootstrap_frozen = 5 [(gogoproto.nullable) = false];
+  bool merged = 6;
+  bool tombstoned = 7;
+}
+
+// EventGatewayPenaltyResolved is emitted per fault that MsgResolveGatewayPenalty
+// changed.
+message EventGatewayPenaltyResolved {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  GatewayPenaltyActionV1 action = 3;
+  string authority = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 5;
+}
+
+// EventGatewayPenaltyFailed is emitted when a fault could not be executed. Nothing
+// changed; it is tried again.
+message EventGatewayPenaltyFailed {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// EventGatewayPenaltyDistributed is emitted when the coins of a penalty were paid out.
+message EventGatewayPenaltyDistributed {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount to_workers = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount to_security_fund = 3 [(gogoproto.nullable) = false];
+}
+
+// EventGatewayDispatchResumed is emitted when a gateway may dispatch again.
+message EventGatewayDispatchResumed {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 2;
+}
+
+// EventDelegationClosedSet is emitted when a validator stops or starts taking new
+// delegations.
+message EventDelegationClosedSet {
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool closed = 2;
 }
 
 // EventStakeVotingActivated is emitted once, when voting moves to real stake.

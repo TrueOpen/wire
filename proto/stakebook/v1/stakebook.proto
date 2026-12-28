@@ -4,6 +4,7 @@ package stakebook.v1;
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 
 option go_package = "github.com/TrueOpen/node/x/stakebook/types";
@@ -155,6 +156,9 @@ message BootstrapSlot {
   // no unfinished order or check.
   uint64 expiry_day = 4;
   uint64 allocation_id = 5;
+  // Cards of the holder that were verified when funds were last allocated, in the GPU
+  // role; zero reads as one.
+  uint32 verified_cards = 6;
 }
 
 // BootstrapRoleUsage is what one role takes of its cap.
@@ -214,6 +218,69 @@ message GatewayStake {
   repeated UnbondingEntry unbonding = 4 [(gogoproto.nullable) = false];
 }
 
+// GatewayPenaltyState is the penalty record of one gateway (key gateway_address).
+message GatewayPenaltyState {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Penalties executed, for good.
+  uint32 executed_count = 2;
+  // The gateway dispatches again only after its operator sends
+  // MsgResumeGatewayDispatch, at resume_from_height or later.
+  bool awaits_resume = 3;
+  uint64 resume_from_height = 4;
+  // Height of the last resumption. Only an order with an earliest_submit_height
+  // above it plus one can lead to another penalty.
+  uint64 resumed_height = 5;
+  bool tombstoned = 6;
+  // Rows of GatewayPendingFault.
+  uint32 pending_faults = 7;
+  // Coins of the running penalty that are not paid out yet. They wait until each of
+  // its faults was executed or cancelled, or until distribute_by_height.
+  shared.v1.Amount undistributed = 8 [(gogoproto.nullable) = false];
+  // Height the gateway was stopped at; zero while it may dispatch. An order whose
+  // earliest_submit_height is at most 10 blocks above it is still recorded.
+  uint64 stopped_since_height = 9;
+  // The faults executed by this height share undistributed, whatever is still
+  // pending; zero while there is nothing to pay out.
+  uint64 distribute_by_height = 10;
+}
+
+// GatewayPendingFault is one proven fault that is not executed yet (key
+// (gateway_address, fault_id)). Their number has no limit, so a gateway cannot
+// crowd out the proof of a fault with others.
+message GatewayPendingFault {
+  string gateway_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.DispatchChallengeKindV1 kind = 3;
+  bytes task_id = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Signed earliest_submit_height of the order.
+  uint64 order_height = 5;
+  uint64 confirmed_height = 6;
+  uint64 execute_at_height = 7;
+  // Another fault of the same penalty took the stake, or the order is from before
+  // the last resumption. The emission of the order is still taken back.
+  bool merged = 8;
+  bool held = 9;
+  uint64 held_since_height = 10;
+  string held_by_address = 11 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool hold_used = 12;
+  bool extended = 13;
+  bool execution_failed = 14;
+}
+
+// GatewayPenaltyActionV1 is what MsgResolveGatewayPenalty does to a pending fault.
+enum GatewayPenaltyActionV1 {
+  // Never written.
+  GATEWAY_PENALTY_ACTION_V1_UNSPECIFIED = 0;
+  // Withdraw the fault. Governance or the penalty review authority, at any time.
+  GATEWAY_PENALTY_ACTION_V1_CANCEL = 1;
+  // Stop its execution until it is decided. Governance or the review authority, once.
+  GATEWAY_PENALTY_ACTION_V1_HOLD = 2;
+  // Execute it now. Governance only.
+  GATEWAY_PENALTY_ACTION_V1_APPLY = 3;
+  // Give a hold one more period. Governance only, once.
+  GATEWAY_PENALTY_ACTION_V1_EXTEND = 4;
+}
+
 // OperatorFloor is the operator threshold a gateway or validator first met. Raising
 // the threshold does not reach an operator whose own stake, bootstrap funds
 // included, stays at or above it. The row ends when the stake falls below it.
@@ -242,6 +309,9 @@ message ValidatorStake {
   repeated UnbondingEntry unbonding = 9 [(gogoproto.nullable) = false];
   // Set once the validator left the active set in an orderly exit.
   bool exited = 10;
+  // Set by the validator: it takes no new delegation. What is delegated stays, and
+  // earns and leaves as before.
+  bool delegation_closed = 11;
 }
 
 // Delegation is one delegator's share of a validator's delegated total.
@@ -349,9 +419,13 @@ message ProposalVoteState {
   // Pass rule of the tier, frozen when voting starts. A parameter change during
   // the voting does not apply to this proposal.
   VoteTierParams tier_params = 10 [(gogoproto.nullable) = false];
+  // StakebookParamsV1.validator_votes_need_majority, frozen together with
+  // tier_params. Always false with stake_voting.
+  bool validator_majority = 11;
 }
 
-// ProposalValidatorVoteState is the delegated power one validator does not vote
+// ProposalValidatorVoteState exists for every validator that voted on the proposal
+// or lost delegated power on it. It is the delegated power one validator does not vote
 // with on one proposal, because the delegators vote themselves (key (proposal_id,
 // validator_address)). Each such delegator adds its power at the proposal's
 // snapshot, computed from its shares (VotingCheckpoint), once, whatever it delegates later and however often it

@@ -59,6 +59,10 @@ enum AuditTriggerKindV1 {
   // Probe order or operator forced audit; also the kind of a forced draw at a
   // height that produced no verified beacon.
   AUDIT_TRIGGER_KIND_V1_OPS_FORCE = 4;
+  // The Worker's forced audits (WorkerMustAuditState).
+  AUDIT_TRIGGER_KIND_V1_MUST_AUDIT = 5;
+  // An order that was not drawn, audited by a recheck (RecheckOrderState).
+  AUDIT_TRIGGER_KIND_V1_RECHECK = 6;
 }
 
 // AuditConclusionV1 is the final conclusion of one task's audit.
@@ -83,6 +87,39 @@ enum AuditConclusionV1 {
   // nor penalised, and no verification fee is paid. The cause is in
   // TaskAuditMetaState.unavailable_reason.
   AUDIT_CONCLUSION_V1_MATERIAL_UNAVAILABLE = 7;
+  // The recording Task Builder did not confirm a receipt the Worker submitted
+  // itself: never drawn, refunded in full, the Worker is neither paid nor
+  // penalised. TaskAuditMetaState.receipt_confirmation says which case it is.
+  AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED = 8;
+}
+
+// ReceiptConfirmationV1 is where a receipt stands that the Worker submitted
+// itself under receipt_pending_blocks.
+enum ReceiptConfirmationV1 {
+  // The rule does not apply to this receipt.
+  RECEIPT_CONFIRMATION_V1_UNSPECIFIED = 0;
+  // Waiting for the recording Task Builder, until slow_due_height.
+  RECEIPT_CONFIRMATION_V1_PENDING = 1;
+  // It checked the receipt against the output it holds: the task goes on to the
+  // draw like any other.
+  RECEIPT_CONFIRMATION_V1_CONFIRMED = 2;
+  // It says that no output reached it. A record, never a ground for a penalty.
+  RECEIPT_CONFIRMATION_V1_NOT_RECEIVED = 3;
+  // It said nothing in time.
+  RECEIPT_CONFIRMATION_V1_LAPSED = 4;
+}
+
+// ReceiptDeliveryCheckV1 is what a Task Builder found when it looked for the
+// output of a receipt in its own store.
+enum ReceiptDeliveryCheckV1 {
+  // Not stated. Refused for a receipt that waits under receipt_pending_blocks,
+  // without effect for any other.
+  RECEIPT_DELIVERY_CHECK_V1_UNSPECIFIED = 0;
+  // It holds the complete output, and its hash is the receipt's.
+  RECEIPT_DELIVERY_CHECK_V1_OUTPUT_HELD = 1;
+  // No output reached it. Only for a receipt that waits; the billing fields are
+  // then unset.
+  RECEIPT_DELIVERY_CHECK_V1_OUTPUT_NOT_RECEIVED = 2;
 }
 
 // V1MaterialUnavailableReasonV1 is why an audit concluded
@@ -296,6 +333,44 @@ message TaskAuditMetaState {
   uint32 gateway_share_rule = 42;
   // The dispatch record was submitted by the Worker (MsgRecordOwnDispatch).
   bool dispatch_recorded_by_worker = 43;
+  // Set when the Worker submitted the receipt under receipt_pending_blocks.
+  ReceiptConfirmationV1 receipt_confirmation = 44;
+  // The receipt came with the recording Task Builder's valid confirmation that
+  // it stored the output.
+  bool output_confirmed_by_gateway = 45;
+  // The order was settled as not drawn and a recheck audits it now. conclusion is
+  // unset meanwhile; the settlement does not run again.
+  bool recheck_open = 46;
+}
+
+// GatewayReceiptCountState counts, for one gateway and settlement period, the
+// orders it recorded by how their receipts reached the chain. A record for
+// queries: nothing is decided on it, and a Worker that withholds receipts
+// raises the numbers as well.
+message GatewayReceiptCountState {
+  string builder_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Settlement period of the dispatch records.
+  uint64 period = 2;
+  // Receipts accepted for its orders, whoever submitted them.
+  uint64 receipts = 3;
+  // Of these, submitted by the Worker under receipt_pending_blocks.
+  uint64 worker_submitted = 4;
+  // Of worker_submitted, how the wait ended; the rest still waits.
+  uint64 confirmed = 5;
+  uint64 not_received = 6;
+  uint64 lapsed = 7;
+}
+
+// WorkerRefusedReceiptCountState counts the receipts of one Worker and settlement
+// period that were refused and recorded (max_refused_receipt_records_per_period).
+message WorkerRefusedReceiptCountState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Settlement period of the dispatch records.
+  uint64 period = 2;
+  // Recorded, and not accepted since. This is what the limit applies to.
+  uint32 recorded = 3;
+  // Of these, the inference deadline passed: refunded, without a fault.
+  uint32 expired = 4;
 }
 
 // GatewayLapseReasonV1 is why a gateway lost its standing. When several apply
@@ -309,6 +384,10 @@ enum GatewayLapseReasonV1 {
   GATEWAY_LAPSE_REASON_V1_SERVICE_KEY = 2;
   // Its compensation account is below builder_compensation_account_min_balance.
   GATEWAY_LAPSE_REASON_V1_COMPENSATION_BALANCE = 3;
+  // Its stake does not allow it to dispatch.
+  GATEWAY_LAPSE_REASON_V1_STAKE = 4;
+  // A penalty stopped it.
+  GATEWAY_LAPSE_REASON_V1_PENALTY = 5;
 }
 
 // GatewayLapseV1 is one span of heights in which a gateway had no standing.
@@ -425,4 +504,9 @@ message QueryTaskBillingAttestationResponse {
   uint64 builder_attested_billing_units = 4;
   bytes attested_billing_digest = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   BillingAnomalyClassV1 billing_anomaly_class = 6;
+  // TaskAuditMetaState.receipt_confirmation.
+  ReceiptConfirmationV1 receipt_confirmation = 7;
+  // While the receipt waits for a Task Builder's check, the height at which the
+  // wait ends; it moves back while the chain counts an outage. 0 otherwise.
+  uint64 check_due_height = 8;
 }

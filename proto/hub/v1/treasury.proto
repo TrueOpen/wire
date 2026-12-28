@@ -140,6 +140,16 @@ message TreasurySpendYearState {
   shared.v1.Amount spent_amount = 2 [(gogoproto.nullable) = false];
 }
 
+// OverchargeRefundYearState sums the refunds of over-quota fees in one spend year.
+message OverchargeRefundYearState {
+  // Counted as in TreasurySpendYearState.
+  uint64 spend_year = 1;
+  shared.v1.Amount refunded_in_year = 2 [(gogoproto.nullable) = false];
+  // The UTC day of refunded_in_day.
+  uint64 day = 3;
+  shared.v1.Amount refunded_in_day = 4 [(gogoproto.nullable) = false];
+}
+
 // ExecuteTreasurySpendV1 is the internal typed governance action of
 // the wire API. It is NOT a Tx Msg: it has no
 // cosmos.msg.v1.signer, no Tx RPC, no AutoCLI entry and no permissionless

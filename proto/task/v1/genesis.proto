@@ -18,12 +18,14 @@ import "task/v1/fee_rule_5.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/open_verify.proto";
 import "task/v1/params.proto";
+import "task/v1/penalty.proto";
 import "task/v1/result.proto";
 import "task/v1/session.proto";
 import "task/v1/settlement.proto";
 import "task/v1/timeout_bucket.proto";
 import "task/v1/v1_audit.proto";
 import "task/v1/v1_consequence.proto";
+import "task/v1/v1_recheck.proto";
 import "task/v1/v1_wiring.proto";
 import "task/v1/value_evidence.proto";
 
@@ -157,6 +159,19 @@ message GenesisState {
   FeeRule5GenesisState fee_rule_5 = 121;
   // Empty unless worker_record_window_blocks was ever set.
   repeated GatewayStandingState gateway_standings = 122 [(gogoproto.nullable) = false];
+  // Graded gateway penalties and quota refunds. Unset on a chain that never used
+  // them.
+  PenaltyRulesGenesisState penalty_rules = 123;
+
+  // Receipt counts by (builder_address, period), kept as long as the period's
+  // other counters.
+  repeated GatewayReceiptCountState gateway_receipt_counts = 126 [(gogoproto.nullable) = false];
+  // Unset on a chain that never held an order for a recheck.
+  RecheckGenesisState recheck = 127;
+  // Counts by (worker, period), kept as long as the period's other counters, and
+  // the open tasks whose Worker's receipt was refused and recorded, ascending.
+  repeated WorkerRefusedReceiptCountState worker_refused_receipt_counts = 128 [(gogoproto.nullable) = false];
+  repeated bytes refused_receipt_task_ids = 129 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

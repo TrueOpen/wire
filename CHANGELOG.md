@@ -9,6 +9,227 @@
   previous generation was revoked or retired by an ordinary rotation. False in rows
   written before the field existed.
 
+### Reject code of a late dispatch record (`task.v1`)
+
+- The contract text of `DispatchParamsV1.unbonding_claim_exclusion_height` (33) says
+  which code a record past its deadline gets when it is refused for another reason,
+  too. No field, encoding or rule changes.
+
+### Refused receipts of a Worker are recorded (`task.v1`)
+
+- `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid
+  receipts of one Worker and settlement period, not taken from the Worker itself, are
+  recorded, so that the inference deadline is not counted as missed. Zero, the value
+  of every existing body, records none and leaves the params hash unchanged.
+- `WorkerRefusedReceiptCountState`, `GenesisState.worker_refused_receipt_counts` (128)
+  and `refused_receipt_task_ids` (129), the query `WorkerRefusedReceipts`, and the
+  events `EventWorkerReceiptRefused` and `EventWorkerRefusedReceiptExpired`.
+- Two vectors in `testdata/v1/task/params_groups_v1.json` set the field.
+
+### Every params field is in a vector
+
+- `verify-params-fixture` takes both parameter fixtures at once and fails for a field
+  of a params message that is in no vector.
+- `task/params_groups_v1.json`: `verification_groups_recheck`, fields 209-244 without
+  232-237 and 246-249.
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists every optional group of
+  `VerificationParamsV1`, their order and the number that leads each. No encoding and
+  no hash changes.
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): the contract text says that
+  from this height on a record past its deadline is `RECORD_LATE` and leaves no
+  winner-ineligible marker of any reason.
+
+### Vectors of the optional verification parameters (`task.v1`)
+
+- `testdata/v1/task/params_groups_v1.json`: bodies at schema version 3 without the
+  optional groups of `VerificationParamsV1`, with fields 246-249 alone, with every
+  group but 209-244, and with all of them.
+- `verify-params-fixture` knows every such group, the uint32 that leads it and its
+  place in the frame, and checks both fixtures. No schema and no existing vector
+  changes.
+
+### Faults of being late are recorded only (`task.v1`)
+
+- `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
+  without a result, a ticket both accepted and rejected, and a missed Verifier seat
+  without taking or stopping anything. `material_pause_blocks`, `_window_blocks` and
+  `_max_blocks` stop new orders for a short time after late or missing audit
+  material. `MaterialPauseState` and `EventMaterialPaused` go with them.
+- All four are zero by default, which keeps the earlier rules and every published
+  params hash.
+
+### Limits of the dispatch compensation (`task.v1`)
+
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
+  record refused because of its winner's own unbonding leaves a winner-ineligible
+  marker, and its ticket carries no dispatch compensation.
+- `DispatchParamsV1.worker_claim_window_blocks` (34) and
+  `max_worker_claims_per_window` (35): how many compensation claims one Worker
+  registers in a number of blocks. `DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT`
+  (48) refuses a claim above it, which may be sent again later.
+- Zero keeps the earlier rules. The three fields are framed together in the params
+  hash, only when at least one of them is set, so no existing params hash changes.
+  `verify-params-fixture` checks that no two choices of the optional fields of a
+  params message have the same frame shape.
+
+### Unpaid orders are audited after an audit without material (`task.v1`)
+
+- `VerificationParamsV1`: `must_audit_orders` (209), `must_audit_orders_max` (211),
+  `recheck_unpaid_orders` (212), `must_audit_network_max_open` (213),
+  `recheck_max_order_age_blocks` (240), `recheck_hold_max_blocks` (241),
+  `recheck_count_reference_reports` (242) and `must_audit_decay_blocks` (243). All
+  are 0 by default, which keeps the earlier rules.
+- `v1_recheck.proto`: `RecheckTriggerState`, `RecheckHoldState`,
+  `RecheckOrderState`, `WorkerMustAuditState`, their events and the queries
+  `RecheckOrder` and `WorkerRecheck`; `GenesisState.recheck` (127).
+- `AuditTriggerKindV1`: `MUST_AUDIT` (5) and `RECHECK` (6);
+  `TaskAuditMetaState.recheck_open` (46).
+- `WorkerBatchState`: `recheck_held_amount` (19), `recheck_held_count` (20),
+  `recheck_refunded_amount` (21) and `recheck_selecting_count` (22).
+- `VerificationParamsV1.recheck_unseated_reference_reports` (244),
+  `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
+  whose panel has no seat can start a recheck from reference reports.
+
+### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
+
+- `VerificationParamsV1` 232-237: further objective faults can go on the Worker's
+  cheat ladder, unfinished accepted orders can pause a GPU node, and a penalty that
+  nobody decides on holds a withdrawal for a limited time only. `PendingCheatEffectState`
+  26-34, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
+  the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
+  that ran out undecided. A Verifier's pending penalty follows the same limits
+  (`V1VerifierPendingPenaltyState` 11-17). `EventInferTimeoutPaused` lists the
+  orders behind a pause, each with its gateway.
+- `StakebookParamsV1` 28-36: a validator slash can be limited to its own stake, and a
+  proven gateway fault can lead to a penalty, from a height per kind of fault. New
+  `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
+  `MsgResolveGatewayPenalty` and the `GatewayPendingFaults` query.
+- `DISPATCH_REJECT_CODE_V1_GATEWAY_STOPPED` (47): the record of an order from after a
+  penalty stopped the gateway. `dispatch.ChallengeID` takes challenge kind 6.
+- `task/v1/penalty.proto`: `MsgChallengeDispatchInputMismatch` (challenge kind 6),
+  `MsgClaimGatewayFaultPay`, and the state that takes the emission of an order back.
+- `TaskFeeParamsV1.quota_retry_interval_blocks` (16),
+  `EconomicsParamsV1.overcharge_refund_daily_cap` (7), `QuotaOverchargeState` and
+  `MsgDecideQuotaRefunds`: a fee charged above a channel quota that could not be read
+  is refunded from the treasury.
+- `DispatchCompensationClaimState.accept_height` (19) keeps the height the Worker
+  signed in its acceptance.
+- `DayClawback` (`emission.v1`) bounds what is taken back from one address per day.
+  `EmissionParamsV1.minted_day_clawback_from_day` (31) is the first day it applies to.
+- `GatewayLapseReasonV1` 4 and 5: stake and penalty.
+- Every new parameter is zero by default, which keeps the earlier rules and every
+  published params hash.
+
+### Emergency upgrade (`timelock.v1`, `custody.v1`)
+
+- `timelock/v1/emergency.proto`: the foundation's account proposes the name and the
+  digests of a binary, more than two thirds of the validators agree with
+  `MsgSignEmergencyUpgrade`, and after a wait in which the timelock's canceller can
+  refuse it, the plan is written. It needs no vote and carries no other message.
+- `MsgCustodyProposeEmergency` (kind 13), `MsgCustodyWithdrawEmergency` (14) and
+  `MsgCustodyVetoEmergency` (15). `MsgCustodyExpediteUpgrade` is retired.
+- `TimelockParamsV1.emergency_lane_enabled` (7), `timelock.v1.GenesisState.emergency`
+  (6), and the query `EmergencyUpgrade`.
+- Hash domains `TRUEOPEN_EMERGENCY_UPGRADE_V1` and `TRUEOPEN_EMERGENCY_PROGRAM_V1`.
+
+### Rules of the final economic model (`timelock.v1`, `custody.v1`, `stakebook.v1`, `task.v1`, `emission.v1`)
+
+- `MsgAcceptTimelockCanceller`, `MsgCustodyAcceptCanceller` (kind 12): a new canceller
+  of the timelock has to accept before it replaces the present one.
+  `GenesisState.pending_canceller_address` (5) holds the one that has not.
+- `MsgSetDelegationClosed`, `ValidatorStake.delegation_closed` (11): a validator can
+  stop taking new delegations. `ValidatorView.accepts_delegation` (5) tells it.
+- `verified_cards` in `MsgAllocateBootstrap` (6), `BootstrapSlot` (6) and the custody
+  proposal (7 and 5), with `RoleCap.per_cluster_cap` (4): the bootstrap funds of a GPU
+  node with several cards. It is part of the custody action hash.
+- `UnreportedOrderState`: an order that could not be written to the day ledger is
+  written later.
+- `EmissionParamsV1.max_order_amount` (29): the most of one order that earns emission.
+
+### A day whose settlement fails no longer holds back later days (`emission.v1`)
+
+- `DAY_STATUS_SET_ASIDE` (4) and `DayRecord.set_aside` (35, `DaySetAside`): after
+  repeated failures the most the day can pay is reserved, later days are settled as
+  usual, and the day is paid once its settlement succeeds.
+- `RewardClaimCursor.skipped_minted_days` (5): the days a delegator is still to be
+  paid minted rewards for although later ones were claimed.
+### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
+
+- `VerificationParamsV1.receipt_pending_blocks` (238),
+  `TaskAuditMetaState.receipt_confirmation` (44) and
+  `AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED` (8): such a receipt waits for the
+  recording Task Builder's check and is refunded without an audit when none comes.
+- `delivery_check` in `BatchReceiptEntryV1` (7) and `SlowReceiptAttestationV1` (12):
+  the Task Builder states whether it holds the output.
+- `MsgSubmitInferReceipt.output_confirmation` (4) with `OutputStorageConfirmationV1`,
+  and `TaskAuditMetaState.output_confirmed_by_gateway` (45): a Task Builder that
+  confirmed the storage of the output cannot state that none reached it.
+- `GenesisState.gateway_receipt_counts` (126) and the query `GatewayReceiptCounts`;
+  `QueryTaskBillingAttestationResponse.receipt_confirmation` (7) and
+  `check_due_height` (8).
+
+### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
+
+- `StakebookParamsV1.stake_voting_activation_days` (27) and
+  `GenesisState.stake_voting_since_time` (27): voting moves to real stake only after
+  the total has been at `stake_voting_activation_total` for this many days without a
+  break. While the total is lower again afterwards, a proposal also needs a yes from
+  more than half of the validators.
+
+### More than half of the validators must agree (`stakebook.v1`)
+
+- `StakebookParamsV1.validator_votes_need_majority` (26) and
+  `ProposalVoteState.validator_majority` (11): before stake voting is active, a
+  proposal can also require a yes from more than half of the validators that can
+  vote. False, the default, changes nothing.
+
+### A software upgrade can leave the timelock early (`custody.v1`, `timelock.v1`)
+
+- `MsgCustodyExpediteUpgrade`, `CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE` (11) and
+  `CustodyAction.expedite_upgrade` (11): the members of the custody account that
+  is the timelock's `canceller_address` let one queued operation run at once. Only
+  an operation that is one `MsgSoftwareUpgrade` qualifies.
+- `QueuedOperation.expedited_by_address` (13), `expedite_reason` (14) and
+  `expedited_height` (15), and `EventOperationExpedited`, record it.
+
+### Daily limits on what earns emission (`emission.v1`)
+
+- `EmissionParamsV1.reward_flow_bps_of_bond` (27): how much of a node's flow may
+  earn emission on a day, as a part of its bond.
+- `EmissionParamsV1.operator_daily_reward_bps_of_bond` (28), with
+  `DayPayeeWeight.capped_weight` (10) and `DayModelFlow.capped_gpu_weight` (18): the
+  largest daily reward of a GPU node operator, as a part of its bond.
+- `EmissionParamsV1` fields 23-26 replace constants of the chain. Zero keeps the
+  value of the constant.
+- `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
+  `NodeDayBond`: what the limits of open days read.
+- `GenesisState` fields 31-32 with `NodeRecordDayFlow` and `DayCheckFee`: the daily
+  limits belong to the day an order was recorded for dispatch, and the check fees of
+  flow above the limit of a node have no weight.
+
+### Input attestation on an accept (`task.v1`, `nexus.v1`)
+
+- `DispatchParamsV1.input_attestation_schedule` (32, `InputAttestationRowV1`): from
+  which height orders are dispatched with an input attestation. Empty keeps the
+  earlier rule. It is framed in the params hash only when it is not empty, so no
+  existing params hash changes.
+- `DispatchAcceptV1.input_held` (10) and `DispatchTicketV1.issue_height` (28) and
+  `answer_by_ms` (29). They enter the signing projection only when set, so messages
+  without them keep their digest; an encoded zero or false is rejected, and so is a
+  ticket with only one of its two fields. An implementation that does not know the
+  fields rejects a message that carries them: both sides of a stream opt in with
+  the header `Trueopen-Input-Attestation`.
+- `DispatchStreamFrameV1.input_pending` (24, `DispatchInputPendingV1`) and
+  `DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED` (6), for such streams only.
+- `TaskAssignmentState.input_attested` (27), `ticket_issue_height` (28) and
+  `attestation_rule_height` (29), unset for every order under mode 0.
+### The bond that dispatch admission counts (`hub.v1`)
+
+- `QueryServiceBondResponse.admission` (2, `ServiceBondAdmissionV1`): the bond in
+  force with the usable bootstrap funds, what open orders leave of it, the bond
+  floor of each tier for this operator, and the bootstrap funds in it with the time
+  from which they no longer count. Query only; no state and no digest changes.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task
@@ -46,6 +267,18 @@
   `CustodyAction.review_penalties` (10): the members of a custody account cancel
   or hold pending penalties of `x/task`, so that no single key has that right. The
   approval that reaches the threshold does it, without a delay.
+
+### Every dispatch round starts at rank 0 (`task.v1`)
+
+- `DispatchRecordV1.walk_rule` (23): how the rounds of a record walk the drawn
+  order. It enters the signing projection only when set, so a record without it
+  keeps its digest; an encoded zero is rejected. An implementation that does not
+  know the field rejects a record that carries it, so the chain is upgraded
+  before the Task Builders.
+- `DispatchParamsV1.full_walk_height` (31): orders with an
+  `earliest_submit_height` at or above it are walked from rank 0 in every round.
+  Zero keeps the earlier walk. It is framed in the params hash only when set, so
+  no existing params hash changes.
 
 ### Receipts submitted by the Worker (`task.v1`)
 
@@ -1706,7 +1939,6 @@ vector and a CI check that would have caught the rest.
   `CONTRIBUTING.md` and `VERSIONING.md` now require Node, Cortex and SDK to be
   verified against the candidate wire commit before the tag is cut, and a wire
   tag to exist before any consumer pin update merges.
-
 
 ## v0.3.2
 

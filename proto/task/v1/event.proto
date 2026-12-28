@@ -640,3 +640,24 @@ message EventV1QuarantinedTaskClosed {
   uint64 height = 5;
   bool refunded = 6;
 }
+
+// EventWorkerReceiptRefused is emitted when a valid receipt was refused and
+// recorded: a deadline that passes without it is not the Worker's fault.
+message EventWorkerReceiptRefused {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 3;
+  // The Worker's count of the period with this one, and the limit.
+  uint32 recorded = 4;
+  uint32 limit = 5;
+}
+
+// EventWorkerRefusedReceiptExpired is emitted when the inference deadline of such
+// a task passed without an accepted receipt. The user is refunded.
+message EventWorkerRefusedReceiptExpired {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 3;
+  // The Worker's count of the period with this one.
+  uint32 expired = 4;
+}

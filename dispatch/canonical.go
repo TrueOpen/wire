@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"unicode/utf8"
 
@@ -47,8 +48,14 @@ type fieldSpec struct {
 // framedWhenSet names the scalar fields added to a signed message after its
 // first release. One that is unset is left out of the projection, so messages
 // signed before it existed keep their digest; an encoded zero is rejected,
-// because it would be a second encoding of the same digest.
-var framedWhenSet = map[string]string{"task.v1.DispatchAcceptV1": "accept_height"}
+// because it would be a second encoding of the same digest. A message that lists
+// several must keep every combination it admits distinct in the projection, by
+// their frame widths or by a rule in validateSignedShape.
+var framedWhenSet = map[string][]string{
+	"task.v1.DispatchAcceptV1": {"accept_height", "input_held"},
+	"task.v1.DispatchTicketV1": {"issue_height", "answer_by_ms"},
+	"task.v1.DispatchRecordV1": {"walk_rule"},
+}
 
 type value struct {
 	varint uint64
@@ -209,7 +216,20 @@ func decode(name string, raw []byte, depth int) (decoded, error) {
 	if err := validateBuilderSyncShape(name, out); err != nil {
 		return nil, err
 	}
+	if err := validateSignedShape(name, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// validateSignedShape refuses a ticket that carries only one of issue_height and
+// answer_by_ms: both are 8-byte frames, so either one alone would have the
+// projection of the other.
+func validateSignedShape(name string, fields decoded) error {
+	if name == "task.v1.DispatchTicketV1" && len(fields[28]) != len(fields[29]) {
+		return fmt.Errorf("%w: issue_height and answer_by_ms are set together", ErrDecode)
+	}
+	return nil
 }
 
 func messageLimit(name string) int {
@@ -291,7 +311,7 @@ func canonicalFields(name string, raw []byte, excluded map[string]bool, depth in
 			continue
 		}
 		entries := values[uint32(n)]
-		if framedWhenSet[name] == field.name {
+		if slices.Contains(framedWhenSet[name], field.name) {
 			if len(entries) == 0 {
 				continue
 			}

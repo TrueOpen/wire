@@ -483,6 +483,48 @@
       "signing_digest": "c98754995226d77b6bbc665a2f5634c8f957be5667ce411a1645ac871d9d2255"
     },
     {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgSetDelegationClosed\",\"value\":{\"closed\":true,\"validator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgSetDelegationClosed msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgSetDelegationClosed(TypeValue value,string type)TypeValue(string validator_address,bool closed)",
+      "hash_struct": "e7da2c1ff9ab2b06cecd8767bd4b0c43297a269362843c66de98d731a6859664",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgSetDelegationClosed",
+          "value": {
+            "closed": true,
+            "validator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgSetDelegationClosed",
+      "name": "set_delegation_closed",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "a8e133e4e7d3499fd73d19abe224d39895c3a469540671e5632e8f026e33dde3",
+      "signature_65": "716c3bae8b28e01a07292234cd25758198f0b8f36fd47b69c5774ff510bc66dd7663680e33f72adab7860efe898f6b6178053cf3c270e28ef5e244a5b747e5aa1b",
+      "signing_digest": "e08f77f1853de7701cfa6717b21a67408622bc7a4230c8182dfc88a6271ddbf4"
+    },
+    {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgSetAutoCompound\",\"value\":{\"auto_compound_bps\":2500,\"owner_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":1}}],\"sequence\":\"9\"}",
       "domain": {
         "chain_id": "424242",
@@ -573,6 +615,54 @@
       "signing_digest": "b452e4f52617f5f271a6a7a1c566685d35a6e4ed9dacf6f6c7a4ad6c3e9fbbdd"
     },
     {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgAllocateBootstrap\",\"value\":{\"address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"amount\":{\"atomic_units\":\"30000000000000\"},\"expiry_day\":\"21000\",\"operator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":1,\"verified_cards\":4}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgAllocateBootstrap msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgAllocateBootstrap(TypeValue value,string type)TypeValue(int64 verified_cards,int64 role,string operator_address,string expiry_day,TypeValueAmount amount,string address)TypeValueAmount(string atomic_units)",
+      "hash_struct": "aa597d7d0951b8df75f75c74dc633373cfea9d8c88473f1094b6adcd9bc87fdc",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgAllocateBootstrap",
+          "value": {
+            "address": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+            "amount": {
+              "atomic_units": "30000000000000"
+            },
+            "expiry_day": "21000",
+            "operator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "role": 1,
+            "verified_cards": 4
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgAllocateBootstrap",
+      "name": "allocate_bootstrap_cards",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "a2898c81260d63972e83b13f1a7e9b7c8c0f77ec67292f788549f91dc42e16e8",
+      "signature_65": "85ddabe36ef81c5f37c476ccf7068ef7f72a4d64e6c2b1bf7b4240420d4842a52f9cf34793c038b036cad9f23e31929501107704b3781a8d3a5889be5d8e0c7d1c",
+      "signing_digest": "72fc317e91603bd454754d3cada876a461bbe23857ed74a2e930e8cb04b42b6b"
+    },
+    {
       "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgRecallBootstrap\",\"value\":{\"address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\",\"amount\":{\"atomic_units\":\"1000000\"},\"operator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"role\":2}}],\"sequence\":\"9\"}",
       "domain": {
         "chain_id": "424242",
@@ -617,6 +707,47 @@
       "sha256": "c99e55705b57e3e3ad5eff6f0ada2018d1dedb22a08b6b416bcf41a8f73e5f70",
       "signature_65": "3a409f3f1b7bf91a7fbf33c6fca8e1161b9dba3df7f74e89dd9624f187a49a2354960828ced981ba1484bf186a94c778d5d950f8c2c0d5866ca83ffae7f2694d1b",
       "signing_digest": "f22cdac75bcb5124c4d1d5150a2b520bbfa583ce59718b33f8c58eb22d82e9c7"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/stakebook/MsgResumeGatewayDispatch\",\"value\":{\"gateway_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgResumeGatewayDispatch msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgResumeGatewayDispatch(TypeValue value,string type)TypeValue(string gateway_address)",
+      "hash_struct": "bc40d21a3a6b154696245069e958d12a00dae3a1cb14213aa25fc54fd82d1f02",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/stakebook/MsgResumeGatewayDispatch",
+          "value": {
+            "gateway_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/stakebook.v1.MsgResumeGatewayDispatch",
+      "name": "resume_gateway_dispatch",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "92cbc91ffd5133217662993c44b597fff33ae7d7de60dd2a0a1ce90f70277237",
+      "signature_65": "26e1ccae63973a32b00a89c29e40f5649f926de2523516e9916f27ab615a7efc72e7c48026c6dda2338368a1035ac36f40c3bf1a72e75293c5ee45d34f079e0d1b",
+      "signing_digest": "38218e72d9a99a24671a6d0b8e7c692ce5029c90cc365ff71f6467f2a2969c81"
     }
   ],
   "notes": [

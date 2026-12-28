@@ -1,6 +1,6 @@
 package dispatch
 
-var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true, 39: true, 41: true, 42: true, 43: true, 44: true, 45: true, 46: true}
+var dispatchRejectCodes = map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true, 20: true, 21: true, 22: true, 23: true, 24: true, 25: true, 26: true, 27: true, 28: true, 29: true, 30: true, 31: true, 32: true, 33: true, 34: true, 35: true, 36: true, 38: true, 39: true, 41: true, 42: true, 43: true, 44: true, 45: true, 46: true, 47: true, 48: true}
 
 // Pinned field metadata for the generated-code-free canonical verifier.
 // The descriptor conformance check validates this table against the source.
@@ -167,6 +167,10 @@ var protoTables = map[string]messageSpec{
 		2: {name: "builder_address", kind: kindString, address: true},
 		3: {name: "service_authorization_nonce", kind: kindVarint},
 	},
+	"nexus.v1.DispatchInputPendingV1": {
+		1: {name: "task_id", kind: kindBytes, hash: true},
+		2: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
+	},
 	"nexus.v1.DispatchInputRequestV1": {
 		1: {name: "task_id", kind: kindBytes, hash: true},
 		2: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
@@ -271,6 +275,7 @@ var protoTables = map[string]messageSpec{
 		17: {name: "ack", kind: kindMessage, message: "nexus.v1.StreamAckV1", oneof: 1},
 		18: {name: "keepalive", kind: kindMessage, message: "nexus.v1.StreamKeepaliveV1", oneof: 1},
 		23: {name: "dispatch_record", kind: kindMessage, message: "nexus.v1.DispatchRecordNoticeV1", oneof: 1},
+		24: {name: "input_pending", kind: kindMessage, message: "nexus.v1.DispatchInputPendingV1", oneof: 1},
 	},
 	"nexus.v1.HandraiseRootNoticeV1": {
 		1: {name: "root", kind: kindMessage, message: "task.v1.SignedHandraiseRootV1"},
@@ -370,15 +375,16 @@ var protoTables = map[string]messageSpec{
 		10: {name: "stop_token_ids", kind: kindVarint, repeated: true, bits: 32},
 	},
 	"task.v1.DispatchAcceptV1": {
-		1: {name: "schema_version", kind: kindVarint, bits: 32},
-		2: {name: "chain_id", kind: kindString},
-		3: {name: "task_id", kind: kindBytes, hash: true},
-		4: {name: "task_hash", kind: kindBytes, hash: true},
-		5: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
-		6: {name: "member", kind: kindMessage, message: "task.v1.CandidateMemberRefV1"},
-		7: {name: "service_authorization_nonce", kind: kindVarint},
-		8: {name: "service_signature", kind: kindBytes},
-		9: {name: "accept_height", kind: kindVarint},
+		1:  {name: "schema_version", kind: kindVarint, bits: 32},
+		2:  {name: "chain_id", kind: kindString},
+		3:  {name: "task_id", kind: kindBytes, hash: true},
+		4:  {name: "task_hash", kind: kindBytes, hash: true},
+		5:  {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
+		6:  {name: "member", kind: kindMessage, message: "task.v1.CandidateMemberRefV1"},
+		7:  {name: "service_authorization_nonce", kind: kindVarint},
+		8:  {name: "service_signature", kind: kindBytes},
+		9:  {name: "accept_height", kind: kindVarint},
+		10: {name: "input_held", kind: kindVarint, boolean: true},
 	},
 	"task.v1.DispatchAttemptV1": {
 		1: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
@@ -387,7 +393,7 @@ var protoTables = map[string]messageSpec{
 		4: {name: "outcome", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
 		5: {name: "reject_digest_or_zero32", kind: kindBytes, hash: true},
 		6: {name: "timeout_tier_or_zero", kind: kindVarint, bits: 32},
-		7: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
+		7: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}},
 	},
 	"task.v1.DispatchEntryV1": {
 		1: {name: "signed_order", kind: kindMessage, message: "task.v1.SignedOrderV2"},
@@ -439,6 +445,7 @@ var protoTables = map[string]messageSpec{
 		19: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
 		20: {name: "builder_service_signature", kind: kindBytes},
 		22: {name: "service_authorization_nonce", kind: kindVarint},
+		23: {name: "walk_rule", kind: kindVarint, bits: 32},
 	},
 	"task.v1.DispatchRejectV1": {
 		1: {name: "schema_version", kind: kindVarint, bits: 32},
@@ -448,7 +455,7 @@ var protoTables = map[string]messageSpec{
 		5: {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
 		6: {name: "member", kind: kindMessage, message: "task.v1.CandidateMemberRefV1"},
 		7: {name: "service_authorization_nonce", kind: kindVarint},
-		8: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true}},
+		8: {name: "reject_reason", kind: kindVarint, bits: 32, enum: map[uint64]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}},
 		9: {name: "service_signature", kind: kindBytes},
 	},
 	"task.v1.DispatchRosterMemberV1": {
@@ -496,6 +503,8 @@ var protoTables = map[string]messageSpec{
 		23: {name: "sticky_run_count", kind: kindVarint, bits: 32},
 		25: {name: "builder_service_signature", kind: kindBytes},
 		27: {name: "service_authorization_nonce", kind: kindVarint},
+		28: {name: "issue_height", kind: kindVarint},
+		29: {name: "answer_by_ms", kind: kindVarint},
 	},
 	"task.v1.DispatchVrfInputV1": {
 		1: {name: "chain_id", kind: kindString},
