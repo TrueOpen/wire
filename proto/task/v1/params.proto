@@ -794,6 +794,22 @@ message DispatchParamsV1 {
   // rows are only appended, with notice; see docs/PHASE1_CONTRACT.md. The list is
   // framed in the params hash only when it is not empty.
   repeated InputAttestationRowV1 input_attestation_schedule = 32;
+
+  // From this height on, a record that the chain refuses because its winner is
+  // unbonding, or would meet the bond rules but for the bond it is unbonding,
+  // leaves a DispatchWinnerIneligibleState with reason UNBONDING, and the ticket
+  // carries no dispatch compensation. It is no fault of the Worker. The chain
+  // compares it with the height of the record transaction and reads the current
+  // value, never the one a Session froze. Zero: never. Fields 33-35 are framed
+  // together in the params hash, only when at least one of them is set.
+  uint64 unbonding_claim_exclusion_height = 33;
+  // One Worker may register at most max_worker_claims_per_window compensation
+  // claims in any worker_claim_window_blocks consecutive blocks. A claim above it
+  // is refused with COMPENSATION_CLAIM_LIMIT, changes nothing and may be sent
+  // again within its claim window. Both are zero (no limit) or both positive; the
+  // chain reads the current values.
+  uint64 worker_claim_window_blocks = 34;
+  uint32 max_worker_claims_per_window = 35;
 }
 
 // InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.

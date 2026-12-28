@@ -12,6 +12,20 @@
 - All four are zero by default, which keeps the earlier rules and every published
   params hash.
 
+### Limits of the dispatch compensation (`task.v1`)
+
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
+  record refused because of its winner's own unbonding leaves a winner-ineligible
+  marker, and its ticket carries no dispatch compensation.
+- `DispatchParamsV1.worker_claim_window_blocks` (34) and
+  `max_worker_claims_per_window` (35): how many compensation claims one Worker
+  registers in a number of blocks. `DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT`
+  (48) refuses a claim above it, which may be sent again later.
+- Zero keeps the earlier rules. The three fields are framed together in the params
+  hash, only when at least one of them is set, so no existing params hash changes.
+  `verify-params-fixture` checks that no two choices of the optional fields of a
+  params message have the same frame shape.
+
 ### Unpaid orders are audited after an audit without material (`task.v1`)
 
 - `VerificationParamsV1`: `must_audit_orders` (209), `must_audit_orders_max` (211),
