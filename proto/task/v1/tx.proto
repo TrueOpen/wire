@@ -15,6 +15,7 @@ import "task/v1/msg_dispatch.proto";
 import "task/v1/msg_session.proto";
 import "task/v1/msg_settlement.proto";
 import "task/v1/msg_verification.proto";
+import "task/v1/penalty.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -195,4 +196,10 @@ service Msg {
   rpc ReportMalformedOpening(MsgReportMalformedOpening) returns (MsgReportMalformedOpeningResponse);
   // SubmitMalformedOpeningVote submits one H+2 Panel member's <0.5s --check-opening-only verdict.
   rpc SubmitMalformedOpeningVote(MsgSubmitMalformedOpeningVote) returns (MsgSubmitMalformedOpeningVoteResponse);
+  // ChallengeDispatchInputMismatch proves a ticket whose input is not its order's.
+  rpc ChallengeDispatchInputMismatch(MsgChallengeDispatchInputMismatch) returns (MsgChallengeDispatchInputMismatchResponse);
+  // ClaimGatewayFaultPay asks for work a gateway fault left unpaid.
+  rpc ClaimGatewayFaultPay(MsgClaimGatewayFaultPay) returns (MsgClaimGatewayFaultPayResponse);
+  // DecideQuotaRefunds decides refunds the chain could not; signed by governance.
+  rpc DecideQuotaRefunds(MsgDecideQuotaRefunds) returns (MsgDecideQuotaRefundsResponse);
 }

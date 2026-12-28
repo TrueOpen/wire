@@ -253,6 +253,19 @@ bound_change_height) must be below closed_height. Its sequence must be below
 next_expected_sequence + max_pending_per_session, with checked addition.
 Lifecycle checks read the Session's fixed parameter version.
 
+`DispatchParamsV1.unbonding_claim_exclusion_height` (33) and the pair
+`worker_claim_window_blocks` (34) and `max_worker_claims_per_window` (35) are read
+from the current parameters, not from the Session's version. A record refused at or
+above the first height because of its winner's own unbonding leaves a winner-ineligible
+marker with reason UNBONDING. That is: the winner has a pause for an outstanding
+unbonding, or its bond is below the tier floor or the order value multiple and would
+meet it together with the amount it is unbonding. The marker is not a fault. A record
+past its deadline leaves none, and neither does any other refusal under the bond
+rules. The pair limits how many claims one Worker
+registers in any run of consecutive blocks of that length, whatever became of them,
+except one whose row was replaced; a claim above the limit is refused with
+COMPENSATION_CLAIM_LIMIT, is not consumed and may be sent again within its claim window.
+
 Claims verify the Builder proof, acceptance and order hash without reconstructing
 historical user/session-key authorization. PENDING or PAID blocks another ticket
 at that sequence; DISMISSED may be replaced atomically, deleting the old ticket
@@ -381,6 +394,30 @@ the Task Builder and the Workers derive the same answer at any time:
 
 `walk_rule` is framed in the signing projection after
 `service_authorization_nonce`, and only when it is set. An encoded zero is rejected.
+
+### Graded gateway penalties
+
+A proven draw deviation, double dispatch or input mismatch leads to a penalty when the
+height of its kind in `StakebookParamsV1` (30, 29, 31) is set and the order's signed
+`earliest_submit_height` is at or above it. Otherwise the earlier rule applies.
+
+- Outside genesis a height is set, or moved, to at least 28800 blocks ahead of the
+  current one. It can be cleared at any time, with immediate effect; faults that are
+  already pending stay until they are cancelled one by one. The draw height is not below
+  `full_walk_height`, and zero while that is.
+- Once proven, the gateway dispatches nothing. After `gateway_fault_delay_blocks` the
+  fault is executed, unless governance or the review authority cancelled or held it.
+- Several pending faults make one penalty. The stake is taken once, when the first
+  fault that is neither cancelled nor held falls due. Each fault takes back the
+  emission of its own order, and of the renewals that count on it, when it falls due.
+- The coins taken first pay the GPU nodes that claimed unpaid work, in proportion when
+  they do not suffice, and the rest goes to the security fund. This waits until every
+  fault of the penalty was executed or cancelled. Payments never exceed the coins taken.
+- After the first penalty the operator resumes with `MsgResumeGatewayDispatch`, not
+  before the end of the epoch that contains the height ten blocks after the proof. Only
+  an order with an `earliest_submit_height` above the resumed height plus one can lead to
+  the next penalty, which takes the rest and is final.
+- Pending faults have no limit in number.
 
 `ProtocolRotationWindowHardLimitsV1` freezes record/claim/rebuttal/challenge/
 response maxima at 600/7200/1800/7200/1800 blocks. The complete proof interval

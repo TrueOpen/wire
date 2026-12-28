@@ -165,6 +165,8 @@ enum DispatchChallengeKindV1 {
   DISPATCH_CHALLENGE_KIND_V1_ROSTER_UNAVAILABLE = 4;
   // DOUBLE_DISPATCH is the double dispatch value.
   DISPATCH_CHALLENGE_KIND_V1_DOUBLE_DISPATCH = 5;
+  // INPUT_MISMATCH: a signed ticket names another input hash than its order.
+  DISPATCH_CHALLENGE_KIND_V1_INPUT_MISMATCH = 6;
 }
 
 // FaultKind is the closed objective fault kind of one role fault receipt (9.6b).

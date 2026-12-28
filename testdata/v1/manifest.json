@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 376853,
-      "sha256": "d688405ee108de17cf88f610971ecdf12296c4676cc313d239dc2a90130e98f2"
+      "bytes": 505158,
+      "sha256": "a7e69c9aaaf9aea074ce5eb9e0c7fe454765668a09d706278e8decdd6648d22f"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -615,6 +615,13 @@
       "contract_section": "Fee rule 5 admission maxima of a TaskOrderV3",
       "bytes": 4912,
       "sha256": "c10bc9e4be5c2c12ce9b740fbdd2379c03a8f31f5b537730ad19be748fd49b37"
+    },
+    {
+      "path": "task/params_groups_v1.json",
+      "origin": "wire",
+      "contract_section": "Public wire conformance vectors for task/params_groups_v1.json",
+      "bytes": 339777,
+      "sha256": "ff288f940ede8bc33faf905f238959de4f8f07b321575f7f35d8cc539ed4575a"
     }
   ]
 }

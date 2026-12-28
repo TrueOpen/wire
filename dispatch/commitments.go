@@ -84,7 +84,8 @@ func ChallengeID(chainID string, scope ChallengeScope) ([32]byte, error) {
 		valid = len(victim) == 0 && len(builder) == 0 && zeroRecord && scope.AttemptRank == 0
 	case 3:
 		valid = len(victim) == 0 && len(builder) == 0 && zeroRecord && scope.DispatchRound == 0
-	case 5:
+	case 5, 6:
+		// An input mismatch has no record; the hash is that of the ticket.
 		valid = len(victim) == 0 && len(builder) != 0 && !zeroRecord && scope.DispatchRound == 0 && scope.AttemptRank == 0
 	}
 	if !valid {

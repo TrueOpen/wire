@@ -72,11 +72,44 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 	".hub.v1.ServiceParamsV1": {root: ".hub.v1.HubParamsV2", selector: "schema_version", fromVersion: 3, lastField: 29},
 }
 
-// framedWhenSet maps a params message to the inclusive ranges of field numbers
-// that its canonical frame carries only when at least one field of the range is
-// set. A fixture lists all fields of a range or none.
-var framedWhenSet = map[string][][2]int{
-	".task.v1.DispatchParamsV1": {{24, 25}, {31, 31}, {32, 32}},
+// frameGroup is a group of fields that a canonical frame carries only when at least
+// one of them is set.
+type frameGroup struct {
+	// lead is a uint32 framed in front of the group, 0 for none. A fixture lists it
+	// as a field of the name group_lead.
+	lead   int
+	fields []int
+}
+
+const groupLead = "group_lead"
+
+func fieldRange(first, last int) []int {
+	fields := make([]int, 0, last-first+1)
+	for number := first; number <= last; number++ {
+		fields = append(fields, number)
+	}
+	return fields
+}
+
+// framedWhenSet maps a params message to its groups, in the order of the frame. The
+// groups follow every other field of the message. A fixture lists all fields of a
+// group or none.
+var framedWhenSet = map[string][]frameGroup{
+	".task.v1.DispatchParamsV1": {
+		{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 35)},
+	},
+	".task.v1.VerificationParamsV1": {
+		{fields: fieldRange(193, 198)},
+		{lead: 199, fields: []int{199, 200, 214, 215}},
+		{lead: 230, fields: fieldRange(230, 231)},
+		{lead: 232, fields: fieldRange(232, 237)},
+		{lead: 238, fields: fieldRange(238, 238)},
+		{lead: 209, fields: append([]int{209, 211, 212, 213}, fieldRange(240, 244)...)},
+		{lead: 246, fields: fieldRange(246, 249)},
+		{lead: 251, fields: fieldRange(251, 251)},
+	},
+	".task.v1.TaskFeeParamsV1":  {{fields: fieldRange(16, 16)}},
+	".hub.v1.EconomicsParamsV1": {{fields: fieldRange(7, 7)}},
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,
@@ -140,6 +173,9 @@ func verify(imagePath, fixturePath string) (int, error) {
 		return 0, fmt.Errorf("%s publishes no vectors", fixturePath)
 	}
 	var problems []string
+	for typeName := range framedWhenSet {
+		checkOptionalFrames(index, typeName, &problems)
+	}
 	count := 0
 	for _, vector := range doc.Vectors {
 		if vector.ProtoMessage == "" {
@@ -163,6 +199,79 @@ func verify(imagePath, fixturePath string) (int, error) {
 		return 0, fmt.Errorf("parameter fixture does not cover its messages:\n  %s", strings.Join(problems, "\n  "))
 	}
 	return count, nil
+}
+
+// checkOptionalFrames requires that no two choices of the groups of a message give
+// frames of the same shape. A frame carries lengths and values but no field numbers,
+// so two different bodies of one shape can have the same bytes, and with them the
+// same params hash. The groups come from framedWhenSet: a new optional field is
+// covered as soon as it is listed there, which the fixture comparison requires.
+func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]string) {
+	message, ok := index.Message(typeName)
+	if !ok {
+		*problems = append(*problems, fmt.Sprintf("%s is missing from the descriptor", typeName))
+		return
+	}
+	name := strings.TrimPrefix(typeName, ".")
+	byNumber := map[int]protoimage.Field{}
+	for _, field := range message.Field {
+		byNumber[field.Number] = field
+	}
+	groups := framedWhenSet[typeName]
+	first := groups[0].fields[0]
+	widths := make([]string, len(groups))
+	for i, group := range groups {
+		if group.lead != 0 {
+			widths[i] = "4 "
+		}
+		for _, number := range group.fields {
+			field, known := byNumber[number]
+			if !known {
+				*problems = append(*problems, fmt.Sprintf("%s: optional field %d is missing from the descriptor", name, number))
+				return
+			}
+			widths[i] += framedWidth(field) + " "
+			delete(byNumber, number)
+		}
+	}
+	for number := range byNumber {
+		if number > first {
+			*problems = append(*problems, fmt.Sprintf("%s: field %d follows an optional group and is in none", name, number))
+		}
+	}
+	shapes := map[string][][]int{}
+	for choice := 0; choice < 1<<len(groups); choice++ {
+		var chosen [][]int
+		shape := ""
+		for i, group := range groups {
+			if choice&(1<<i) != 0 {
+				chosen = append(chosen, group.fields)
+				shape += widths[i]
+			}
+		}
+		if other, taken := shapes[shape]; taken {
+			*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", name, other, chosen))
+			continue
+		}
+		shapes[shape] = chosen
+	}
+}
+
+// framedWidth names the bytes a field takes in a frame. Values of a variable
+// length share one name: they may have the same bytes.
+func framedWidth(field protoimage.Field) string {
+	switch {
+	case field.Label == "LABEL_REPEATED" || field.Type == "TYPE_MESSAGE":
+		return "frame"
+	case field.Type == "TYPE_UINT64":
+		return "8"
+	case field.Type == "TYPE_UINT32" || field.Type == "TYPE_ENUM":
+		return "4"
+	case field.Type == "TYPE_BOOL":
+		return "1"
+	default:
+		return "bytes"
+	}
 }
 
 // compare requires the fixture frame to list exactly the message's fields, by
@@ -211,19 +320,39 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 			fields = kept
 		}
 	}
+	// position is one place of the frame: a field, or the number that leads a group.
+	type position struct {
+		field protoimage.Field
+		lead  int
+	}
+	var positions, optional []position
 	for _, group := range framedWhenSet[typeName] {
-		inGroup := func(field protoimage.Field) bool { return field.Number >= group[0] && field.Number <= group[1] }
-		listed := slices.ContainsFunc(fields, func(field protoimage.Field) bool {
-			return inGroup(field) && slices.ContainsFunc(got, func(have fixtureField) bool { return have.Name == field.Name })
+		var inGroup []position
+		listed := false
+		fields = slices.DeleteFunc(fields, func(field protoimage.Field) bool {
+			if !slices.Contains(group.fields, field.Number) {
+				return false
+			}
+			inGroup = append(inGroup, position{field: field})
+			listed = listed || slices.ContainsFunc(got, func(have fixtureField) bool { return have.Name == field.Name })
+			return true
 		})
 		if !listed {
-			fields = slices.DeleteFunc(fields, inGroup)
+			continue
 		}
+		if group.lead != 0 {
+			optional = append(optional, position{field: protoimage.Field{Name: groupLead}, lead: group.lead})
+		}
+		optional = append(optional, inGroup...)
 	}
+	for _, field := range fields {
+		positions = append(positions, position{field: field})
+	}
+	positions = append(positions, optional...)
 	roots = roots.with(typeName, got)
-	want := make([]string, len(fields))
-	for i, field := range fields {
-		want[i] = field.Name
+	want := make([]string, len(positions))
+	for i, at := range positions {
+		want[i] = at.field.Name
 	}
 	have := make([]string, len(got))
 	for i, field := range got {
@@ -235,9 +364,14 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 		return 0
 	}
 	count := 0
-	for i, field := range fields {
+	for i, at := range positions {
+		field := at.field
 		path := where + "." + field.Name
 		switch {
+		case at.lead != 0:
+			if got[i].Type != "uint32" || string(got[i].Value) != strconv.Itoa(at.lead) {
+				*problems = append(*problems, fmt.Sprintf("%s: a group is led by %s, not by the uint32 %d", path, got[i].Value, at.lead))
+			}
 		case field.Repeated():
 			if got[i].Type != "frame" || len(got[i].Fields) == 0 || got[i].Fields[0].Name != "element_count" {
 				*problems = append(*problems, fmt.Sprintf("%s: repeated field is not a frame led by element_count", path))

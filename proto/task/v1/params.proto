@@ -484,12 +484,87 @@ message VerificationParamsV1 {
   // receipt after the Task Builders' window, or recorded the order itself.
   // 0: to the recording Task Builder, as before. 1: to the security fund.
   uint32 unsubmitted_gateway_share_rule = 231;
+
+  // Penalties and pending withdrawals. Fields 232-237 are framed in the params
+  // hash only when at least one of them is set.
+  // Objective faults that go on the Worker's cheat ladder with its confirmed
+  // cheats, as bits: 1 two signed outputs of one task, 2 a ticket both accepted
+  // and rejected, 4 an accepted order without a result. A fault whose bit is not
+  // set keeps its earlier rule. Bit 4 is rejected until gateways prove what they
+  // delivered.
+  uint32 objective_fault_ladder_kinds = 232;
+  // Accepted orders without a result, from at least two gateways, that a GPU node
+  // may have within the window before it is paused. 233-235 are all zero (no
+  // pause) or 234 and 235 are positive.
+  uint32 infer_timeout_pause_free = 233;
+  uint64 infer_timeout_pause_window_blocks = 234;
+  uint64 infer_timeout_pause_blocks = 235;
+  // Longest time a penalty that nobody decides on holds a withdrawal. A manual
+  // hold then ends with the penalty withdrawn; one that a brake froze or that
+  // failed to execute then holds only its own amount. 0: no limit, and the slash
+  // is computed at execution as before.
+  uint64 withdraw_hold_max_blocks = 236;
+  // Longest time a penalty of the whole bond holds it. Positive exactly when 236 is.
+  uint64 penalty_lock_max_blocks = 237;
+
   // A receipt the Worker submitted after the Task Builders' window waits this
   // many blocks for the recording Task Builder's check; without one the user is
   // refunded and nothing is audited (ReceiptConfirmationV1). Framed in the
   // params hash only when it is set, and frozen per task.
   // 0 exactly when receipt_worker_window_blocks is 0, otherwise 150..43200.
   uint64 receipt_pending_blocks = 238;
+
+  // V1 protocol: what follows when the audit material of a drawn order cannot be
+  // had. Fields 209, 211, 212, 213 and 240-244 are framed in the params hash only
+  // when at least one of them is set, and frozen per task. They need
+  // material_lock_rule 1, and must_audit_orders and recheck_unpaid_orders are set
+  // together. recheck_unpaid_orders excludes immediate settlement.
+  // The Worker's next orders that are all audited. Every further time in
+  // must_audit_decay_blocks doubles the number, up to must_audit_orders_max.
+  // 0: none.
+  uint32 must_audit_orders = 209;
+  uint32 must_audit_orders_max = 211;
+  // The Worker's orders that were not drawn and are not paid yet, of which this
+  // many are picked at random and audited. 0: none.
+  uint32 recheck_unpaid_orders = 212;
+  // Rechecked orders with a registered bundle that may be audited at a time, all
+  // Workers together; further ones wait in a queue. 0: no limit.
+  uint32 must_audit_network_max_open = 213;
+  // Largest age, from the receipt, of an order that can be picked.
+  uint64 recheck_max_order_age_blocks = 240;
+  // Longest a picked order waits for a place, and longest its audit takes; each
+  // is counted on its own. At least max_audit_lifecycle_blocks.
+  uint64 recheck_hold_max_blocks = 241;
+  // 1: the reports of reference Verifiers together count as one Verifier when the
+  // two reports that start a recheck are counted; one panel seat is still needed.
+  uint32 recheck_count_reference_reports = 242;
+  // Blocks without a further count after which must_audit_orders applies again
+  // from the start, provided the Worker delivered at least as many orders as the
+  // last count added.
+  uint64 must_audit_decay_blocks = 243;
+  // An order whose panel has no seat (every Verifier is busy, say) is reported by
+  // reference Verifiers only: this many different ones that report its material
+  // unavailable start a recheck. Such a recheck never counts towards
+  // must_audit_orders. 0: none does; otherwise at least 3.
+  uint32 recheck_unseated_reference_reports = 244;
+  // Faults of being late. Fields 246-249 are framed in the params hash as one group
+  // that the uint32 246 leads, only when at least one of them is set. The group comes
+  // last, after the one of fields 209, 211-213 and 240-244. Frozen per task.
+  // 0: as before. 1: an accepted order without a result, a ticket both accepted
+  // and rejected, and a Verifier seat that was missed are only recorded. They take
+  // nothing from the bond, stop nobody and change neither the fault counters nor
+  // the dispatch weight. It needs late_unsubmitted_rule 1 with every consequence
+  // zero. The bits 2 and 4 of objective_fault_ladder_kinds and fields 233-235 have to
+  // be 0 with it: they charge or stop for the same faults. It cannot be set back
+  // to 0.
+  uint32 timeout_fault_rule = 246;
+  // Under rule 1: how long a Worker gets no new orders after audit material that
+  // came late or not at all. A further one within material_pause_window_blocks
+  // of the end of a stop doubles the next stop, up to material_pause_max_blocks.
+  // 247-249 are all zero (no stop) or all positive.
+  uint64 material_pause_blocks = 247;
+  uint64 material_pause_window_blocks = 248;
+  uint64 material_pause_max_blocks = 249;
 
   // Receipts of one Worker and settlement period that are refused and recorded.
   // A valid receipt that the chain does not take from the Worker itself, because
@@ -639,6 +714,10 @@ message TaskFeeParamsV1 {
   // basis points of the worker's own bond. Bootstrap funds do not count. A task
   // above the limit goes to the batch.
   uint32 immediate_exposure_bps = 15;
+  // Blocks between two attempts to read a channel quota that could not be read
+  // when an order was admitted, on the day of the order. 0: no further attempt
+  // and no refund. Framed in the params hash only when set.
+  uint64 quota_retry_interval_blocks = 16;
 }
 
 // ChallengeParamsV1 bounds the single optional funded verification round.
@@ -726,6 +805,22 @@ message DispatchParamsV1 {
   // rows are only appended, with notice; see docs/PHASE1_CONTRACT.md. The list is
   // framed in the params hash only when it is not empty.
   repeated InputAttestationRowV1 input_attestation_schedule = 32;
+
+  // From this height on, a record that the chain refuses because its winner is
+  // unbonding, or would meet the bond rules but for the bond it is unbonding,
+  // leaves a DispatchWinnerIneligibleState with reason UNBONDING, and the ticket
+  // carries no dispatch compensation. It is no fault of the Worker. The chain
+  // compares it with the height of the record transaction and reads the current
+  // value, never the one a Session froze. Zero: never. Fields 33-35 are framed
+  // together in the params hash, only when at least one of them is set.
+  uint64 unbonding_claim_exclusion_height = 33;
+  // One Worker may register at most max_worker_claims_per_window compensation
+  // claims in any worker_claim_window_blocks consecutive blocks. A claim above it
+  // is refused with COMPENSATION_CLAIM_LIMIT, changes nothing and may be sent
+  // again within its claim window. Both are zero (no limit) or both positive; the
+  // chain reads the current values.
+  uint64 worker_claim_window_blocks = 34;
+  uint32 max_worker_claims_per_window = 35;
 }
 
 // InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.

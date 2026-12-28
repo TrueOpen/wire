@@ -6,12 +6,14 @@ import "google/api/annotations.proto";
 import "task/v1/anchor.proto";
 import "task/v1/anchor_panel.proto";
 import "task/v1/fee_rule_5.proto";
+import "task/v1/penalty.proto";
 import "task/v1/query_dispatch.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
 import "task/v1/query_task.proto";
 import "task/v1/query_v1_material.proto";
 import "task/v1/v1_audit.proto";
+import "task/v1/v1_recheck.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -288,10 +290,28 @@ service Query {
   rpc GatewayStanding(QueryGatewayStandingRequest) returns (QueryGatewayStandingResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/gateway_standing/{builder_address}";
   }
+  // QuotaOvercharge returns the refund state of one task whose channel quota could
+  // not be read.
+  rpc QuotaOvercharge(QueryQuotaOverchargeRequest) returns (QueryQuotaOverchargeResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/quota_overcharge/{task_id}";
+  }
+  // PenaltyHoldCount returns how many holds of an account ran out undecided.
+  rpc PenaltyHoldCount(QueryPenaltyHoldCountRequest) returns (QueryPenaltyHoldCountResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/penalty_hold_count/{authority_address}";
+  }
   // GatewayReceiptCounts returns how the receipts of a gateway's orders reached
   // the chain, by settlement period in ascending order.
   rpc GatewayReceiptCounts(QueryGatewayReceiptCountsRequest) returns (QueryGatewayReceiptCountsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/gateway_receipt_counts/{builder_address}";
+  }
+  // RecheckOrder returns the recheck row of one order. NotFound when the chain
+  // keeps none.
+  rpc RecheckOrder(QueryRecheckOrderRequest) returns (QueryRecheckOrderResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/recheck";
+  }
+  // WorkerRecheck returns a Worker's forced audits and its open rechecks.
+  rpc WorkerRecheck(QueryWorkerRecheckRequest) returns (QueryWorkerRecheckResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/worker_recheck/{worker}";
   }
   // WorkerRefusedReceipts returns how many receipts of a Worker were refused and
   // recorded, by settlement period in ascending order.

@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/TrueOpen/wire/tools/internal/protoimage"
@@ -82,11 +84,20 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	}
 	message.Field = append(message.Field, protoimage.Field{Name: height, Number: 31, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	message.Field = append(message.Field, protoimage.Field{Name: schedule, Number: 32, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	claims := []string{"unbonding_claim_exclusion_height", "worker_claim_window_blocks", "max_worker_claims_per_window"}
+	for i, name := range claims {
+		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 33 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	}
 	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
 	for _, tc := range []struct {
 		listed []string
 		valid  bool
 	}{
+		{[]string{names[0], claims[0]}, false},
+		{[]string{names[0], claims[1], claims[2]}, false},
+		{[]string{names[0], claims[0], claims[1], claims[2]}, true},
+		{[]string{names[0], claims[1]}, false},
+		{[]string{names[0], claims[2]}, false},
 		{names[:1], true},
 		{names, true},
 		{names[:2], false},
@@ -108,5 +119,83 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 		if (len(problems) == 0) != tc.valid {
 			t.Errorf("%v: problems %v", tc.listed, problems)
 		}
+	}
+}
+
+// Every combination of the optional ranges has its own frame shape. Two ranges of
+// one eight-byte field each do not.
+func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
+	const typeName = ".task.v1.DispatchParamsV1"
+	widths := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32"}
+	message := protoimage.Message{Name: "DispatchParamsV1"}
+	for number := 24; number <= 35; number++ {
+		if kind, ok := widths[number]; ok {
+			label := "LABEL_OPTIONAL"
+			if kind == "TYPE_MESSAGE" {
+				label = "LABEL_REPEATED"
+			}
+			message.Field = append(message.Field, protoimage.Field{Name: "field", Number: number, Label: label, Type: kind})
+		}
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	published := framedWhenSet[typeName]
+	t.Cleanup(func() { framedWhenSet[typeName] = published })
+	for _, tc := range []struct {
+		groups []frameGroup
+		same   int
+	}{
+		{published, 0},
+		{[]frameGroup{{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 33)}, {fields: fieldRange(34, 35)}}, 6},
+	} {
+		framedWhenSet[typeName] = tc.groups
+		var problems []string
+		checkOptionalFrames(index, typeName, &problems)
+		if len(problems) != tc.same {
+			t.Errorf("%v: %d problems, want %d: %v", tc.groups, len(problems), tc.same, problems)
+		}
+	}
+}
+
+// A group with a lead is listed with it, whole, and at its place.
+func TestLedGroupKeepsItsPlace(t *testing.T) {
+	const typeName = ".task.v1.VerificationParamsV1"
+	message := protoimage.Message{Name: "VerificationParamsV1"}
+	for _, number := range []int{192, 209, 211, 238, 246, 247} {
+		message.Field = append(message.Field, protoimage.Field{Name: "f" + strconv.Itoa(number), Number: number, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	published := framedWhenSet[typeName]
+	t.Cleanup(func() { framedWhenSet[typeName] = published })
+	framedWhenSet[typeName] = []frameGroup{{lead: 238, fields: fieldRange(238, 238)}, {lead: 209, fields: []int{209, 211}}, {lead: 246, fields: fieldRange(246, 247)}}
+	for listed, valid := range map[string]bool{
+		"f192": true,
+		"f192 238 f238 209 f209 f211 246 f246 f247": true,
+		"f192 209 f209 f211 246 f246 f247":          true,
+		"f192 209 f209 f211 238 f238":               false,
+		"f192 f246 f247":                            false,
+		"f192 247 f246 f247":                        false,
+		"f192 246 f246":                             false,
+		"246 f246 f247 f192":                        false,
+	} {
+		var got []fixtureField
+		for _, name := range strings.Fields(listed) {
+			field := fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")}
+			if name[0] != 'f' {
+				field = fixtureField{Name: groupLead, Type: "uint32", Value: json.RawMessage(name)}
+			}
+			got = append(got, field)
+		}
+		var problems []string
+		roots := rootVersions{".task.v1.TaskParamsV1": {"schema_version": 3}}
+		compare(index, typeName, got, "verification", roots, &problems)
+		if (len(problems) == 0) != valid {
+			t.Errorf("%s: problems %v", listed, problems)
+		}
+	}
+	framedWhenSet[typeName] = framedWhenSet[typeName][:2]
+	var problems []string
+	checkOptionalFrames(index, typeName, &problems)
+	if len(problems) != 2 {
+		t.Errorf("fields 246 and 247 are in no group: %v", problems)
 	}
 }

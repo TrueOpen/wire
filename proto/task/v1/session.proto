@@ -322,6 +322,9 @@ message TaskBudgetState {
   // at most this amount and returns the rest only within the same day.
   uint64 quota_day = 31;
   shared.v1.Amount quota_reserved = 32 [(gogoproto.nullable) = false];
+  // The channel quota could not be read at admission. channel_address and
+  // quota_reserved are empty then without telling whether the payer has a channel.
+  bool quota_read_failed = 33;
 }
 
 // SessionKeyGrantV1 registers a delegated order/request signer for one session.

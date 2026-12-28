@@ -89,6 +89,9 @@ message DispatchCompensationClaimState {
   // Frozen from the signed ticket; never read from a later live Session.
   // Retained unchanged with earliest_submit_height through Query and Genesis.
   uint64 bound_change_height = 18;
+  // accept_height of the Worker's signed acceptance; zero when it had none.
+  // Written only while objective_fault_ladder_kinds has DISPATCH_CONTRADICTION.
+  uint64 accept_height = 19;
 }
 
 // DispatchRoundAcceptorState freezes the first accepted or voided ticket from
