@@ -96,6 +96,7 @@ enum AuditConclusionV1 {
 // V1VerdictReasonV1 is why a sample judged by log probabilities did not pass. When
 // the samples behind a verdict differ, the highest number is recorded.
 enum V1VerdictReasonV1 {
+  // The verdict passed, or logprob_verdict_rule was not in force.
   V1_VERDICT_REASON_V1_UNSPECIFIED = 0;
   // GRAY: a metric is above its pass line and none reaches a reject line.
   V1_VERDICT_REASON_V1_METRICS_GRAY = 1;
