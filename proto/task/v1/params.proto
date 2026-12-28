@@ -545,7 +545,8 @@ message VerificationParamsV1 {
   // An order whose panel has no seat (every Verifier is busy, say) is reported by
   // reference Verifiers only: this many different ones that report its material
   // unavailable start a recheck. Such a recheck never counts towards
-  // must_audit_orders. 0: none does; otherwise at least 3.
+  // must_audit_orders. 0: none does; otherwise at least 3. Framed in the params
+  // hash only when it is set.
   uint32 recheck_unseated_reference_reports = 244;
 }
 

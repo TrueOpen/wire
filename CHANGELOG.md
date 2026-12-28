@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Optional fields of the params hash
+
+- `verify-params-fixture` knows every group of `VerificationParamsV1` fields that is
+  framed only when set, and checks that no two choices of the groups of a message can
+  have the same frame. A params field that no vector lists and that is not declared
+  fails the check.
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists these groups, their order and the field
+  number framed ahead of them. No encoding and no hash changes.
+
 ### Limits of the dispatch compensation (`task.v1`)
 
 - `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a

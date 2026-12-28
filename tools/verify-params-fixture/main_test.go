@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/TrueOpen/wire/tools/internal/protoimage"
@@ -113,43 +115,122 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
 		}
 		var problems []string
-		compare(index, ".task.v1.DispatchParamsV1", got, "dispatch", rootVersions{}, &problems)
+		compare(index, ".task.v1.DispatchParamsV1", got, "dispatch", rootVersions{}, coverage{}, &problems)
 		if (len(problems) == 0) != tc.valid {
 			t.Errorf("%v: problems %v", tc.listed, problems)
 		}
 	}
 }
 
-// Every combination of the optional ranges has its own frame shape. Two ranges of
-// one eight-byte field each do not.
-func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
-	const typeName = ".task.v1.DispatchParamsV1"
-	widths := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32"}
-	message := protoimage.Message{Name: "DispatchParamsV1"}
-	for number := 24; number <= 35; number++ {
-		if kind, ok := widths[number]; ok {
-			label := "LABEL_OPTIONAL"
-			if kind == "TYPE_MESSAGE" {
-				label = "LABEL_REPEATED"
-			}
-			message.Field = append(message.Field, protoimage.Field{Name: "field", Number: number, Label: label, Type: kind})
+// paramsIndex describes one message with the given field types. A name starting
+// with "repeated " makes the field repeated.
+func paramsIndex(typeName string, types map[int]string) *protoimage.Index {
+	pkg, name := typeName[1:strings.LastIndex(typeName, ".")], typeName[strings.LastIndex(typeName, ".")+1:]
+	message := protoimage.Message{Name: name}
+	for number, kind := range types {
+		label := "LABEL_OPTIONAL"
+		if element, repeated := strings.CutPrefix(kind, "repeated "); repeated {
+			label, kind = "LABEL_REPEATED", element
 		}
+		message.Field = append(message.Field, protoimage.Field{Name: fmt.Sprintf("field_%d", number), Number: number, Label: label, Type: kind})
 	}
-	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	return protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: pkg, MessageType: []protoimage.Message{message}}}})
+}
+
+func withGroups(t *testing.T, typeName string, groups []optionalGroup) {
 	published := framedWhenSet[typeName]
 	t.Cleanup(func() { framedWhenSet[typeName] = published })
-	for _, tc := range []struct {
-		groups [][2]int
-		same   int
+	framedWhenSet[typeName] = groups
+}
+
+// No two choices of the optional groups can have the same frame. Without a tag,
+// two groups of one eight-byte field each can, and so can a tag and a value.
+func TestOptionalGroupsNeverShareAFrame(t *testing.T) {
+	const dispatch, verification = ".task.v1.DispatchParamsV1", ".task.v1.VerificationParamsV1"
+	dispatchTypes := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "repeated TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32"}
+	pair := map[int]string{230: "TYPE_UINT32", 238: "TYPE_UINT32", 239: "TYPE_UINT32"}
+	one := func(number int, tag uint32) optionalGroup {
+		return optionalGroup{numbers: [][2]int{{number, number}}, tag: tag}
+	}
+	for name, tc := range map[string]struct {
+		typeName string
+		types    map[int]string
+		groups   []optionalGroup
+		same     int
 	}{
-		{published, 0},
-		{[][2]int{{24, 25}, {31, 31}, {32, 32}, {33, 33}, {34, 35}}, 6},
+		"published": {dispatch, dispatchTypes, framedWhenSet[dispatch], 0},
+		"33 on its own": {dispatch, dispatchTypes, []optionalGroup{
+			{numbers: [][2]int{{24, 25}}}, one(31, 0), one(32, 0), one(33, 0), {numbers: [][2]int{{34, 35}}},
+		}, 6},
+		"tagged":                 {verification, pair, []optionalGroup{one(230, 230), one(238, 238)}, 0},
+		"untagged":               {verification, pair, []optionalGroup{one(230, 0), one(238, 0)}, 1},
+		"a value can be the tag": {verification, pair, []optionalGroup{{numbers: [][2]int{{238, 239}}}, one(230, 230)}, 1},
 	} {
-		framedWhenSet[typeName] = tc.groups
-		var problems []string
-		checkOptionalFrames(index, typeName, &problems)
-		if len(problems) != tc.same {
-			t.Errorf("%v: %d problems, want %d: %v", tc.groups, len(problems), tc.same, problems)
+		t.Run(name, func(t *testing.T) {
+			withGroups(t, tc.typeName, tc.groups)
+			var problems []string
+			checkOptionalFrames(paramsIndex(tc.typeName, tc.types), tc.typeName, &problems)
+			if len(problems) != tc.same {
+				t.Errorf("%d problems, want %d: %v", len(problems), tc.same, problems)
+			}
+		})
+	}
+}
+
+// A tagged group is listed with its tag, after all groups framed before it,
+// whatever its field numbers.
+func TestTaggedGroupsAreListedInFramingOrder(t *testing.T) {
+	const typeName = ".task.v1.DispatchParamsV1"
+	withGroups(t, typeName, []optionalGroup{{numbers: [][2]int{{30, 30}}, tag: 30}, {numbers: [][2]int{{20, 20}, {40, 40}}, tag: 20}})
+	index := paramsIndex(typeName, map[int]string{1: "TYPE_UINT64", 20: "TYPE_UINT64", 30: "TYPE_UINT64", 40: "TYPE_UINT64"})
+	for _, tc := range []struct {
+		listed []string
+		valid  bool
+	}{
+		{[]string{"field_1"}, true},
+		{[]string{"field_1", groupTagName, "field_30", groupTagName, "field_20", "field_40"}, true},
+		{[]string{"field_1", groupTagName, "field_20", "field_40"}, true},
+		{[]string{"field_1", groupTagName, "field_20", "field_40", groupTagName, "field_30"}, false},
+		{[]string{"field_1", "field_20", "field_40"}, false},
+		{[]string{"field_1", groupTagName, "field_20"}, false},
+	} {
+		var got []fixtureField
+		for _, name := range tc.listed {
+			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
 		}
+		var problems []string
+		compare(index, typeName, got, "dispatch", rootVersions{}, coverage{}, &problems)
+		if (len(problems) == 0) != tc.valid {
+			t.Errorf("%v: problems %v", tc.listed, problems)
+		}
+	}
+}
+
+// A field that no vector lists and no table declares fails, and so does a table
+// entry for a field that does not exist or is declared twice.
+func TestCoverageNamesUndeclaredFields(t *testing.T) {
+	const typeName = ".task.v1.BatchParamsV1"
+	whenSet, without := framedWhenSet, framedWithoutVector
+	t.Cleanup(func() { framedWhenSet, framedWithoutVector = whenSet, without })
+	index := paramsIndex(typeName, map[int]string{1: "TYPE_UINT64", 5: "TYPE_UINT64", 6: "TYPE_UINT64"})
+	for name, tc := range map[string]struct {
+		groups  []optionalGroup
+		without [][2]int
+		want    string
+	}{
+		"all declared":   {[]optionalGroup{{numbers: [][2]int{{6, 6}}}}, [][2]int{{5, 5}}, ""},
+		"undeclared":     {nil, [][2]int{{5, 5}}, "field 6 (field_6) is in no vector"},
+		"declared twice": {[]optionalGroup{{numbers: [][2]int{{6, 6}}}}, [][2]int{{5, 6}}, "declared more than once"},
+		"unknown field":  {[]optionalGroup{{numbers: [][2]int{{6, 7}}}}, [][2]int{{5, 5}}, "declared field 7 does not exist"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			framedWhenSet = map[string][]optionalGroup{typeName: tc.groups}
+			framedWithoutVector = map[string][][2]int{typeName: tc.without}
+			var problems []string
+			checkCoverage(index, coverage{typeName: {1: true}}, &problems)
+			if tc.want == "" && len(problems) != 0 || tc.want != "" && (len(problems) != 1 || !strings.Contains(problems[0], tc.want)) {
+				t.Errorf("problems %v, want %q", problems, tc.want)
+			}
+		})
 	}
 }
