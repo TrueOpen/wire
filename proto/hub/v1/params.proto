@@ -52,7 +52,7 @@ message HubParamsV2 {
   // every Worker needs its bond and no check. It must be unset when schema_version
   // is below 4 and when every field of it is zero. Framed in params_hash only when
   // set.
-  NoBondParamsV1 no_bond = 20;
+  NoBondParamsV1 no_bond = 21;
 }
 
 // NoBondParamsV1 lets GPU nodes serve without a bond, and checks a Worker with one
@@ -69,7 +69,8 @@ message NoBondParamsV1 {
   // the stored support of every model counts it.
   shared.v1.Amount waived_bond = 1 [(gogoproto.nullable) = false];
   // 0: off. 1: a Worker gets orders of a model only once its admission check
-  // (AdmissionCheckState) has passed, with or without a bond.
+  // (AdmissionCheckState) has passed, with or without a bond. Set at genesis or by a
+  // software upgrade, because Workers already in service have no check yet.
   uint32 admission_check_rule = 2;
   // Blocks from the record of the check order to its deadline.
   uint64 admission_check_deadline_blocks = 3;

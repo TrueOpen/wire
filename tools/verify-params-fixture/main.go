@@ -110,7 +110,7 @@ var framedWhenSet = map[string][]frameGroup{
 	},
 	".task.v1.TaskFeeParamsV1":  {{fields: fieldRange(16, 16)}},
 	".hub.v1.EconomicsParamsV1": {{fields: fieldRange(7, 7)}},
-	".hub.v1.HubParamsV2":       {{fields: fieldRange(20, 20)}},
+	".hub.v1.HubParamsV2":       {{fields: fieldRange(21, 21)}},
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,

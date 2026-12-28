@@ -188,5 +188,5 @@ message GenesisState {
   // Unset on a chain that never refunded an over-quota fee.
   OverchargeRefundYearState overcharge_refund_year = 128;
   // Admission checks, ascending by (operator_address, model_id).
-  repeated AdmissionCheckState admission_checks = 129 [(gogoproto.nullable) = false];
+  repeated AdmissionCheckState admission_checks = 131 [(gogoproto.nullable) = false];
 }
