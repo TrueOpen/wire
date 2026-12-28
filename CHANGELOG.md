@@ -11,8 +11,10 @@
   `max_worker_claims_per_window` (35): how many compensation claims one Worker
   registers in a number of blocks. `DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT`
   (48) refuses a claim above it, which may be sent again later.
-- Zero keeps the earlier rules. The fields are framed in the params hash only when
-  set, so no existing params hash changes.
+- Zero keeps the earlier rules. The three fields are framed together in the params
+  hash, only when at least one of them is set, so no existing params hash changes.
+  `verify-params-fixture` checks that no two choices of the optional fields of a
+  params message have the same frame shape.
 
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
