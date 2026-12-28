@@ -620,8 +620,8 @@
       "path": "task/params_groups_v1.json",
       "origin": "wire",
       "contract_section": "Public wire conformance vectors for task/params_groups_v1.json",
-      "bytes": 399136,
-      "sha256": "ac924dd4187ab3c54bb7187acf52c5981e982d72c5ac76d602a0b621f4197105"
+      "bytes": 513249,
+      "sha256": "e0405c3b613ccb4a788259571dfc29dc7df71502bed2970c05294c865e0ac3d9"
     }
   ]
 }

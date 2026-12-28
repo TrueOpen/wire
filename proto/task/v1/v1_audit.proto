@@ -93,6 +93,42 @@ enum AuditConclusionV1 {
   AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED = 8;
 }
 
+// V1VerdictReasonV1 is why a sample judged by log probabilities did not pass. When
+// the samples behind a verdict differ, the highest number is recorded.
+enum V1VerdictReasonV1 {
+  V1_VERDICT_REASON_V1_UNSPECIFIED = 0;
+  // GRAY: a metric is above its pass line and none reaches a reject line.
+  V1_VERDICT_REASON_V1_METRICS_GRAY = 1;
+  // HARD_REJECT: a metric reaches its reject line.
+  V1_VERDICT_REASON_V1_METRICS_REJECT = 2;
+  // HARD_REJECT: the Worker gave no value at more positions than are allowed.
+  V1_VERDICT_REASON_V1_VALUES_MISSING = 3;
+  // HARD_REJECT: the billing check found another quantity.
+  V1_VERDICT_REASON_V1_BILLING_MISMATCH = 4;
+  // HARD_REJECT: reference Verifiers found the Worker's evidence invalid, for
+  // example a prompt rendered differently.
+  V1_VERDICT_REASON_V1_EVIDENCE_INVALID = 5;
+}
+
+// VerdictRecordState counts what logprob_verdict_rule 1 recorded for one operator,
+// model and settlement period of the dispatch records (key operator_address,
+// model_id, period). It is kept as long as the other counters of the period.
+message VerdictRecordState {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 period = 3;
+  // As the Worker: concluded audits by verdict, the hard rejects by reason.
+  uint32 passed = 4;
+  uint32 gray = 5;
+  uint32 metrics_rejected = 6;
+  uint32 values_missing = 7;
+  uint32 billing_mismatched = 8;
+  uint32 evidence_invalid = 9;
+  // As a Verifier: votes against the majority, and commits without a reveal.
+  uint32 wrong_votes = 10;
+  uint32 unrevealed_commits = 11;
+}
+
 // ReceiptConfirmationV1 is where a receipt stands that the Worker submitted
 // itself under receipt_pending_blocks.
 enum ReceiptConfirmationV1 {
@@ -341,6 +377,9 @@ message TaskAuditMetaState {
   // The order was settled as not drawn and a recheck audits it now. conclusion is
   // unset meanwhile; the settlement does not run again.
   bool recheck_open = 46;
+  // Under logprob_verdict_rule 1: why the verdict was GRAY or HARD_REJECT. The
+  // conclusion was only recorded, and the task settled as if it had passed.
+  V1VerdictReasonV1 verdict_reason = 47;
 }
 
 // GatewayReceiptCountState counts, for one gateway and settlement period, the

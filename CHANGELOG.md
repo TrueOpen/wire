@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Text verdicts that are only recorded (`task.v1`)
+
+- `VerificationParamsV1.logprob_verdict_rule` (250): with 1, a GRAY or HARD_REJECT
+  verdict of a profile judged by log probabilities settles like PASS and penalizes
+  nobody. A Verifier's vote against the majority and its commit without a reveal are
+  only recorded too. Zero, the value of every existing body, changes nothing and
+  leaves the params hash unchanged.
+- `TaskAuditMetaState.verdict_reason` (47) with `V1VerdictReasonV1`, the counters
+  `VerdictRecordState` in `PenaltyRulesGenesisState.verdict_records` (10), the query
+  `VerdictRecords`, and the events `EventV1VerdictRecorded` and
+  `EventV1VerifierFaultRecorded`.
+- Two vectors in `testdata/v1/task/params_groups_v1.json` set the field.
+- `verify-params-fixture` accepts two groups of one shape when they start with
+  different lead numbers at the same offset.
+
 ### Refused receipts of a Worker are recorded (`task.v1`)
 
 - `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid

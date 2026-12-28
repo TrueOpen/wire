@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math/bits"
 	"os"
 	"slices"
 	"sort"
@@ -106,6 +107,7 @@ var framedWhenSet = map[string][]frameGroup{
 		{lead: 238, fields: fieldRange(238, 238)},
 		{lead: 209, fields: append([]int{209, 211, 212, 213}, fieldRange(240, 244)...)},
 		{lead: 246, fields: fieldRange(246, 249)},
+		{lead: 250, fields: fieldRange(250, 250)},
 		{lead: 251, fields: fieldRange(251, 251)},
 	},
 	".task.v1.TaskFeeParamsV1":  {{fields: fieldRange(16, 16)}},
@@ -241,7 +243,9 @@ func checkCoverage(index *protoimage.Index, listed coverage, problems *[]string)
 // checkOptionalFrames requires that no two choices of the groups of a message give
 // frames of the same shape. A frame carries lengths and values but no field numbers,
 // so two different bodies of one shape can have the same bytes, and with them the
-// same params hash. The groups come from framedWhenSet: a new optional field is
+// same params hash. Where the first group that only one of them has and the next
+// group of the other start with different lead numbers, at the same offset, they
+// cannot. The groups come from framedWhenSet: a new optional field is
 // covered as soon as it is listed there, which the fixture comparison requires.
 func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]string) {
 	message, ok := index.Message(typeName)
@@ -276,22 +280,42 @@ func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]s
 			*problems = append(*problems, fmt.Sprintf("%s: field %d follows an optional group and is in none", name, number))
 		}
 	}
-	shapes := map[string][][]int{}
-	for choice := 0; choice < 1<<len(groups); choice++ {
-		var chosen [][]int
-		shape := ""
+	shapes := map[string][]int{}
+	numbers := func(choice int) (chosen [][]int) {
 		for i, group := range groups {
 			if choice&(1<<i) != 0 {
 				chosen = append(chosen, group.fields)
+			}
+		}
+		return chosen
+	}
+	for choice := 0; choice < 1<<len(groups); choice++ {
+		shape := ""
+		for i, group := range groups {
+			if choice&(1<<i) != 0 {
 				shape += widths[i]
 			}
 		}
-		if other, taken := shapes[shape]; taken {
-			*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", name, other, chosen))
+		if at := slices.IndexFunc(shapes[shape], func(other int) bool { return !leadsDiffer(groups, choice, other) }); at >= 0 {
+			*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", name, numbers(shapes[shape][at]), numbers(choice)))
 			continue
 		}
-		shapes[shape] = chosen
+		shapes[shape] = append(shapes[shape], choice)
 	}
+}
+
+// leadsDiffer reports whether two choices of groups, equal up to the first group that
+// only one of them has, go on with different lead numbers.
+func leadsDiffer(groups []frameGroup, a, b int) bool {
+	first := bits.TrailingZeros(uint(a ^ b))
+	next := func(choice int) int {
+		if rest := choice >> first; rest != 0 {
+			return groups[first+bits.TrailingZeros(uint(rest))].lead
+		}
+		return 0
+	}
+	one, other := next(a), next(b)
+	return one != 0 && other != 0 && one != other
 }
 
 // framedWidth names the bytes a field takes in a frame. Values of a variable
