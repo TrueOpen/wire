@@ -176,7 +176,7 @@ enum V1MaterialUnavailableReasonV1 {
   // Builder stated none, and no verdict settled it.
   V1_MATERIAL_UNAVAILABLE_REASON_V1_BILLING_DISPUTED = 3;
   // Fewer than material_fault_min_references reference Verifiers found the
-  // bundle at fault. Not used under logprob_verdict_rule 1.
+  // bundle at fault. Not used where logprob_verdict_rule 1 applies.
   V1_MATERIAL_UNAVAILABLE_REASON_V1_FAULT_UNCONFIRMED = 4;
 }
 
