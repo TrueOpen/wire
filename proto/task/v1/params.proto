@@ -490,6 +490,17 @@ message VerificationParamsV1 {
   // params hash only when it is set, and frozen per task.
   // 0 exactly when receipt_worker_window_blocks is 0, otherwise 150..43200.
   uint64 receipt_pending_blocks = 238;
+
+  // Receipts of one Worker and settlement period that are refused and recorded.
+  // A valid receipt that the chain does not take from the Worker itself, because
+  // max_unattested_slow_receipts_per_period is used up or because it names an image
+  // or video file, is refused and recorded while receipt_worker_window_blocks is 0.
+  // When nobody submits it by the inference deadline, the user is refunded and the
+  // Worker is neither paid nor faulted. A receipt above this number is refused and
+  // not recorded: the deadline then counts as missed. Framed in the params hash
+  // after every other optional group, led by the uint32 251, only when it is set;
+  // frozen per task. 0: nothing is recorded, as before. At most 1000.
+  uint32 max_refused_receipt_records_per_period = 251;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.

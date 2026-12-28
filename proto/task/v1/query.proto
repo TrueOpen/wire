@@ -293,6 +293,11 @@ service Query {
   rpc GatewayReceiptCounts(QueryGatewayReceiptCountsRequest) returns (QueryGatewayReceiptCountsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/gateway_receipt_counts/{builder_address}";
   }
+  // WorkerRefusedReceipts returns how many receipts of a Worker were refused and
+  // recorded, by settlement period in ascending order.
+  rpc WorkerRefusedReceipts(QueryWorkerRefusedReceiptsRequest) returns (QueryWorkerRefusedReceiptsResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/worker_refused_receipts/{worker}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or

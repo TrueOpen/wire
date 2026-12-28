@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Refused receipts of a Worker are recorded (`task.v1`)
+
+- `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid
+  receipts of one Worker and settlement period, not taken from the Worker itself, are
+  recorded, so that the inference deadline is not counted as missed. Zero, the value
+  of every existing body, records none and leaves the params hash unchanged.
+- `WorkerRefusedReceiptCountState`, `GenesisState.worker_refused_receipt_counts` (128)
+  and `refused_receipt_task_ids` (129), the query `WorkerRefusedReceipts`, and the
+  events `EventWorkerReceiptRefused` and `EventWorkerRefusedReceiptExpired`.
+
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
 - `timelock/v1/emergency.proto`: the foundation's account proposes the name and the

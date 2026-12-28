@@ -251,3 +251,13 @@ message QueryGatewayReceiptCountsRequest {
 message QueryGatewayReceiptCountsResponse {
   repeated GatewayReceiptCountState counts = 1 [(gogoproto.nullable) = false];
 }
+
+// QueryWorkerRefusedReceiptsRequest selects one Worker.
+message QueryWorkerRefusedReceiptsRequest {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryWorkerRefusedReceiptsResponse returns the periods the chain still keeps.
+message QueryWorkerRefusedReceiptsResponse {
+  repeated WorkerRefusedReceiptCountState counts = 1 [(gogoproto.nullable) = false];
+}

@@ -354,6 +354,18 @@ message GatewayReceiptCountState {
   uint64 lapsed = 7;
 }
 
+// WorkerRefusedReceiptCountState counts the receipts of one Worker and settlement
+// period that were refused and recorded (max_refused_receipt_records_per_period).
+message WorkerRefusedReceiptCountState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Settlement period of the dispatch records.
+  uint64 period = 2;
+  // Recorded, and not accepted since. This is what the limit applies to.
+  uint32 recorded = 3;
+  // Of these, the inference deadline passed: refunded, without a fault.
+  uint32 expired = 4;
+}
+
 // GatewayLapseReasonV1 is why a gateway lost its standing. When several apply
 // at once the lowest number is recorded.
 enum GatewayLapseReasonV1 {
