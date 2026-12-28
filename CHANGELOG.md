@@ -85,6 +85,9 @@
   value of the constant.
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
+- `GenesisState` fields 31-32 with `NodeRecordDayFlow` and `DayCheckFee`: the daily
+  limits belong to the day an order was recorded for dispatch, and the check fees of
+  flow above the limit of a node have no weight.
 
 ### Input attestation on an accept (`task.v1`, `nexus.v1`)
 
