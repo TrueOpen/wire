@@ -40,6 +40,14 @@ service Msg {
   rpc CustodyWithdrawEmergency(MsgCustodyWithdrawEmergency) returns (MsgCustodyWithdrawEmergencyResponse);
   // CustodyVetoEmergency proposes to refuse an emergency upgrade.
   rpc CustodyVetoEmergency(MsgCustodyVetoEmergency) returns (MsgCustodyVetoEmergencyResponse);
+  // CustodyMint proposes to create coins against a deposit.
+  rpc CustodyMint(MsgCustodyMint) returns (MsgCustodyMintResponse);
+  // CustodyRemint proposes to create the amount of a burn again.
+  rpc CustodyRemint(MsgCustodyRemint) returns (MsgCustodyRemintResponse);
+  // CustodyResumeIssuance proposes to allow mints again.
+  rpc CustodyResumeIssuance(MsgCustodyResumeIssuance) returns (MsgCustodyResumeIssuanceResponse);
+  // CustodyPauseIssuance stops every mint at once.
+  rpc CustodyPauseIssuance(MsgCustodyPauseIssuance) returns (MsgCustodyPauseIssuanceResponse);
   // CustodySetMembers proposes new members and a new threshold.
   rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
   // CustodySetLimits proposes new limits.

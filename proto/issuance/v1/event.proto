@@ -1,0 +1,40 @@
+syntax = "proto3";
+package issuance.v1;
+
+import "issuance/v1/issuance.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/TrueOpen/node/x/issuance/types";
+
+// EventMinted is emitted once per mint against a deposit.
+message EventMinted {
+  MintRecord mint = 1 [(gogoproto.nullable) = false];
+}
+
+// EventBurned is emitted once per burn.
+message EventBurned {
+  BurnRecord burn = 1 [(gogoproto.nullable) = false];
+}
+
+// EventReminted is emitted when the amount of a burn goes back to its burner.
+message EventReminted {
+  BurnRecord burn = 1 [(gogoproto.nullable) = false];
+}
+
+// EventIssuancePaused is emitted when a member stops the mints.
+message EventIssuancePaused {
+  string paused_by_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 2;
+}
+
+// EventIssuanceResumed is emitted when the members allow mints again.
+message EventIssuanceResumed {
+  uint64 proposal_id = 1;
+  string reason = 2;
+}
+
+// EventIssuanceParamsUpdated is emitted when a parameter version is committed.
+message EventIssuanceParamsUpdated {
+  uint64 params_version = 1;
+}

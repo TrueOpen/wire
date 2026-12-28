@@ -294,6 +294,83 @@ message MsgCustodyVetoEmergencyResponse {
   CustodyProposalStatus status = 2;
 }
 
+// MsgCustodyMint proposes to create coins for any address against one deposit.
+message MsgCustodyMint {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyMint";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // CustodyMint.deposit_reference.
+  string deposit_reference = 5;
+}
+
+// MsgCustodyMintResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyMintResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyRemint proposes to create the amount of one burn again for its burner.
+message MsgCustodyRemint {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyRemint";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 burn_sequence = 3;
+  // Public reason, 1-256 bytes.
+  string reason = 4;
+}
+
+// MsgCustodyRemintResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyRemintResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyResumeIssuance proposes to allow mints again.
+message MsgCustodyResumeIssuance {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyResumeIssuance";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  // Public reason, 1-256 bytes.
+  string reason = 3;
+}
+
+// MsgCustodyResumeIssuanceResponse returns the proposal. status is EXECUTED when this
+// approval was the last one needed and no delay applied.
+message MsgCustodyResumeIssuanceResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyPauseIssuance stops every mint and remint at once. It is no proposal: one
+// member is enough. Burns go on.
+message MsgCustodyPauseIssuance {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyPauseIssuance";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  // Public reason, 1-256 bytes.
+  string reason = 3;
+}
+
+// MsgCustodyPauseIssuanceResponse reports the mutation.
+message MsgCustodyPauseIssuanceResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
 // MsgCustodySetMembers proposes the complete new member list and threshold. Once
 // executed, every other open proposal of the account is void.
 message MsgCustodySetMembers {
