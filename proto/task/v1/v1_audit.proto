@@ -73,9 +73,11 @@ enum AuditConclusionV1 {
   AUDIT_CONCLUSION_V1_UNSELECTED_PASS = 1;
   // Selected and verified.
   AUDIT_CONCLUSION_V1_PASS = 2;
-  // Gray zone: refunded in full, no bond penalty.
+  // Gray zone: refunded in full, no bond penalty. Paid when
+  // TaskAuditMetaState.verdict_reason is set (logprob_verdict_rule 1).
   AUDIT_CONCLUSION_V1_GRAY = 3;
-  // Hard reject: refunded in full; C2 decides escalation or cheating.
+  // Hard reject: refunded in full; C2 decides escalation or cheating. Paid, without
+  // either, when TaskAuditMetaState.verdict_reason is set (logprob_verdict_rule 1).
   AUDIT_CONCLUSION_V1_HARD_REJECT = 4;
   // The Worker never delivered the audit material.
   AUDIT_CONCLUSION_V1_WORKER_MATERIAL_EXPIRED = 5;
@@ -91,6 +93,44 @@ enum AuditConclusionV1 {
   // itself: never drawn, refunded in full, the Worker is neither paid nor
   // penalised. TaskAuditMetaState.receipt_confirmation says which case it is.
   AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED = 8;
+}
+
+// V1VerdictReasonV1 is why a sample judged by log probabilities did not pass. When
+// the samples behind a verdict differ, the highest number is recorded.
+enum V1VerdictReasonV1 {
+  // The verdict passed, or logprob_verdict_rule was not in force.
+  V1_VERDICT_REASON_V1_UNSPECIFIED = 0;
+  // GRAY: a metric is above its pass line and none reaches a reject line.
+  V1_VERDICT_REASON_V1_METRICS_GRAY = 1;
+  // HARD_REJECT: a metric reaches its reject line.
+  V1_VERDICT_REASON_V1_METRICS_REJECT = 2;
+  // HARD_REJECT: the Worker gave no value at more positions than are allowed.
+  V1_VERDICT_REASON_V1_VALUES_MISSING = 3;
+  // HARD_REJECT: the billing check found another quantity.
+  V1_VERDICT_REASON_V1_BILLING_MISMATCH = 4;
+  // HARD_REJECT: reference Verifiers found the Worker's evidence invalid, for
+  // example a prompt rendered differently.
+  V1_VERDICT_REASON_V1_EVIDENCE_INVALID = 5;
+}
+
+// VerdictRecordState counts what logprob_verdict_rule 1 recorded for one operator,
+// model and settlement period of the dispatch records (key operator_address,
+// period, model_id). The chain keeps the last 90 periods.
+message VerdictRecordState {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 period = 3;
+  // As the Worker: concluded audits by verdict, the hard rejects by reason.
+  uint32 passed = 4;
+  uint32 gray = 5;
+  uint32 metrics_rejected = 6;
+  uint32 values_missing = 7;
+  uint32 billing_mismatched = 8;
+  uint32 evidence_invalid = 9;
+  // As a Verifier: votes, reports of invalid evidence and digest clues that the
+  // audit found wrong, and commits without a reveal.
+  uint32 wrong_votes = 10;
+  uint32 unrevealed_commits = 11;
 }
 
 // ReceiptConfirmationV1 is where a receipt stands that the Worker submitted
@@ -136,7 +176,7 @@ enum V1MaterialUnavailableReasonV1 {
   // Builder stated none, and no verdict settled it.
   V1_MATERIAL_UNAVAILABLE_REASON_V1_BILLING_DISPUTED = 3;
   // Fewer than material_fault_min_references reference Verifiers found the
-  // bundle at fault.
+  // bundle at fault. Not used where logprob_verdict_rule 1 applies.
   V1_MATERIAL_UNAVAILABLE_REASON_V1_FAULT_UNCONFIRMED = 4;
 }
 
@@ -341,6 +381,9 @@ message TaskAuditMetaState {
   // The order was settled as not drawn and a recheck audits it now. conclusion is
   // unset meanwhile; the settlement does not run again.
   bool recheck_open = 46;
+  // Under logprob_verdict_rule 1: why the verdict was GRAY or HARD_REJECT. The
+  // conclusion was only recorded, and the Worker was paid as that rule says.
+  V1VerdictReasonV1 verdict_reason = 47;
 }
 
 // GatewayReceiptCountState counts, for one gateway and settlement period, the

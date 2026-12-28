@@ -266,3 +266,13 @@ message QueryWorkerRefusedReceiptsRequest {
 message QueryWorkerRefusedReceiptsResponse {
   repeated WorkerRefusedReceiptCountState counts = 1 [(gogoproto.nullable) = false];
 }
+
+// QueryVerdictRecordsRequest selects one Worker or Verifier.
+message QueryVerdictRecordsRequest {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryVerdictRecordsResponse returns the periods the chain still keeps.
+message QueryVerdictRecordsResponse {
+  repeated VerdictRecordState records = 1 [(gogoproto.nullable) = false];
+}

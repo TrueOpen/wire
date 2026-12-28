@@ -14,6 +14,7 @@ import "task/v1/fee_rule_5.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/msg_session.proto";
+import "task/v1/v1_audit.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -184,6 +185,7 @@ message PenaltyRulesGenesisState {
   repeated PenaltyHoldCountState penalty_hold_counts = 7 [(gogoproto.nullable) = false];
 
   repeated MaterialPauseState material_pauses = 9 [(gogoproto.nullable) = false];
+  repeated VerdictRecordState verdict_records = 10 [(gogoproto.nullable) = false];
 }
 
 // MsgChallengeDispatchInputMismatch proves that a gateway signed a dispatch ticket

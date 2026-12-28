@@ -742,8 +742,9 @@ message MsgSubmitReferenceVerdict {
   // digest, recomputed from the material (CHAINFIX1, C6 clue). Only
   // DIGEST_MISMATCH_FINDING_V1_NOT_CONFIRMED charges a miss (and withholds the
   // pay) to every non-reference seat that revealed a digest clue, unless an
-  // infrastructure fault or a paused outage clock excuses it; UNSPECIFIED
-  // charges nobody. CONFIRMED and NOT_CONFIRMED are accepted only on a
+  // infrastructure fault or a paused outage clock excuses it; where
+  // logprob_verdict_rule 1 applies, that miss is only recorded and the seat is paid.
+  // UNSPECIFIED charges nobody. CONFIRMED and NOT_CONFIRMED are accepted only on a
   // SUSPECTED_MISMATCH task with an attested digest.
   DigestMismatchFindingV1 digest_mismatch_finding = 9;
 }

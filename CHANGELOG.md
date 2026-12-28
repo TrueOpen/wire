@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Verdicts by log probabilities that are only recorded (`task.v1`)
+
+- `VerificationParamsV1.logprob_verdict_rule` (250): with 1, a GRAY or HARD_REJECT
+  verdict of a profile judged by log probabilities (text, not step-sampled models)
+  pays the Worker and penalizes nobody. A Verifier's vote against the majority, its
+  false report of invalid evidence, its digest clue that was not confirmed and its
+  commit without a reveal are only recorded too. A report of invalid evidence that
+  too few reference Verifiers confirm no longer refunds the task by itself. Zero, the
+  value of every existing body, changes nothing and leaves the params hash unchanged.
+- `TaskAuditMetaState.verdict_reason` (47) with `V1VerdictReasonV1`, the counters
+  `VerdictRecordState` in `PenaltyRulesGenesisState.verdict_records` (10), the query
+  `VerdictRecords`, and the events `EventV1VerdictRecorded` and
+  `EventV1VerifierFaultRecorded`.
+- Two vectors in `testdata/v1/task/params_groups_v1.json` set the field.
+- `verify-params-fixture` accepts two groups of one shape when they start with
+  different lead numbers at the same offset.
+
 ### How a replaced service key ended (`hub.v1`)
 
 - `BuilderState.previous_key_revoked` (16), `CortexNodeState.previous_key_revoked`

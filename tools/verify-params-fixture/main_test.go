@@ -146,6 +146,10 @@ func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
 	}{
 		{published, 0},
 		{[]frameGroup{{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 33)}, {fields: fieldRange(34, 35)}}, 6},
+		// Different leads at the same offset tell groups of one shape apart.
+		{[]frameGroup{{lead: 24, fields: fieldRange(24, 25)}, {lead: 31, fields: fieldRange(31, 31)}, {lead: 32, fields: fieldRange(32, 32)}, {lead: 33, fields: fieldRange(33, 33)}, {lead: 34, fields: fieldRange(34, 35)}}, 0},
+		// A lead does not tell a group from one without: a value may equal it.
+		{[]frameGroup{{fields: []int{35, 24}}, {lead: 31, fields: fieldRange(31, 31)}}, 1},
 	} {
 		framedWhenSet[typeName] = tc.groups
 		var problems []string
