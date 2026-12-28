@@ -758,12 +758,44 @@
           ]
         },
         {
+          "key": "kind=12",
+          "fields": [
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=13",
+          "fields": [
+            "name",
+            "binaries",
+            "reference",
+            "replaces_name",
+            "replaces_height",
+            "replaces_info"
+          ]
+        },
+        {
+          "key": "kind=14",
+          "fields": [
+            "emergency_id",
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=15",
+          "fields": [
+            "emergency_id",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",
             "role",
             "amount",
-            "expiry_day"
+            "expiry_day",
+            "verified_cards"
           ]
         },
         {
@@ -832,7 +864,7 @@
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. A repeated string is the nested frame of u32_be(element_count) and each UTF-8 string. The hash is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",
@@ -979,7 +1011,8 @@
         "dispatch_ticket_hash",
         "member",
         "service_authorization_nonce",
-        "accept_height"
+        "accept_height",
+        "input_held"
       ],
       "producer": "current registered service key or canonical verifier",
       "consumers": "Node, Nexus, Cortex and SDK",
@@ -989,7 +1022,7 @@
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "accept_height is framed only when it is set; an accept without it keeps the seven-field preimage."
+      "note": "accept_height and input_held are each framed only when set; an accept without them keeps the seven-field preimage."
     },
     {
       "domain": "TRUEOPEN_DISPATCH_CHALLENGE_ID_V1",
@@ -1260,7 +1293,9 @@
         "bound_change_height",
         "sticky_anchor_sequence",
         "sticky_run_count",
-        "service_authorization_nonce"
+        "service_authorization_nonce",
+        "issue_height",
+        "answer_by_ms"
       ],
       "producer": "current registered service key or canonical verifier",
       "consumers": "Node, Nexus, Cortex and SDK",
@@ -1270,7 +1305,7 @@
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "The signed nonce selects current or the sole previous proof key. Previous dispatch material requires its order earliest_submit_height to be strictly before previous_retired_height; submitter and live authorization remain current-only."
+      "note": "The signed nonce selects current or the sole previous proof key. Previous dispatch material requires its order earliest_submit_height to be strictly before previous_retired_height; submitter and live authorization remain current-only. issue_height and answer_by_ms are framed only when set, and only together; a ticket without them keeps the earlier preimage."
     },
     {
       "domain": "TRUEOPEN_DISPATCH_VRF_INPUT_V1",
@@ -1290,6 +1325,47 @@
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "domain": "TRUEOPEN_EMERGENCY_PROGRAM_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "name",
+        "binaries"
+      ],
+      "producer": "Timelock Keeper when the canceller refuses an emergency upgrade",
+      "consumers": "Timelock Keeper, which refuses the same binaries later",
+      "store": "EmergencyRefusalV1.program_hash",
+      "event": "none",
+      "query": "timelock.v1.Query/EmergencyUpgrade",
+      "contract_section": "Public wire domain TRUEOPEN_EMERGENCY_PROGRAM_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "An integer is u64_be. binaries is the nested frame of u32_be(element_count) and each UTF-8 string \"platform:sha256\", in ascending order. A plan that is not there is an empty name, zero and an empty info. The digest is written in 64 lowercase hex digits."
+    },
+    {
+      "domain": "TRUEOPEN_EMERGENCY_UPGRADE_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "emergency_id",
+        "foundation_custody_id",
+        "name",
+        "binaries",
+        "reference",
+        "replaces_name",
+        "replaces_height",
+        "replaces_info"
+      ],
+      "producer": "Timelock Keeper when the foundation proposes an emergency upgrade",
+      "consumers": "Timelock Keeper MsgSignEmergencyUpgrade check, validators and their wallets",
+      "store": "EmergencyUpgrade.content_hash",
+      "event": "EventEmergencyProposed",
+      "query": "timelock.v1.Query/EmergencyUpgrade",
+      "contract_section": "Public wire domain TRUEOPEN_EMERGENCY_UPGRADE_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "An integer is u64_be. binaries is the nested frame of u32_be(element_count) and each UTF-8 string \"platform:sha256\", in ascending order. A plan that is not there is an empty name, zero and an empty info. The digest is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_EPOCH_TASK_SUMMARY_FOLD_V1",
@@ -3885,7 +3961,7 @@
       "contract_section": "Public wire domain TRUEOPEN_TASK_PARAMS_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7, fee_rule_version 3 frames fields 1-9, and fee_rule_version 5 frames fields 1-15. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. It frames fields 24-25 only when at least one of them is set, and field 31 only when it is set. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
+      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7, fee_rule_version 3 frames fields 1-9, and fee_rule_version 5 frames fields 1-15. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. It frames fields 24-25 only when at least one of them is set, field 31 only when it is set, and field 32 (input_attestation_schedule) only when it is not empty. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
     },
     {
       "domain": "TRUEOPEN_TASK_ROUND_SUMMARY_V1",

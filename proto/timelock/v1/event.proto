@@ -2,6 +2,7 @@ syntax = "proto3";
 package timelock.v1;
 
 import "cosmos_proto/cosmos.proto";
+import "timelock/v1/emergency.proto";
 
 option go_package = "github.com/TrueOpen/node/x/timelock/types";
 
@@ -46,4 +47,62 @@ message EventOperationExpedited {
 message EventTimelockParamsUpdated {
   uint64 old_version = 1;
   uint64 new_version = 2;
+}
+
+// EventCancellerProposed is emitted when governance names another canceller, or
+// withdraws the one it named; the address is empty then.
+message EventCancellerProposed {
+  string pending_canceller_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventCancellerAccepted is emitted when the named canceller accepted.
+message EventCancellerAccepted {
+  string old_canceller_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_canceller_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// EventEmergencyProposed reports a proposal of the foundation.
+message EventEmergencyProposed {
+  uint64 emergency_id = 1;
+  string content_hash = 2;
+  string name = 3;
+  uint64 signing_ends_time = 4;
+}
+
+// EventEmergencySigned reports that a validator agreed or took its consent back.
+message EventEmergencySigned {
+  uint64 emergency_id = 1;
+  string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool withdrawn = 3;
+}
+
+// EventEmergencyWaiting reports that the wait started, also when it starts again.
+message EventEmergencyWaiting {
+  uint64 emergency_id = 1;
+  uint64 earliest_plan_time = 2;
+  uint64 earliest_plan_height = 3;
+  bool same_group = 4;
+}
+
+// EventEmergencyInterrupted reports that too few validators agree again.
+message EventEmergencyInterrupted {
+  uint64 emergency_id = 1;
+}
+
+// EventEmergencyPlanned reports that the wait is over and the upgrade has its plan.
+message EventEmergencyPlanned {
+  uint64 emergency_id = 1;
+  uint64 planned_height = 2;
+  // The ordinary plan it replaced; empty when there was none.
+  string replaced_plan_name = 3;
+}
+
+// EventEmergencyFinished reports how a proposal ended.
+message EventEmergencyFinished {
+  uint64 emergency_id = 1;
+  EmergencyStatus status = 2;
+  string reason = 3;
+  // What became of the ordinary plan that was replaced; both empty when there was none.
+  string restored_plan_name = 4;
+  string dropped_plan_name = 5;
 }

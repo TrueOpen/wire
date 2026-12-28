@@ -38,10 +38,16 @@ message TimelockParamsV1 {
   // Gas limit of one operation.
   uint64 max_operation_gas = 5;
   // The only address that can cancel a queued operation, meant to be a custody
-  // account. Such an account can also let a queued software upgrade run at once
-  // (custody.v1.MsgCustodyExpediteUpgrade). It can do nothing else here: it cannot
-  // queue or change an operation. Empty turns both off.
+  // account. Such an account can also refuse an emergency upgrade
+  // (custody.v1.MsgCustodyVetoEmergency). It can do nothing else here: it cannot queue
+  // or change an operation. Empty turns both off, and then nobody can propose an
+  // emergency upgrade. An update that names another address does not change it yet:
+  // that address has to accept first (MsgAcceptTimelockCanceller), and until then the
+  // present one keeps its rights.
   string canceller_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Opens the emergency lane on a network without real value, for a drill. A mainnet
+  // always has it.
+  bool emergency_lane_enabled = 7;
 }
 
 // TimelockParamsMetaState is written atomically with TimelockParamsV1.
@@ -59,8 +65,7 @@ message QueuedOperation {
   // Every message is signed by the governance authority.
   repeated google.protobuf.Any messages = 2;
   OperationStatus status = 3;
-  // UNIX seconds. executable_time moves only when the operation is expedited, to
-  // the block time of that moment.
+  // UNIX seconds.
   uint64 queued_time = 4;
   uint64 executable_time = 5;
   uint64 queued_height = 6;
@@ -76,8 +81,7 @@ message QueuedOperation {
   // changes nothing but canceller_address. The canceller cannot cancel it, so
   // governance can always replace a canceller.
   bool not_cancellable = 12;
-  // Set when the canceller let the operation, a software upgrade, run without the
-  // rest of its wait.
+  // No longer written: the emergency lane replaced the early release of an upgrade.
   string expedited_by_address = 13 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   string expedite_reason = 14;
   uint64 expedited_height = 15;

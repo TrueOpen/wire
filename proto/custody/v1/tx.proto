@@ -30,8 +30,16 @@ service Msg {
   rpc CustodyCancelTimelocked(MsgCustodyCancelTimelocked) returns (MsgCustodyCancelTimelockedResponse);
   // CustodyReviewPenalties proposes to cancel or hold pending penalties.
   rpc CustodyReviewPenalties(MsgCustodyReviewPenalties) returns (MsgCustodyReviewPenaltiesResponse);
-  // CustodyExpediteUpgrade proposes to let a timelocked software upgrade run at once.
+  // CustodyExpediteUpgrade is retired and always refused.
   rpc CustodyExpediteUpgrade(MsgCustodyExpediteUpgrade) returns (MsgCustodyExpediteUpgradeResponse);
+  // CustodyAcceptCanceller proposes to accept the seat of the timelock's canceller.
+  rpc CustodyAcceptCanceller(MsgCustodyAcceptCanceller) returns (MsgCustodyAcceptCancellerResponse);
+  // CustodyProposeEmergency proposes an emergency upgrade.
+  rpc CustodyProposeEmergency(MsgCustodyProposeEmergency) returns (MsgCustodyProposeEmergencyResponse);
+  // CustodyWithdrawEmergency proposes to take an emergency upgrade back.
+  rpc CustodyWithdrawEmergency(MsgCustodyWithdrawEmergency) returns (MsgCustodyWithdrawEmergencyResponse);
+  // CustodyVetoEmergency proposes to refuse an emergency upgrade.
+  rpc CustodyVetoEmergency(MsgCustodyVetoEmergency) returns (MsgCustodyVetoEmergencyResponse);
   // CustodySetMembers proposes new members and a new threshold.
   rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
   // CustodySetLimits proposes new limits.
