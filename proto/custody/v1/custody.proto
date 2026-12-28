@@ -34,6 +34,8 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_REVIEW_PENALTIES = 10;
   // Let one software upgrade in the timelock run at once. It has no delay.
   CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE = 11;
+  // Accept to be the timelock's canceller. It has no delay.
+  CUSTODY_ACTION_KIND_ACCEPT_CANCELLER = 12;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -149,6 +151,8 @@ message CustodyAllocateBootstrap {
   CustodyStakeRole role = 2;
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
   uint64 expiry_day = 4;
+  // See stakebook.v1.MsgAllocateBootstrap.verified_cards.
+  uint32 verified_cards = 5;
 }
 
 // CustodyRecallBootstrap is the content of a RECALL_BOOTSTRAP proposal.
@@ -227,6 +231,11 @@ message CustodyExpediteUpgrade {
   string reason = 2;
 }
 
+// CustodyAcceptCanceller is the content of an ACCEPT_CANCELLER proposal.
+message CustodyAcceptCanceller {
+  string reason = 1;
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -243,6 +252,7 @@ message CustodyAction {
     CustodyCancelTimelocked cancel_timelocked = 9;
     CustodyReviewPenalties review_penalties = 10;
     CustodyExpediteUpgrade expedite_upgrade = 11;
+    CustodyAcceptCanceller accept_canceller = 12;
   }
 }
 
