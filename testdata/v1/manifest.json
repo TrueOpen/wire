@@ -615,6 +615,13 @@
       "contract_section": "Fee rule 5 admission maxima of a TaskOrderV3",
       "bytes": 4912,
       "sha256": "c10bc9e4be5c2c12ce9b740fbdd2379c03a8f31f5b537730ad19be748fd49b37"
+    },
+    {
+      "path": "task/params_groups_v1.json",
+      "origin": "wire",
+      "contract_section": "Public wire conformance vectors for task/params_groups_v1.json",
+      "bytes": 225992,
+      "sha256": "83387e721938ebc81a5d98aad3395a49d984fe43060ba90ff4c18a4ae2710aa9"
     }
   ]
 }

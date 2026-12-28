@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Vectors of the optional verification parameters (`task.v1`)
+
+- `testdata/v1/task/params_groups_v1.json`: bodies at schema version 3 without the
+  optional groups of `VerificationParamsV1`, with fields 246-249 alone, with every
+  group but 209-244, and with all of them.
+- `verify-params-fixture` knows every such group, the uint32 that leads it and its
+  place in the frame, and checks both fixtures. No schema and no existing vector
+  changes.
+
 ### Faults of being late are recorded only (`task.v1`)
 
 - `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
