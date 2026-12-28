@@ -326,12 +326,49 @@ message DayModelPoolWeight {
   uint64 total_weight = 4;
 }
 
-// NodeDayBond is the largest bond a node had in any read of the pool on a day (key
-// (day, worker_address)), bootstrap funds included.
+// NodeDayBond is the largest bond a node had on a day (key (day, worker_address)): in
+// any read of the pool, bootstrap funds included, or when a check fee of it was recorded:
+// then its own bond, what it is unbonding and cannot withdraw yet, and its bootstrap
+// funds.
 message NodeDayBond {
   uint64 day = 1;
   string worker_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount bond = 3 [(gogoproto.nullable) = false];
+}
+
+// NodeRecordDayFlow is what one operator did for the orders that became final on day and
+// were recorded for dispatch on record_day (key (day, operator_address, record_day)). The
+// daily limits belong to the record day: all orders of one record day share them,
+// whatever days they became final on. An order whose record day is not known, or too
+// long ago, counts for the day it became final on. Orders that leave no weight are not
+// in it.
+message NodeRecordDayFlow {
+  uint64 day = 1;
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 record_day = 3;
+  // Flow of the operator as the GPU node, over all models.
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // Inference fee part of amount, and the check fees the operator received.
+  uint64 inference_weight = 5;
+  uint64 checker_weight = 6;
+  // Set when day is closed: the part of amount that earned emission, and the reward.
+  // Both are taken off the limits of record_day for the days closed after it.
+  shared.v1.Amount counted_amount = 7 [(gogoproto.nullable) = false];
+  uint64 reward = 8;
+}
+
+// DayCheckFee is what one Checker received on a day for checking paid orders of one GPU
+// node and model (key (day, model_id, profile_version, worker_address,
+// checker_address)). When part of the node's flow is above its daily limit, the same
+// part of these fees has no weight. The fees themselves are paid in full.
+message DayCheckFee {
+  uint64 day = 1;
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 profile_version = 3;
+  string worker_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string checker_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 weight = 6;
+  uint64 excluded_weight = 7;
 }
 
 // DayPayeeWeight is one payee's weight in a pool of one day (key (day,
@@ -356,7 +393,8 @@ message DayPayeeWeight {
   // vault and is not shared among the other payees.
   bool forfeited = 7;
   // Part of weight above the concentration limit, taken out of the INFERENCE row
-  // of the worker and of the GATEWAY row; zero for the other roles.
+  // of the worker and of the GATEWAY row. In a CHECKER row, the sum of
+  // DayCheckFee.excluded_weight. Zero for a VALIDATOR row.
   uint64 excluded_weight = 8;
   // weight * ValidatorDayReward.weighted_stake of a VALIDATOR row, as a canonical
   // decimal integer because the product does not fit in 64 bits; empty for the
