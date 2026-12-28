@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Every params field is in a vector
+
+- `verify-params-fixture` takes both parameter fixtures at once and fails for a field
+  of a params message that is in no vector.
+- `task/params_groups_v1.json`: `verification_groups_recheck`, fields 209-244 without
+  232-237 and 246-249.
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists every optional group of
+  `VerificationParamsV1`, their order and the number that leads each. No encoding and
+  no hash changes.
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): the contract text says that
+  from this height on a record past its deadline is `RECORD_LATE` and leaves no
+  winner-ineligible marker of any reason.
+
 ### Vectors of the optional verification parameters (`task.v1`)
 
 - `testdata/v1/task/params_groups_v1.json`: bodies at schema version 3 without the

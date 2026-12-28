@@ -115,7 +115,7 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
 		}
 		var problems []string
-		compare(index, ".task.v1.DispatchParamsV1", got, "dispatch", rootVersions{}, &problems)
+		compare(index, ".task.v1.DispatchParamsV1", got, "dispatch", rootVersions{}, coverage{}, &problems)
 		if (len(problems) == 0) != tc.valid {
 			t.Errorf("%v: problems %v", tc.listed, problems)
 		}
@@ -187,7 +187,7 @@ func TestLedGroupKeepsItsPlace(t *testing.T) {
 		}
 		var problems []string
 		roots := rootVersions{".task.v1.TaskParamsV1": {"schema_version": 3}}
-		compare(index, typeName, got, "verification", roots, &problems)
+		compare(index, typeName, got, "verification", roots, coverage{}, &problems)
 		if (len(problems) == 0) != valid {
 			t.Errorf("%s: problems %v", listed, problems)
 		}
@@ -197,5 +197,38 @@ func TestLedGroupKeepsItsPlace(t *testing.T) {
 	checkOptionalFrames(index, typeName, &problems)
 	if len(problems) != 2 {
 		t.Errorf("fields 246 and 247 are in no group: %v", problems)
+	}
+}
+
+// A field of a message the vectors reach is in one of them, whichever.
+func TestEveryFieldIsInAVector(t *testing.T) {
+	const typeName = ".task.v1.BatchParamsV1"
+	message := protoimage.Message{Name: "BatchParamsV1"}
+	for _, number := range []int{1, 5} {
+		message.Field = append(message.Field, protoimage.Field{Name: "f" + strconv.Itoa(number), Number: number, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	listed := coverage{}
+	for _, tc := range []struct {
+		version uint64
+		names   []string
+		missing int
+	}{
+		{2, []string{"f1"}, 1},
+		{3, []string{"f1", "f5"}, 0},
+	} {
+		var got []fixtureField
+		for _, name := range tc.names {
+			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
+		}
+		var problems []string
+		compare(index, typeName, got, "batch", rootVersions{".task.v1.TaskParamsV1": {"schema_version": tc.version}}, listed, &problems)
+		if len(problems) != 0 {
+			t.Fatalf("schema version %d: %v", tc.version, problems)
+		}
+		checkCoverage(index, listed, &problems)
+		if len(problems) != tc.missing {
+			t.Errorf("after a body of schema version %d: %v, want %d missing", tc.version, problems, tc.missing)
+		}
 	}
 }

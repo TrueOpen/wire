@@ -141,10 +141,14 @@ type fixtureVector struct {
 
 func main() {
 	imagePath := flag.String("image", "../build/image.json", "buf JSON descriptor image")
-	fixturePath := flag.String("fixture", "../testdata/v1/shared/params_v1.json", "parameter commitment fixture")
+	var fixturePaths []string
+	flag.Func("fixture", "parameter commitment fixture; give the flag once for each, all of them together list every field", func(path string) error {
+		fixturePaths = append(fixturePaths, path)
+		return nil
+	})
 	flag.Parse()
 
-	count, err := verify(*imagePath, *fixturePath)
+	count, err := verify(*imagePath, fixturePaths)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -152,31 +156,39 @@ func main() {
 	fmt.Printf("verified %d parameter field(s) against the descriptor\n", count)
 }
 
-func verify(imagePath, fixturePath string) (int, error) {
+func verify(imagePath string, fixturePaths []string) (int, error) {
+	if len(fixturePaths) == 0 {
+		return 0, fmt.Errorf("no -fixture given")
+	}
 	image, err := protoimage.Load(imagePath)
 	if err != nil {
 		return 0, err
 	}
 	index := protoimage.NewIndex(image)
-	raw, err := os.ReadFile(fixturePath)
-	if err != nil {
-		return 0, err
-	}
-	var doc struct {
-		Vectors []fixtureVector `json:"vectors"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return 0, fmt.Errorf("decode %s: %w", fixturePath, err)
-	}
-	if len(doc.Vectors) == 0 {
-		return 0, fmt.Errorf("%s publishes no vectors", fixturePath)
+	var vectors []fixtureVector
+	for _, fixturePath := range fixturePaths {
+		raw, err := os.ReadFile(fixturePath)
+		if err != nil {
+			return 0, err
+		}
+		var doc struct {
+			Vectors []fixtureVector `json:"vectors"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return 0, fmt.Errorf("decode %s: %w", fixturePath, err)
+		}
+		if len(doc.Vectors) == 0 {
+			return 0, fmt.Errorf("%s publishes no vectors", fixturePath)
+		}
+		vectors = append(vectors, doc.Vectors...)
 	}
 	var problems []string
 	for typeName := range framedWhenSet {
 		checkOptionalFrames(index, typeName, &problems)
 	}
+	listed := coverage{}
 	count := 0
-	for _, vector := range doc.Vectors {
+	for _, vector := range vectors {
 		if vector.ProtoMessage == "" {
 			problems = append(problems, fmt.Sprintf("%s: no proto_message", vector.Name))
 			continue
@@ -191,13 +203,38 @@ func verify(imagePath, fixturePath string) (int, error) {
 			problems = append(problems, fmt.Sprintf("%s: no params frame", vector.Name))
 			continue
 		}
-		count += compare(index, "."+vector.ProtoMessage, params.Fields, vector.Name+".params", rootVersions{}, &problems)
+		count += compare(index, "."+vector.ProtoMessage, params.Fields, vector.Name+".params", rootVersions{}, listed, &problems)
+	}
+	if len(problems) == 0 {
+		checkCoverage(index, listed, &problems)
 	}
 	if len(problems) > 0 {
 		sort.Strings(problems)
 		return 0, fmt.Errorf("parameter fixture does not cover its messages:\n  %s", strings.Join(problems, "\n  "))
 	}
 	return count, nil
+}
+
+// coverage records, for each params message the vectors reach, the field numbers
+// they list.
+type coverage map[string]map[int]bool
+
+// checkCoverage requires that some vector lists every field of every message the
+// vectors reach. compare leaves out a field that the version of a body does not
+// frame, or that belongs to a group the body does not set. Without a vector that
+// does frame it, such a field would be checked nowhere.
+func checkCoverage(index *protoimage.Index, listed coverage, problems *[]string) {
+	for typeName, numbers := range listed {
+		message, ok := index.Message(typeName)
+		if !ok {
+			continue // compare reports it
+		}
+		for _, field := range message.Field {
+			if !numbers[field.Number] {
+				*problems = append(*problems, fmt.Sprintf("%s: field %d (%s) is in no vector", strings.TrimPrefix(typeName, "."), field.Number, field.Name))
+			}
+		}
+	}
 }
 
 // checkOptionalFrames requires that no two choices of the groups of a message give
@@ -277,7 +314,7 @@ func framedWidth(field protoimage.Field) string {
 // name, in ascending field-number order, and recurses into singular message
 // fields. A repeated field is a frame that starts with element_count. A
 // versioned frame lists only the fields its own version frames.
-func compare(index *protoimage.Index, typeName string, got []fixtureField, where string, roots rootVersions, problems *[]string) int {
+func compare(index *protoimage.Index, typeName string, got []fixtureField, where string, roots rootVersions, listed coverage, problems *[]string) int {
 	message, ok := index.Message(typeName)
 	if !ok {
 		*problems = append(*problems, fmt.Sprintf("%s: %s is missing from the descriptor", where, typeName))
@@ -327,16 +364,16 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 	var positions, optional []position
 	for _, group := range framedWhenSet[typeName] {
 		var inGroup []position
-		listed := false
+		isSet := false
 		fields = slices.DeleteFunc(fields, func(field protoimage.Field) bool {
 			if !slices.Contains(group.fields, field.Number) {
 				return false
 			}
 			inGroup = append(inGroup, position{field: field})
-			listed = listed || slices.ContainsFunc(got, func(have fixtureField) bool { return have.Name == field.Name })
+			isSet = isSet || slices.ContainsFunc(got, func(have fixtureField) bool { return have.Name == field.Name })
 			return true
 		})
-		if !listed {
+		if !isSet {
 			continue
 		}
 		if group.lead != 0 {
@@ -362,9 +399,13 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 			where, strings.TrimPrefix(typeName, "."), strings.Join(have, ","), strings.Join(want, ",")))
 		return 0
 	}
+	if listed[typeName] == nil {
+		listed[typeName] = map[int]bool{}
+	}
 	count := 0
 	for i, at := range positions {
 		field := at.field
+		listed[typeName][field.Number] = true
 		path := where + "." + field.Name
 		switch {
 		case at.lead != 0:
@@ -381,7 +422,7 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 				*problems = append(*problems, fmt.Sprintf("%s: message field is not a frame", path))
 				continue
 			}
-			count += compare(index, field.TypeName, got[i].Fields, path, roots, problems)
+			count += compare(index, field.TypeName, got[i].Fields, path, roots, listed, problems)
 		default:
 			count++
 		}
