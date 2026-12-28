@@ -19,8 +19,6 @@
 - `VerificationParamsV1.recheck_unseated_reference_reports` (244),
   `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
   whose panel has no seat can start a recheck from reference reports.
-- `FeeRule5GenesisState.unreported_recheck_fees` (6): check fees of a recheck that
-  could not be written to the day ledger are written later.
 
 
 ### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
