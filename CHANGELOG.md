@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Limits of the dispatch compensation (`task.v1`)
+
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
+  record refused because of its winner's own unbonding leaves a winner-ineligible
+  marker, and its ticket carries no dispatch compensation.
+- `DispatchParamsV1.worker_claim_window_blocks` (34) and
+  `max_worker_claims_per_window` (35): how many compensation claims one Worker
+  registers in a number of blocks. `DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT`
+  (47) refuses a claim above it, which may be sent again later.
+- Zero keeps the earlier rules. The fields are framed in the params hash only when
+  set, so no existing params hash changes.
+
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
 - `timelock/v1/emergency.proto`: the foundation's account proposes the name and the

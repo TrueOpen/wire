@@ -82,11 +82,20 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	}
 	message.Field = append(message.Field, protoimage.Field{Name: height, Number: 31, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	message.Field = append(message.Field, protoimage.Field{Name: schedule, Number: 32, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	claims := []string{"unbonding_claim_exclusion_height", "worker_claim_window_blocks", "max_worker_claims_per_window"}
+	for i, name := range claims {
+		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 33 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
+	}
 	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
 	for _, tc := range []struct {
 		listed []string
 		valid  bool
 	}{
+		{[]string{names[0], claims[0]}, true},
+		{[]string{names[0], claims[1], claims[2]}, true},
+		{[]string{names[0], claims[0], claims[1], claims[2]}, true},
+		{[]string{names[0], claims[1]}, false},
+		{[]string{names[0], claims[2]}, false},
 		{names[:1], true},
 		{names, true},
 		{names[:2], false},

@@ -253,6 +253,19 @@ bound_change_height) must be below closed_height. Its sequence must be below
 next_expected_sequence + max_pending_per_session, with checked addition.
 Lifecycle checks read the Session's fixed parameter version.
 
+`DispatchParamsV1.unbonding_claim_exclusion_height` (33) and the pair
+`worker_claim_window_blocks` (34) and `max_worker_claims_per_window` (35) are read
+from the current parameters, not from the Session's version. A record refused at or
+above the first height because of its winner's own unbonding leaves a winner-ineligible
+marker with reason UNBONDING. That is: the winner has a pause for an outstanding
+unbonding, or its bond is below the tier floor or the order value multiple and would
+meet it together with the amount it is unbonding. The marker is not a fault. A record
+past its deadline leaves none, and neither does any other refusal under the bond
+rules. The pair limits how many claims one Worker
+registers in any run of consecutive blocks of that length, whatever became of them,
+except one whose row was replaced; a claim above the limit is refused with
+COMPENSATION_CLAIM_LIMIT, is not consumed and may be sent again within its claim window.
+
 Claims verify the Builder proof, acceptance and order hash without reconstructing
 historical user/session-key authorization. PENDING or PAID blocks another ticket
 at that sequence; DISMISSED may be replaced atomically, deleting the old ticket
