@@ -35,6 +35,20 @@
   usual, and the day is paid once its settlement succeeds.
 - `RewardClaimCursor.skipped_minted_days` (5): the days a delegator is still to be
   paid minted rewards for although later ones were claimed.
+### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
+
+- `VerificationParamsV1.receipt_pending_blocks` (238),
+  `TaskAuditMetaState.receipt_confirmation` (44) and
+  `AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED` (8): such a receipt waits for the
+  recording Task Builder's check and is refunded without an audit when none comes.
+- `delivery_check` in `BatchReceiptEntryV1` (7) and `SlowReceiptAttestationV1` (12):
+  the Task Builder states whether it holds the output.
+- `MsgSubmitInferReceipt.output_confirmation` (4) with `OutputStorageConfirmationV1`,
+  and `TaskAuditMetaState.output_confirmed_by_gateway` (45): a Task Builder that
+  confirmed the storage of the output cannot state that none reached it.
+- `GenesisState.gateway_receipt_counts` (126) and the query `GatewayReceiptCounts`;
+  `QueryTaskBillingAttestationResponse.receipt_confirmation` (7) and
+  `check_due_height` (8).
 
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
