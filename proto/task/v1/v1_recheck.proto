@@ -1,0 +1,292 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// V1 protocol: what follows when the audit material of a drawn order cannot be
+// had. The Worker's next orders are all audited (must_audit_orders), and a random
+// part of its orders that were not drawn and are not paid yet is audited after
+// all (recheck_unpaid_orders). An order that passes is paid as before; one whose
+// material cannot be had either has the Worker's net refunded to the user. The
+// bond is not touched. Every row below is written only for orders whose frozen
+// parameters set these fields.
+
+// RecheckReasonV1 is what started a recheck.
+enum RecheckReasonV1 {
+  // Never written.
+  RECHECK_REASON_V1_UNSPECIFIED = 0;
+  // No bundle was registered before the upload window ended.
+  RECHECK_REASON_V1_NOT_REGISTERED = 1;
+  // Two distinct Verifiers of the panel reported BUILDER_UNAVAILABLE.
+  RECHECK_REASON_V1_UNREACHABLE = 2;
+  // The panel has no seat, and recheck_unseated_reference_reports different
+  // reference Verifiers reported BUILDER_UNAVAILABLE. No new order is audited
+  // because of it, and it does not count towards must_audit_orders.
+  RECHECK_REASON_V1_REFERENCE_REPORTS = 3;
+}
+
+// RecheckTriggerStatusV1 is where a recheck stands.
+enum RecheckTriggerStatusV1 {
+  // Never written.
+  RECHECK_TRIGGER_STATUS_V1_UNSPECIFIED = 0;
+  // Waiting for the proposer beacons of two different validators. The batches
+  // that may hold a candidate are not paid meanwhile.
+  RECHECK_TRIGGER_STATUS_V1_SEED_WAIT = 1;
+  // Walking the candidates in the order the seed gives, a bounded number of them
+  // per block; the batches still wait.
+  RECHECK_TRIGGER_STATUS_V1_SELECTING = 2;
+  // The selected orders are held until the audit that started the recheck ends.
+  RECHECK_TRIGGER_STATUS_V1_HELD = 3;
+  // The held orders are being audited.
+  RECHECK_TRIGGER_STATUS_V1_AUDITING = 4;
+}
+
+// RecheckOrderStatusV1 is where an order of a recheck stands.
+enum RecheckOrderStatusV1 {
+  // Never written.
+  RECHECK_ORDER_STATUS_V1_UNSPECIFIED = 0;
+  // Its net is out of the batch; nothing is audited yet.
+  RECHECK_ORDER_STATUS_V1_HELD = 1;
+  // Being audited like a drawn order.
+  RECHECK_ORDER_STATUS_V1_AUDITING = 2;
+  // Its bundle is registered and waits for a place under
+  // must_audit_network_max_open.
+  RECHECK_ORDER_STATUS_V1_QUEUED = 3;
+  // Ended: the net went back to the batch, or was paid when the batch was.
+  RECHECK_ORDER_STATUS_V1_RELEASED = 4;
+  // Ended: the net was refunded to the user.
+  RECHECK_ORDER_STATUS_V1_REFUNDED = 5;
+  // Ended: the batch was forfeited and the net went with it.
+  RECHECK_ORDER_STATUS_V1_FORFEITED = 6;
+  // Decided in the Worker's favour, but the batch waits for a pending cheat
+  // effect.
+  RECHECK_ORDER_STATUS_V1_RELEASE_WAIT = 7;
+}
+
+// RecheckCountReasonV1 is why a recheck counted towards the Worker's
+// must_audit_orders, at most once per recheck.
+enum RecheckCountReasonV1 {
+  // Not counted.
+  RECHECK_COUNT_REASON_V1_UNSPECIFIED = 0;
+  // The bundle was never registered.
+  RECHECK_COUNT_REASON_V1_NOT_REGISTERED = 1;
+  // No verdict, and at least three distinct Verifiers reported the bundle: two
+  // panel seats BUILDER_UNAVAILABLE and one more seat or reference Verifier
+  // either that or WORKER_EVIDENCE_INVALID.
+  RECHECK_COUNT_REASON_V1_REPORTED = 2;
+  // An order of the recheck failed: a hard reject, no bundle, or no verdict with
+  // two seats reporting BUILDER_UNAVAILABLE.
+  RECHECK_COUNT_REASON_V1_RECHECK_FAILED = 3;
+}
+
+// RecheckPeriodV1 is one settlement period whose orders are candidates.
+message RecheckPeriodV1 {
+  uint64 period = 1;
+  // Orders the Worker had recorded in the period at trigger_height. A candidate
+  // is named by its dispatch_seq, 1..orders.
+  uint64 orders = 2;
+}
+
+// RecheckTriggerState is one recheck, keyed by the order whose material could not
+// be had.
+message RecheckTriggerState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RecheckReasonV1 reason = 3;
+  RecheckTriggerStatusV1 status = 4;
+  // The candidates are fixed here: every condition and age is read as of this
+  // height.
+  uint64 trigger_height = 5;
+  // Draw height of task_id. A candidate's receipt is not younger.
+  uint64 receipt_height_max = 6;
+  // The first two verified proposer beacons, of different validators, from
+  // trigger_height + 2 on.
+  uint64 h1 = 7;
+  string proposer1 = 8;
+  bytes rand1 = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes seed = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  repeated RecheckPeriodV1 periods = 11 [(gogoproto.nullable) = false];
+  // Candidates visited so far.
+  uint64 cursor = 12;
+  // Orders this recheck holds, and how many of them no other one held before.
+  uint32 held_orders = 13;
+  uint32 newly_held_orders = 14;
+  // Set when the audit of task_id ended before the selection did.
+  bool origin_closed = 15;
+  // With origin_closed: whether the held orders are audited or released.
+  bool audit_orders = 16;
+  RecheckCountReasonV1 count_reason = 17;
+  // Orders this recheck started to audit that have not ended.
+  uint32 open_orders = 18;
+  // Every new order of the Worker is audited because of this recheck.
+  bool must_audit_active = 19;
+  // Last height whose beacon was looked at while SEED_WAIT.
+  uint64 seed_height = 20;
+  // Orders this recheck started to audit, ended ones included.
+  uint32 audited_orders = 21;
+}
+
+// RecheckHoldState says that a recheck holds an order, and as which of its
+// orders (from 1).
+message RecheckHoldState {
+  bytes trigger_task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 position = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// RecheckOrderState is an order that was not drawn and is, or was, part of a
+// recheck. A held order that is released unaudited has no row any more; one that
+// was audited keeps its row and is never a candidate again.
+message RecheckOrderState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 3;
+  // The Worker's net taken out of the batch; zero once it left the holding.
+  shared.v1.Amount held_amount = 4 [(gogoproto.nullable) = false];
+  // Rechecks that hold it.
+  uint32 holds = 5;
+  RecheckOrderStatusV1 status = 6;
+  // The recheck that audits it.
+  bytes trigger_task_id = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Height the audit started at.
+  uint64 audit_height = 8;
+  // End of the current step under recheck_hold_max_blocks: the wait for a place,
+  // or the audit.
+  uint64 due_height = 9;
+  // Height it entered the queue at; zero while it is not queued.
+  uint64 queued_height = 10;
+  // It takes a place under must_audit_network_max_open.
+  bool holds_place = 11;
+}
+
+// WorkerMustAuditState is a Worker's forced audits under must_audit_orders.
+message WorkerMustAuditState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Orders still to be audited.
+  uint32 remaining = 2;
+  // Orders the last count added; the next one adds twice as many, up to
+  // must_audit_orders_max.
+  uint32 level = 3;
+  uint64 last_counted_height = 4;
+  // Orders paid since the last count.
+  uint32 delivered = 5;
+  // Rechecks with must_audit_active. While there is one, every order is audited
+  // and remaining does not go down.
+  uint32 active_rechecks = 6;
+}
+
+// RecheckGenesisState is every row of this file. The indexes are rebuilt.
+message RecheckGenesisState {
+  repeated RecheckTriggerState triggers = 1 [(gogoproto.nullable) = false];
+  repeated RecheckHoldState holds = 2 [(gogoproto.nullable) = false];
+  repeated RecheckOrderState orders = 3 [(gogoproto.nullable) = false];
+  repeated WorkerMustAuditState must_audits = 4 [(gogoproto.nullable) = false];
+}
+
+// EventRecheckTriggered is emitted when a recheck starts.
+message EventRecheckTriggered {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RecheckReasonV1 reason = 3;
+  uint64 candidates = 4;
+}
+
+// EventRecheckNotStarted is emitted when the audit of an order without panel seats
+// ends without its material and too few reference Verifiers reported it, so that
+// no recheck started. in_service counts the reference Verifiers of the order's
+// model and environment class at that height.
+message EventRecheckNotStarted {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 reference_reports = 3;
+  uint32 required = 4;
+  uint32 in_service = 5;
+}
+
+// EventRecheckSeedWaiting is emitted from time to time while a recheck waits
+// longer than usual for its beacons; the batches with candidates are not
+// paid meanwhile. The wait ends recheck_hold_max_blocks after trigger_height.
+message EventRecheckSeedWaiting {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 trigger_height = 3;
+  // The wait has ended without a seed: no order is picked and the batches are
+  // paid as if the recheck had not started.
+  bool given_up = 4;
+}
+
+// EventRecheckOrderHeld is emitted when an order is first held.
+message EventRecheckOrderHeld {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes trigger_task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+}
+
+// EventRecheckOrderEnded is emitted when an order leaves the holding: released
+// without an audit, or decided by one.
+message EventRecheckOrderEnded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes trigger_task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  RecheckOrderStatusV1 status = 4;
+  bool audited = 5;
+  shared.v1.Amount amount = 6 [(gogoproto.nullable) = false];
+}
+
+// EventRecheckOriginClosed is emitted when the audit that started a recheck
+// ends. unavailable_reports counts the distinct panel seats whose
+// BUILDER_UNAVAILABLE report stands, all_reports every distinct Verifier with a
+// standing report. A recheck that is audited but not counted shows here.
+message EventRecheckOriginClosed {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool orders_audited = 3;
+  RecheckCountReasonV1 count_reason = 4;
+  uint32 unavailable_reports = 5;
+  uint32 all_reports = 6;
+}
+
+// EventMustAuditChanged is emitted when a recheck counts, or a Worker's forced
+// audits end.
+message EventMustAuditChanged {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 remaining = 2;
+  uint32 level = 3;
+  RecheckCountReasonV1 count_reason = 4;
+  // The order whose recheck counted; empty when the forced audits end.
+  bytes trigger_task_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryRecheckOrderRequest selects one order.
+message QueryRecheckOrderRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryRecheckOrderResponse returns its recheck row.
+message QueryRecheckOrderResponse {
+  RecheckOrderState order = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryWorkerRecheckRequest selects one Worker.
+message QueryWorkerRecheckRequest {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Order of the last recheck of the previous page; empty for the first page.
+  bytes start_after = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 limit = 3;
+}
+
+// QueryWorkerRecheckResponse returns the Worker's forced audits and its open
+// rechecks.
+message QueryWorkerRecheckResponse {
+  // Unset when the chain keeps no row for the Worker.
+  WorkerMustAuditState must_audit = 1;
+  repeated RecheckTriggerState rechecks = 2 [(gogoproto.nullable) = false];
+  // Pass as start_after for the next page; empty on the last one.
+  bytes next = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
