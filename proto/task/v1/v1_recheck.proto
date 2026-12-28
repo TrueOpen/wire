@@ -194,11 +194,14 @@ message EventRecheckTriggered {
 
 // EventRecheckSeedWaiting is emitted from time to time while a recheck waits
 // longer than usual for its beacons; the batches with candidates are not
-// paid meanwhile.
+// paid meanwhile. The wait ends recheck_hold_max_blocks after trigger_height.
 message EventRecheckSeedWaiting {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 trigger_height = 3;
+  // The wait has ended without a seed: no order is picked and the batches are
+  // paid as if the recheck had not started.
+  bool given_up = 4;
 }
 
 // EventRecheckOrderHeld is emitted when an order is first held.
