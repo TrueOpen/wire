@@ -6,7 +6,7 @@
 
 - New package `issuance.v1`: `MsgBurn` for any holder, and the state of a module that
   mints and burns the business denom: limits, totals, a pause, one `MintRecord` per
-  deposit and one `BurnRecord` per burn. Queries by deposit reference, burn sequence,
+  deposit and one `BurnRecord` per burn. Queries by deposit reference, burn sequence, withdrawal reference,
   burner and UTC day. There is no message to mint: the members of a custody account do
   it.
 - `CustodyActionKind` 16-19: `MINT`, `REMINT`, `RESUME_ISSUANCE` and
