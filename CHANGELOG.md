@@ -88,6 +88,12 @@
   `DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED` (6), for such streams only.
 - `TaskAssignmentState.input_attested` (27), `ticket_issue_height` (28) and
   `attestation_rule_height` (29), unset for every order under mode 0.
+### The bond that dispatch admission counts (`hub.v1`)
+
+- `QueryServiceBondResponse.admission` (2, `ServiceBondAdmissionV1`): the bond in
+  force with the usable bootstrap funds, what open orders leave of it, the bond
+  floor of each tier for this operator, and the bootstrap funds in it with the time
+  from which they no longer count. Query only; no state and no digest changes.
 
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
