@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Refused receipts of a Worker are recorded (`task.v1`)
+
+- `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid
+  receipts of one Worker and settlement period, not taken from the Worker itself, are
+  recorded, so that the inference deadline is not counted as missed. Zero, the value
+  of every existing body, records none and leaves the params hash unchanged.
+- `WorkerRefusedReceiptCountState`, `GenesisState.worker_refused_receipt_counts` (128)
+  and `refused_receipt_task_ids` (129), the query `WorkerRefusedReceipts`, and the
+  events `EventWorkerReceiptRefused` and `EventWorkerRefusedReceiptExpired`.
+- Two vectors in `testdata/v1/task/params_groups_v1.json` set the field.
+
 ### Every params field is in a vector
 
 - `verify-params-fixture` takes both parameter fixtures at once and fails for a field
