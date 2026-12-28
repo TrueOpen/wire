@@ -291,7 +291,7 @@ func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]s
 	}
 	for choice := 0; choice < 1<<len(groups); choice++ {
 		shape := ""
-		for i, group := range groups {
+		for i := range groups {
 			if choice&(1<<i) != 0 {
 				shape += widths[i]
 			}
