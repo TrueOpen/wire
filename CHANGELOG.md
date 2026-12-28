@@ -6,8 +6,8 @@
 
 - `VerificationParamsV1.logprob_verdict_rule` (250): with 1, a GRAY or HARD_REJECT
   verdict of a profile judged by log probabilities settles like PASS and penalizes
-  nobody. A Verifier's vote against the majority and its commit without a reveal are
-  only recorded too. Zero, the value of every existing body, changes nothing and
+  nobody. A Verifier's vote against the majority, its false report of invalid
+  evidence and its commit without a reveal are only recorded too. Zero, the value of every existing body, changes nothing and
   leaves the params hash unchanged.
 - `TaskAuditMetaState.verdict_reason` (47) with `V1VerdictReasonV1`, the counters
   `VerdictRecordState` in `PenaltyRulesGenesisState.verdict_records` (10), the query

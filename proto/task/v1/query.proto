@@ -319,7 +319,7 @@ service Query {
     option (google.api.http).get = "/TrueOpen/task/v1/worker_refused_receipts/{worker}";
   }
   // VerdictRecords returns what logprob_verdict_rule 1 recorded for one operator, by
-  // model and settlement period in ascending order.
+  // settlement period and model in ascending order.
   rpc VerdictRecords(QueryVerdictRecordsRequest) returns (QueryVerdictRecordsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/verdict_records/{operator_address}";
   }
