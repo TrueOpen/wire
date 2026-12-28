@@ -233,7 +233,7 @@ enum DispatchRejectCodeV1 {
   // The Worker has registered max_worker_claims_per_window compensation claims in
   // the last worker_claim_window_blocks. The claim may be sent again later within
   // its claim window.
-  DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT = 47;
+  DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT = 48;
 }
 // DispatchProfileV1 defines the canonical DispatchProfileV1 fields.
 message DispatchProfileV1 {
