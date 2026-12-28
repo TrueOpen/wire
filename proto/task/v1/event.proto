@@ -675,7 +675,8 @@ message EventV1VerdictRecorded {
 }
 
 // EventV1VerifierFaultRecorded is emitted when a Verifier's fault was only recorded:
-// WRONG_VOTE, UNREVEALED_AS_MISS, UNREVEALED_AS_WRONG, or MISS for a false report.
+// WRONG_VOTE, UNREVEALED_AS_MISS, UNREVEALED_AS_WRONG, or MISS for a false report of
+// invalid evidence or a digest clue that was not confirmed.
 message EventV1VerifierFaultRecorded {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string verifier = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];

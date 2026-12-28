@@ -80,7 +80,8 @@ enum RecheckCountReasonV1 {
   // either that or WORKER_EVIDENCE_INVALID.
   RECHECK_COUNT_REASON_V1_REPORTED = 2;
   // An order of the recheck failed: a hard reject, no bundle, or no verdict with
-  // two seats reporting BUILDER_UNAVAILABLE.
+  // two seats reporting BUILDER_UNAVAILABLE. A hard reject that was only recorded
+  // (logprob_verdict_rule 1) is none.
   RECHECK_COUNT_REASON_V1_RECHECK_FAILED = 3;
 }
 

@@ -567,11 +567,18 @@ message VerificationParamsV1 {
   uint64 material_pause_max_blocks = 249;
 
   // 1: the verdicts of a profile judged by log probabilities (no step sampling) are
-  // only recorded. GRAY and HARD_REJECT settle like PASS: the Worker is paid, the
-  // user is not refunded, and nothing is escalated or counted against the Worker. A
-  // Verifier that voted against the majority, reported valid evidence as invalid or
-  // did not reveal its commit is not penalized, and a reveal is paid. A seat without
-  // a commit is a miss as before. The verdict and its reason stay on the audit row
+  // only recorded. GRAY and HARD_REJECT pay the Worker instead of refunding the user,
+  // and nothing is escalated or counted against the Worker. The receipt's quantity is
+  // billed. An audit triggered by BILLING_PENDING bills what PASS would, the smaller
+  // of the receipt's and the audit's quantity; when the audit counted none, it bills
+  // like UNVERIFIED_TIMEOUT.
+  // A report of invalid evidence that too few reference Verifiers confirm no longer
+  // concludes MATERIAL_UNAVAILABLE by itself (FAULT_UNCONFIRMED): without another
+  // cause the audit ends UNVERIFIED_TIMEOUT. The other causes refund as before.
+  // A Verifier that voted against the majority, reported valid evidence as invalid,
+  // reported a digest clue that was not confirmed or did not reveal its commit is not
+  // penalized, and every reveal behind a verdict is paid. A seat without a commit is
+  // a miss as before. The verdict and its reason stay on the audit row
   // (verdict_reason) and in VerdictRecordState. 0: as before. Framed in the
   // params hash as a group of its own, led by the uint32 250, after 246-249 and
   // before 251, only when it is set; frozen per task, so a change never reaches an
