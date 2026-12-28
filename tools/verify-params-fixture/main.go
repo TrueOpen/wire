@@ -77,9 +77,23 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 // set. A fixture lists all fields of a range or none.
 var framedWhenSet = map[string][][2]int{
 	".task.v1.DispatchParamsV1":     {{24, 25}, {31, 31}, {32, 32}, {33, 35}},
-	".task.v1.VerificationParamsV1": {{232, 237}},
+	".task.v1.VerificationParamsV1": {{193, 198}},
 	".task.v1.TaskFeeParamsV1":      {{16, 16}},
 	".hub.v1.EconomicsParamsV1":     {{7, 7}},
+}
+
+// numberedWhenSet maps a params message to its optional groups whose fields the
+// canonical frame carries behind the number of the group's first field, in the
+// order of the frame. The number keeps the group apart from the others whatever
+// the widths of its fields are. No fixture sets one of them.
+var numberedWhenSet = map[string][][]int{
+	".task.v1.VerificationParamsV1": {
+		{199, 200, 214, 215},
+		{230, 231},
+		{232, 233, 234, 235, 236, 237},
+		{238},
+		{209, 211, 212, 213, 240, 241, 242, 243, 244},
+	},
 }
 
 // rootVersions carries, for each enclosing root body on the path to a frame,
@@ -146,6 +160,11 @@ func verify(imagePath, fixturePath string) (int, error) {
 	for typeName := range framedWhenSet {
 		checkOptionalFrames(index, typeName, &problems)
 	}
+	for typeName := range numberedWhenSet {
+		if _, done := framedWhenSet[typeName]; !done {
+			checkOptionalFrames(index, typeName, &problems)
+		}
+	}
 	count := 0
 	for _, vector := range doc.Vectors {
 		if vector.ProtoMessage == "" {
@@ -171,40 +190,72 @@ func verify(imagePath, fixturePath string) (int, error) {
 	return count, nil
 }
 
-// checkOptionalFrames requires that no two choices of the ranges a message frames
+// checkOptionalFrames requires that no two choices of the groups a message frames
 // only when set give frames of the same shape. A frame carries lengths and values
-// but no field numbers, so two different bodies of one shape can have the same
-// bytes, and with them the same params hash. The ranges come from framedWhenSet: a
-// new optional field is covered as soon as it is listed there, which the fixture
-// comparison requires.
+// but no field numbers, except the one a group of numberedWhenSet starts with, so
+// two different bodies of one shape can have the same bytes, and with them the same
+// params hash. A new optional field is covered as soon as it is listed in
+// framedWhenSet or numberedWhenSet, which the fixture comparison requires.
 func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]string) {
 	message, ok := index.Message(typeName)
 	if !ok {
 		*problems = append(*problems, fmt.Sprintf("%s is missing from the descriptor", typeName))
 		return
 	}
-	groups := framedWhenSet[typeName]
-	shapes := map[string][][2]int{}
-	for choice := 0; choice < 1<<len(groups); choice++ {
-		var chosen [][2]int
-		shape := ""
-		for i, group := range groups {
-			if choice&(1<<i) == 0 {
-				continue
-			}
-			chosen = append(chosen, group)
-			for _, field := range message.Field {
-				if field.Number >= group[0] && field.Number <= group[1] {
-					shape += framedWidth(field) + " "
-				}
-			}
-		}
-		if other, taken := shapes[shape]; taken {
-			*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", strings.TrimPrefix(typeName, "."), other, chosen))
-			continue
-		}
-		shapes[shape] = chosen
+	widths := map[int]string{}
+	for _, field := range message.Field {
+		widths[field.Number] = framedWidth(field)
 	}
+	type group struct {
+		fields []int
+		shape  []string
+	}
+	var groups []group
+	for _, span := range framedWhenSet[typeName] {
+		var g group
+		for number := span[0]; number <= span[1]; number++ {
+			if width, ok := widths[number]; ok {
+				g.fields, g.shape = append(g.fields, number), append(g.shape, width)
+			}
+		}
+		groups = append(groups, g)
+	}
+	for _, fields := range numberedWhenSet[typeName] {
+		g := group{fields: fields, shape: []string{fmt.Sprintf("number %d", fields[0])}}
+		for _, number := range fields {
+			width, ok := widths[number]
+			if !ok {
+				*problems = append(*problems, fmt.Sprintf("%s: optional field %d is missing from the descriptor", strings.TrimPrefix(typeName, "."), number))
+				return
+			}
+			g.shape = append(g.shape, width)
+		}
+		groups = append(groups, g)
+	}
+	var earlier []group
+	for choice := 0; choice < 1<<len(groups); choice++ {
+		var chosen group
+		for i, g := range groups {
+			if choice&(1<<i) != 0 {
+				chosen.fields, chosen.shape = append(chosen.fields, g.fields...), append(chosen.shape, g.shape...)
+			}
+		}
+		for _, other := range earlier {
+			if sameShape(other.shape, chosen.shape) {
+				*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", strings.TrimPrefix(typeName, "."), other.fields, chosen.fields))
+				break
+			}
+		}
+		earlier = append(earlier, chosen)
+	}
+}
+
+// sameShape reports whether two frames can have the same bytes. A group's number
+// takes four bytes, which a four-byte value can have too.
+func sameShape(a, b []string) bool {
+	return slices.EqualFunc(a, b, func(x, y string) bool {
+		return x == y || x == "4" && strings.HasPrefix(y, "number ") || y == "4" && strings.HasPrefix(x, "number ")
+	})
 }
 
 // framedWidth names the bytes a field takes in a frame. Values of a variable
@@ -278,6 +329,9 @@ func compare(index *protoimage.Index, typeName string, got []fixtureField, where
 		if !listed {
 			fields = slices.DeleteFunc(fields, inGroup)
 		}
+	}
+	for _, group := range numberedWhenSet[typeName] {
+		fields = slices.DeleteFunc(fields, func(field protoimage.Field) bool { return slices.Contains(group, field.Number) })
 	}
 	roots = roots.with(typeName, got)
 	want := make([]string, len(fields))

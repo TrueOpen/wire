@@ -153,3 +153,33 @@ func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
 		}
 	}
 }
+
+// Two groups of the same widths stay apart when each starts with its own number,
+// and do not when a group without one can have the same bytes.
+func TestNumberedGroupsHaveDistinctShapes(t *testing.T) {
+	const typeName = ".task.v1.VerificationParamsV1"
+	message := protoimage.Message{Name: "VerificationParamsV1"}
+	for number := 1; number <= 6; number++ {
+		message.Field = append(message.Field, protoimage.Field{Name: "field", Number: number, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT32"})
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	spans, numbered := framedWhenSet[typeName], numberedWhenSet[typeName]
+	t.Cleanup(func() { framedWhenSet[typeName], numberedWhenSet[typeName] = spans, numbered })
+	for _, tc := range []struct {
+		spans    [][2]int
+		numbered [][]int
+		same     int
+	}{
+		{nil, [][]int{{1, 3}, {2, 4}}, 0},
+		{[][2]int{{1, 1}, {2, 2}}, nil, 1},
+		{[][2]int{{1, 3}}, [][]int{{4, 5}}, 1},
+		{nil, [][]int{{1, 7}}, 1},
+	} {
+		framedWhenSet[typeName], numberedWhenSet[typeName] = tc.spans, tc.numbered
+		var problems []string
+		checkOptionalFrames(index, typeName, &problems)
+		if len(problems) != tc.same {
+			t.Errorf("%v %v: %d problems, want %d: %v", tc.spans, tc.numbered, len(problems), tc.same, problems)
+		}
+	}
+}
