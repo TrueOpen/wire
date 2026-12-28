@@ -119,3 +119,37 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 		}
 	}
 }
+
+// Every combination of the optional ranges has its own frame shape. Two ranges of
+// one eight-byte field each do not.
+func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
+	const typeName = ".task.v1.DispatchParamsV1"
+	widths := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32"}
+	message := protoimage.Message{Name: "DispatchParamsV1"}
+	for number := 24; number <= 35; number++ {
+		if kind, ok := widths[number]; ok {
+			label := "LABEL_OPTIONAL"
+			if kind == "TYPE_MESSAGE" {
+				label = "LABEL_REPEATED"
+			}
+			message.Field = append(message.Field, protoimage.Field{Name: "field", Number: number, Label: label, Type: kind})
+		}
+	}
+	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
+	published := framedWhenSet[typeName]
+	t.Cleanup(func() { framedWhenSet[typeName] = published })
+	for _, tc := range []struct {
+		groups [][2]int
+		same   int
+	}{
+		{published, 0},
+		{[][2]int{{24, 25}, {31, 31}, {32, 32}, {33, 33}, {34, 35}}, 6},
+	} {
+		framedWhenSet[typeName] = tc.groups
+		var problems []string
+		checkOptionalFrames(index, typeName, &problems)
+		if len(problems) != tc.same {
+			t.Errorf("%v: %d problems, want %d: %v", tc.groups, len(problems), tc.same, problems)
+		}
+	}
+}

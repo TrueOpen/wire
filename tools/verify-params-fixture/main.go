@@ -143,6 +143,9 @@ func verify(imagePath, fixturePath string) (int, error) {
 		return 0, fmt.Errorf("%s publishes no vectors", fixturePath)
 	}
 	var problems []string
+	for typeName := range framedWhenSet {
+		checkOptionalFrames(index, typeName, &problems)
+	}
 	count := 0
 	for _, vector := range doc.Vectors {
 		if vector.ProtoMessage == "" {
@@ -166,6 +169,59 @@ func verify(imagePath, fixturePath string) (int, error) {
 		return 0, fmt.Errorf("parameter fixture does not cover its messages:\n  %s", strings.Join(problems, "\n  "))
 	}
 	return count, nil
+}
+
+// checkOptionalFrames requires that no two choices of the ranges a message frames
+// only when set give frames of the same shape. A frame carries lengths and values
+// but no field numbers, so two different bodies of one shape can have the same
+// bytes, and with them the same params hash. The ranges come from framedWhenSet: a
+// new optional field is covered as soon as it is listed there, which the fixture
+// comparison requires.
+func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]string) {
+	message, ok := index.Message(typeName)
+	if !ok {
+		*problems = append(*problems, fmt.Sprintf("%s is missing from the descriptor", typeName))
+		return
+	}
+	groups := framedWhenSet[typeName]
+	shapes := map[string][][2]int{}
+	for choice := 0; choice < 1<<len(groups); choice++ {
+		var chosen [][2]int
+		shape := ""
+		for i, group := range groups {
+			if choice&(1<<i) == 0 {
+				continue
+			}
+			chosen = append(chosen, group)
+			for _, field := range message.Field {
+				if field.Number >= group[0] && field.Number <= group[1] {
+					shape += framedWidth(field) + " "
+				}
+			}
+		}
+		if other, taken := shapes[shape]; taken {
+			*problems = append(*problems, fmt.Sprintf("%s: optional fields %v and %v have the same frame shape", strings.TrimPrefix(typeName, "."), other, chosen))
+			continue
+		}
+		shapes[shape] = chosen
+	}
+}
+
+// framedWidth names the bytes a field takes in a frame. Values of a variable
+// length share one name: they may have the same bytes.
+func framedWidth(field protoimage.Field) string {
+	switch {
+	case field.Label == "LABEL_REPEATED" || field.Type == "TYPE_MESSAGE":
+		return "frame"
+	case field.Type == "TYPE_UINT64":
+		return "8"
+	case field.Type == "TYPE_UINT32" || field.Type == "TYPE_ENUM":
+		return "4"
+	case field.Type == "TYPE_BOOL":
+		return "1"
+	default:
+		return "bytes"
+	}
 }
 
 // compare requires the fixture frame to list exactly the message's fields, by
