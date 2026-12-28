@@ -10,7 +10,8 @@
   26-34, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
   the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
   that ran out undecided. A Verifier's pending penalty follows the same limits
-  (`V1VerifierPendingPenaltyState` 11-17).
+  (`V1VerifierPendingPenaltyState` 11-17). `EventInferTimeoutPaused` lists the
+  orders behind a pause, each with its gateway.
 - `StakebookParamsV1` 28-36: a validator slash can be limited to its own stake, and a
   proven gateway fault can lead to a penalty, from a height per kind of fault. New
   `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
