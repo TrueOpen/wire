@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 417280,
-      "sha256": "4df912f264345ffffd060080f23e1f8b0d4f1b557d8dca3c2c39713572f0d319"
+      "bytes": 417256,
+      "sha256": "e209821b4da4306d57a8588027277796b4af014722d7a922d9d0ec75fe9d2210"
     },
     {
       "path": "shared/query_page_v1.json",
