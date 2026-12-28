@@ -764,6 +764,31 @@
           ]
         },
         {
+          "key": "kind=13",
+          "fields": [
+            "name",
+            "binaries",
+            "reference",
+            "replaces_name",
+            "replaces_height",
+            "replaces_info"
+          ]
+        },
+        {
+          "key": "kind=14",
+          "fields": [
+            "emergency_id",
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=15",
+          "fields": [
+            "emergency_id",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",
@@ -839,7 +864,7 @@
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. The hash is written in 64 lowercase hex digits."
+      "note": "kind is u32_be(CustodyActionKind) and selects the fields of the action content in field-number order. An address is raw 20 bytes; an address that may be empty is an optional, 0x00 or 0x01 followed by its frame; a repeated address is the nested frame of u32_be(element_count) and each raw 20 bytes, and a repeated uint64 the same with each u64_be; an Amount is the nested frame of its atomic_units string; an enum is u32_be. A repeated string is the nested frame of u32_be(element_count) and each UTF-8 string. The hash is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_DAILY_SUPPORT_CONFIRMATION_ID_V1",
@@ -1300,6 +1325,47 @@
       "contract_section": "Direct dispatch signing contract",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false
+    },
+    {
+      "domain": "TRUEOPEN_EMERGENCY_PROGRAM_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "name",
+        "binaries"
+      ],
+      "producer": "Timelock Keeper when the canceller refuses an emergency upgrade",
+      "consumers": "Timelock Keeper, which refuses the same binaries later",
+      "store": "EmergencyRefusalV1.program_hash",
+      "event": "none",
+      "query": "timelock.v1.Query/EmergencyUpgrade",
+      "contract_section": "Public wire domain TRUEOPEN_EMERGENCY_PROGRAM_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "An integer is u64_be. binaries is the nested frame of u32_be(element_count) and each UTF-8 string \"platform:sha256\", in ascending order. A plan that is not there is an empty name, zero and an empty info. The digest is written in 64 lowercase hex digits."
+    },
+    {
+      "domain": "TRUEOPEN_EMERGENCY_UPGRADE_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "emergency_id",
+        "foundation_custody_id",
+        "name",
+        "binaries",
+        "reference",
+        "replaces_name",
+        "replaces_height",
+        "replaces_info"
+      ],
+      "producer": "Timelock Keeper when the foundation proposes an emergency upgrade",
+      "consumers": "Timelock Keeper MsgSignEmergencyUpgrade check, validators and their wallets",
+      "store": "EmergencyUpgrade.content_hash",
+      "event": "EventEmergencyProposed",
+      "query": "timelock.v1.Query/EmergencyUpgrade",
+      "contract_section": "Public wire domain TRUEOPEN_EMERGENCY_UPGRADE_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "An integer is u64_be. binaries is the nested frame of u32_be(element_count) and each UTF-8 string \"platform:sha256\", in ascending order. A plan that is not there is an empty name, zero and an empty info. The digest is written in 64 lowercase hex digits."
     },
     {
       "domain": "TRUEOPEN_EPOCH_TASK_SUMMARY_FOLD_V1",
