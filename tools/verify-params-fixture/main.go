@@ -76,7 +76,7 @@ var nestedVersionedFrames = map[string]nestedVersionedFrame{
 // that its canonical frame carries only when at least one field of the range is
 // set. A fixture lists all fields of a range or none.
 var framedWhenSet = map[string][][2]int{
-	".task.v1.DispatchParamsV1":     {{24, 25}, {31, 31}},
+	".task.v1.DispatchParamsV1":     {{24, 25}, {31, 31}, {32, 32}},
 	".task.v1.VerificationParamsV1": {{232, 237}},
 	".task.v1.TaskFeeParamsV1":      {{16, 16}},
 	".hub.v1.EconomicsParamsV1":     {{7, 7}},

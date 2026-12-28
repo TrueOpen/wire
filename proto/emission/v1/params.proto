@@ -102,6 +102,10 @@ message EmissionParamsV1 {
   // up to what the day earned. An older day is left as it was before the rule. Zero
   // turns the rule off. A value set later has to be a day that has not begun.
   uint64 minted_day_clawback_from_day = 31;
+
+  // Most of the compute amount of one order that earns emission. The rest is paid as
+  // before and earns nothing. Zero sets no limit.
+  shared.v1.Amount max_order_amount = 29 [(gogoproto.nullable) = false];
 }
 
 // EmissionParamsMetaState is written atomically with EmissionParamsV1.

@@ -298,6 +298,11 @@ service Query {
   rpc PenaltyHoldCount(QueryPenaltyHoldCountRequest) returns (QueryPenaltyHoldCountResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/penalty_hold_count/{authority_address}";
   }
+  // GatewayReceiptCounts returns how the receipts of a gateway's orders reached
+  // the chain, by settlement period in ascending order.
+  rpc GatewayReceiptCounts(QueryGatewayReceiptCountsRequest) returns (QueryGatewayReceiptCountsResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/gateway_receipt_counts/{builder_address}";
+  }
 }
 
 // Fresh Phase 0 has no settlement preview, challenge-id, proof, opening, or

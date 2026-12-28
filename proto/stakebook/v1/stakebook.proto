@@ -156,6 +156,9 @@ message BootstrapSlot {
   // no unfinished order or check.
   uint64 expiry_day = 4;
   uint64 allocation_id = 5;
+  // Cards of the holder that were verified when funds were last allocated, in the GPU
+  // role; zero reads as one.
+  uint32 verified_cards = 6;
 }
 
 // BootstrapRoleUsage is what one role takes of its cap.
@@ -306,6 +309,9 @@ message ValidatorStake {
   repeated UnbondingEntry unbonding = 9 [(gogoproto.nullable) = false];
   // Set once the validator left the active set in an orderly exit.
   bool exited = 10;
+  // Set by the validator: it takes no new delegation. What is delegated stays, and
+  // earns and leaves as before.
+  bool delegation_closed = 11;
 }
 
 // Delegation is one delegator's share of a validator's delegated total.

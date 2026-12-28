@@ -15,8 +15,13 @@ message RoleCap {
 
   StakeRole role = 1;
   shared.v1.Amount cap = 2 [(gogoproto.nullable) = false];
-  // Most one address may hold in the role; zero means only cap applies.
+  // Most one address may hold in the role, for GPU nodes with one card; zero means
+  // only cap applies.
   shared.v1.Amount per_address_cap = 3 [(gogoproto.nullable) = false];
+  // Most one address may hold in the GPU role with several verified cards, see
+  // MsgAllocateBootstrap.verified_cards. Zero for the other roles; zero for GPU means
+  // that an address counts as one card.
+  shared.v1.Amount per_cluster_cap = 4 [(gogoproto.nullable) = false];
 }
 
 // StakebookParamsV1 is the governed parameter root of stakes, channels,

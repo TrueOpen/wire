@@ -2,8 +2,10 @@ syntax = "proto3";
 package timelock.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
+import "timelock/v1/emergency.proto";
 import "timelock/v1/timelock.proto";
 
 option go_package = "github.com/TrueOpen/node/x/timelock/types";
@@ -22,6 +24,35 @@ service Query {
   rpc Operations(QueryOperationsRequest) returns (QueryOperationsResponse) {
     option (google.api.http).get = "/TrueOpen/timelock/v1/operations";
   }
+  // EmergencyUpgrade returns the latest emergency upgrade and what the lane remembers.
+  rpc EmergencyUpgrade(QueryEmergencyUpgradeRequest) returns (QueryEmergencyUpgradeResponse) {
+    option (google.api.http).get = "/TrueOpen/timelock/v1/emergency";
+  }
+}
+
+// QueryEmergencyUpgradeRequest is the request for Query/EmergencyUpgrade.
+message QueryEmergencyUpgradeRequest {}
+
+// QueryEmergencyUpgradeResponse returns the state of the emergency lane.
+message QueryEmergencyUpgradeResponse {
+  bool enabled = 1;
+  EmergencyLaneState state = 2 [(gogoproto.nullable) = false];
+  // The count of the latest proposal as it is now; empty when it is not open.
+  EmergencyTally tally = 3;
+}
+
+// EmergencyTally counts the validators that agree to an emergency upgrade.
+message EmergencyTally {
+  // Of those that agreed, the ones that still count.
+  uint32 agreed = 1;
+  // How many have to.
+  uint32 needed = 2;
+  uint64 agreed_power = 3;
+  uint64 total_power = 4;
+  bool enough = 5;
+  // When the plan may be written at the earliest; zero while too few agree.
+  uint64 earliest_plan_time = 6;
+  uint64 earliest_plan_height = 7;
 }
 
 // QueryParamsRequest is the request for Query/Params.
@@ -34,6 +65,8 @@ message QueryParamsResponse {
     (amino.dont_omitempty) = true
   ];
   TimelockParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+  // See GenesisState.pending_canceller_address.
+  string pending_canceller_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
 // QueryOperationRequest names one operation.

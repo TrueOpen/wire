@@ -144,6 +144,9 @@ message ValidatorView {
   shared.v1.Amount delegation_remaining = 3 [(gogoproto.nullable) = false];
   // Whether the stake is at or above the threshold rewards need.
   bool meets_threshold = 4;
+  // Whether the validator takes a new delegation now: it is not closed, not jailed and
+  // has not left. How much it takes is delegation_remaining.
+  bool accepts_delegation = 5;
 }
 
 // QueryValidatorsRequest pages over the validators by address.

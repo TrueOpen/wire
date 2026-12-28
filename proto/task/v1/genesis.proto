@@ -161,6 +161,10 @@ message GenesisState {
   // Graded gateway penalties and quota refunds. Unset on a chain that never used
   // them.
   PenaltyRulesGenesisState penalty_rules = 123;
+
+  // Receipt counts by (builder_address, period), kept as long as the period's
+  // other counters.
+  repeated GatewayReceiptCountState gateway_receipt_counts = 126 [(gogoproto.nullable) = false];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

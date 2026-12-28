@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 422032,
-      "sha256": "30352f21164b6754eeb9a3529d8eb123b0dd1090212dc25141412c1f8b9e4359"
+      "bytes": 464755,
+      "sha256": "dd4f566f290d35bd1dcb526db495fdab1ff3bad3c5429ccb40e2389adba4a74a"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -187,8 +187,8 @@
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",
-      "bytes": 193266,
-      "sha256": "0cb094ff59dad030b1e0db5e9e7dd81236269a38f67a35ddb6aa9ecfbf6f43db"
+      "bytes": 208108,
+      "sha256": "263bfd0a9f9a1fdb2a8418a57adccba7469de4025db9f563aacc1ea15496bf3a"
     },
     {
       "path": "task/node_inventory_v1.json",

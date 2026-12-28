@@ -32,6 +32,54 @@
 - Every new parameter is zero by default, which keeps the earlier rules and every
   published params hash.
 
+### Emergency upgrade (`timelock.v1`, `custody.v1`)
+
+- `timelock/v1/emergency.proto`: the foundation's account proposes the name and the
+  digests of a binary, more than two thirds of the validators agree with
+  `MsgSignEmergencyUpgrade`, and after a wait in which the timelock's canceller can
+  refuse it, the plan is written. It needs no vote and carries no other message.
+- `MsgCustodyProposeEmergency` (kind 13), `MsgCustodyWithdrawEmergency` (14) and
+  `MsgCustodyVetoEmergency` (15). `MsgCustodyExpediteUpgrade` is retired.
+- `TimelockParamsV1.emergency_lane_enabled` (7), `timelock.v1.GenesisState.emergency`
+  (6), and the query `EmergencyUpgrade`.
+- Hash domains `TRUEOPEN_EMERGENCY_UPGRADE_V1` and `TRUEOPEN_EMERGENCY_PROGRAM_V1`.
+
+### Rules of the final economic model (`timelock.v1`, `custody.v1`, `stakebook.v1`, `task.v1`, `emission.v1`)
+
+- `MsgAcceptTimelockCanceller`, `MsgCustodyAcceptCanceller` (kind 12): a new canceller
+  of the timelock has to accept before it replaces the present one.
+  `GenesisState.pending_canceller_address` (5) holds the one that has not.
+- `MsgSetDelegationClosed`, `ValidatorStake.delegation_closed` (11): a validator can
+  stop taking new delegations. `ValidatorView.accepts_delegation` (5) tells it.
+- `verified_cards` in `MsgAllocateBootstrap` (6), `BootstrapSlot` (6) and the custody
+  proposal (7 and 5), with `RoleCap.per_cluster_cap` (4): the bootstrap funds of a GPU
+  node with several cards. It is part of the custody action hash.
+- `UnreportedOrderState`: an order that could not be written to the day ledger is
+  written later.
+- `EmissionParamsV1.max_order_amount` (29): the most of one order that earns emission.
+
+### A day whose settlement fails no longer holds back later days (`emission.v1`)
+
+- `DAY_STATUS_SET_ASIDE` (4) and `DayRecord.set_aside` (35, `DaySetAside`): after
+  repeated failures the most the day can pay is reserved, later days are settled as
+  usual, and the day is paid once its settlement succeeds.
+- `RewardClaimCursor.skipped_minted_days` (5): the days a delegator is still to be
+  paid minted rewards for although later ones were claimed.
+### Receipts a Worker submits itself wait for the Task Builder (`task.v1`)
+
+- `VerificationParamsV1.receipt_pending_blocks` (238),
+  `TaskAuditMetaState.receipt_confirmation` (44) and
+  `AUDIT_CONCLUSION_V1_RECEIPT_UNCONFIRMED` (8): such a receipt waits for the
+  recording Task Builder's check and is refunded without an audit when none comes.
+- `delivery_check` in `BatchReceiptEntryV1` (7) and `SlowReceiptAttestationV1` (12):
+  the Task Builder states whether it holds the output.
+- `MsgSubmitInferReceipt.output_confirmation` (4) with `OutputStorageConfirmationV1`,
+  and `TaskAuditMetaState.output_confirmed_by_gateway` (45): a Task Builder that
+  confirmed the storage of the output cannot state that none reached it.
+- `GenesisState.gateway_receipt_counts` (126) and the query `GatewayReceiptCounts`;
+  `QueryTaskBillingAttestationResponse.receipt_confirmation` (7) and
+  `check_due_height` (8).
+
 ### Stake voting starts after the stake stayed for a while (`stakebook.v1`)
 
 - `StakebookParamsV1.stake_voting_activation_days` (27) and
@@ -67,6 +115,29 @@
   value of the constant.
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
+
+### Input attestation on an accept (`task.v1`, `nexus.v1`)
+
+- `DispatchParamsV1.input_attestation_schedule` (32, `InputAttestationRowV1`): from
+  which height orders are dispatched with an input attestation. Empty keeps the
+  earlier rule. It is framed in the params hash only when it is not empty, so no
+  existing params hash changes.
+- `DispatchAcceptV1.input_held` (10) and `DispatchTicketV1.issue_height` (28) and
+  `answer_by_ms` (29). They enter the signing projection only when set, so messages
+  without them keep their digest; an encoded zero or false is rejected, and so is a
+  ticket with only one of its two fields. An implementation that does not know the
+  fields rejects a message that carries them: both sides of a stream opt in with
+  the header `Trueopen-Input-Attestation`.
+- `DispatchStreamFrameV1.input_pending` (24, `DispatchInputPendingV1`) and
+  `DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED` (6), for such streams only.
+- `TaskAssignmentState.input_attested` (27), `ticket_issue_height` (28) and
+  `attestation_rule_height` (29), unset for every order under mode 0.
+### The bond that dispatch admission counts (`hub.v1`)
+
+- `QueryServiceBondResponse.admission` (2, `ServiceBondAdmissionV1`): the bond in
+  force with the usable bootstrap funds, what open orders leave of it, the bond
+  floor of each tier for this operator, and the bootstrap funds in it with the time
+  from which they no longer count. Query only; no state and no digest changes.
 
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 

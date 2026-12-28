@@ -30,12 +30,16 @@ enum DayStatus {
   // Never stored.
   DAY_STATUS_UNSPECIFIED = 0;
   // The day is still collecting flow, or its settlement failed and is retried
-  // on the next block. Later days wait until it succeeds.
+  // on the next block. After repeated failures it is set aside.
   DAY_STATUS_OPEN = 1;
   // The day is closed and its result is public; nothing is minted yet.
   DAY_STATUS_PUBLISHED = 2;
   // The day's rewards are minted and claimable.
   DAY_STATUS_MATURED = 3;
+  // The settlement of the day failed repeatedly. The most the day can pay is
+  // reserved (DayRecord.set_aside), later days go on, and the settlement is tried
+  // again from time to time. Once it succeeds the day is PUBLISHED.
+  DAY_STATUS_SET_ASIDE = 4;
 }
 
 // MintSource names the counter a mint is charged to.
@@ -155,6 +159,24 @@ message BuilderPayee {
   string pending_payee_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
+// DaySetAside is kept in the record of a day that later days did not wait for.
+//
+// While the day is set aside, water_before + supply_side_standard = reserved +
+// overflow + water_after. After its settlement, reserved = pay + validator_top_up +
+// returned + what the overflow grew by, and the wait before its rewards are minted
+// counts from the day it was settled on.
+message DaySetAside {
+  uint64 height = 1;
+  // The bucket the day is settled with. Unset when the amounts of the day were
+  // computed already and only their division among the payees failed.
+  BucketState bucket = 2;
+  // The most the day can pay, validator top-up included. It left the bucket.
+  shared.v1.Amount reserved = 3 [(gogoproto.nullable) = false];
+  // The unused part that went back into the bucket. What found no room under the
+  // capacity of the bucket is part of the overflow of the day.
+  shared.v1.Amount returned = 4 [(gogoproto.nullable) = false];
+}
+
 // BucketState is the water level carried between days.
 message BucketState {
   shared.v1.Amount water = 1 [(gogoproto.nullable) = false];
@@ -210,7 +232,7 @@ message DayRecord {
   uint64 closed_height = 25;
   uint64 matured_height = 26;
   // Rounding remainder of both division steps, carried into the next day's GPU
-  // node pool.
+  // node pool. That of a day that was set aside goes to the overflow vault.
   shared.v1.Amount remainder_carried = 27 [(gogoproto.nullable) = false];
   // Failed settlement attempts of the day, and the reason of the last one.
   uint32 failed_attempts = 28;
@@ -229,6 +251,8 @@ message DayRecord {
   uint64 matured_full_days = 33;
   // Whether a halt touched this day.
   bool halted = 34;
+  // Set once later days stopped waiting for this one, and kept.
+  DaySetAside set_aside = 35;
 }
 
 // DayModelFlow is the qualified net flow of one whitelisted model on one day
@@ -477,11 +501,14 @@ message ValidatorDayReward {
 // (key (delegator_address, validator_address)). Cash is paid from the day after
 // it was earned and minted rewards only once they matured, so each has its own
 // day. The row starts at the effective day of the first delegation.
+// skipped_minted_days are the days before next_minted_day whose minted reward is
+// still to be paid, ascending: they were set aside while later days matured.
 message RewardClaimCursor {
   string delegator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   string validator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 next_minted_day = 3;
   uint64 next_cash_day = 4;
+  repeated uint64 skipped_minted_days = 5;
 }
 
 // ValidatorCashPoolState holds the validator fee of settled orders until the end

@@ -202,6 +202,21 @@ message MsgEditCommissionResponse {
   shared.v1.MutationStatusV1 status = 2;
 }
 
+// MsgSetDelegationClosed says whether the signing validator takes new delegations,
+// moves from other validators included. It changes nothing for those it has.
+message MsgSetDelegationClosed {
+  option (cosmos.msg.v1.signer) = "validator_address";
+  option (amino.name) = "trueopen/x/stakebook/MsgSetDelegationClosed";
+
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool closed = 2;
+}
+
+// MsgSetDelegationClosedResponse reports the mutation.
+message MsgSetDelegationClosedResponse {
+  shared.v1.MutationStatusV1 status = 1;
+}
+
 // MsgSetAutoCompound sets the part of matured rewards the signer keeps as real
 // stake in one role. Zero turns it off.
 message MsgSetAutoCompound {
@@ -234,6 +249,10 @@ message MsgAllocateBootstrap {
   ];
   // UTC day the slot expires at.
   uint64 expiry_day = 5;
+  // GPU role only: how many cards of the holder were verified. The address may then
+  // hold per_address_cap for each of them, up to per_cluster_cap. Zero keeps the
+  // number the slot has, and is one for a new slot.
+  uint32 verified_cards = 6;
 }
 
 // MsgAllocateBootstrapResponse returns the slot after the allocation.
