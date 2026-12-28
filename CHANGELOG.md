@@ -66,6 +66,23 @@
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
 
+### Input attestation on an accept (`task.v1`, `nexus.v1`)
+
+- `DispatchParamsV1.input_attestation_schedule` (32, `InputAttestationRowV1`): from
+  which height orders are dispatched with an input attestation. Empty keeps the
+  earlier rule. It is framed in the params hash only when it is not empty, so no
+  existing params hash changes.
+- `DispatchAcceptV1.input_held` (10) and `DispatchTicketV1.issue_height` (28) and
+  `answer_by_ms` (29). They enter the signing projection only when set, so messages
+  without them keep their digest; an encoded zero or false is rejected, and so is a
+  ticket with only one of its two fields. An implementation that does not know the
+  fields rejects a message that carries them: both sides of a stream opt in with
+  the header `Trueopen-Input-Attestation`.
+- `DispatchStreamFrameV1.input_pending` (24, `DispatchInputPendingV1`) and
+  `DISPATCH_REJECT_REASON_V1_INPUT_NOT_RECEIVED` (6), for such streams only.
+- `TaskAssignmentState.input_attested` (27), `ticket_issue_height` (28) and
+  `attestation_rule_height` (29), unset for every order under mode 0.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task
