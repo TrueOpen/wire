@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Mint and burn of the business denom (`issuance.v1`, `custody.v1`)
+
+- New package `issuance.v1`: `MsgBurn` for any holder, and the state of a module that
+  mints and burns the business denom: limits, totals, a pause, one `MintRecord` per
+  deposit and one `BurnRecord` per burn. Queries by deposit reference, burn sequence,
+  burner and UTC day. There is no message to mint: the members of a custody account do
+  it.
+- `CustodyActionKind` 16-19: `MINT`, `REMINT`, `RESUME_ISSUANCE` and
+  `SET_ISSUANCE_PARAMS`, with a proposal message each, and the variants of
+  `TRUEOPEN_CUSTODY_ACTION_V1` for them. `MsgCustodyPauseIssuance` is no proposal: one
+  member stops the mints.
+- `release/packages.json` withholds the package until a test network has run it.
+
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
 - `timelock/v1/emergency.proto`: the foundation's account proposes the name and the

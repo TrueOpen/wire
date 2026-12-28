@@ -46,6 +46,8 @@ service Msg {
   rpc CustodyRemint(MsgCustodyRemint) returns (MsgCustodyRemintResponse);
   // CustodyResumeIssuance proposes to allow mints again.
   rpc CustodyResumeIssuance(MsgCustodyResumeIssuance) returns (MsgCustodyResumeIssuanceResponse);
+  // CustodySetIssuanceParams proposes to replace the limits of the mints.
+  rpc CustodySetIssuanceParams(MsgCustodySetIssuanceParams) returns (MsgCustodySetIssuanceParamsResponse);
   // CustodyPauseIssuance stops every mint at once.
   rpc CustodyPauseIssuance(MsgCustodyPauseIssuance) returns (MsgCustodyPauseIssuanceResponse);
   // CustodySetMembers proposes new members and a new threshold.

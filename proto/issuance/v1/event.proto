@@ -37,4 +37,6 @@ message EventIssuanceResumed {
 // EventIssuanceParamsUpdated is emitted when a parameter version is committed.
 message EventIssuanceParamsUpdated {
   uint64 params_version = 1;
+  uint64 proposal_id = 2;
+  IssuanceParamsV1 params = 3 [(gogoproto.nullable) = false];
 }

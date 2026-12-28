@@ -16,8 +16,8 @@ message GenesisState {
   ];
   IssuanceParamsMetaState params_meta = 2 [(gogoproto.nullable) = false];
   IssuancePauseState pause = 3 [(gogoproto.nullable) = false];
-  // With no record in mints and burns the chain sets opening_supply to the supply it
-  // finds and every other total to zero.
+  // With no record in mints and burns an opening_supply of zero stands for the supply
+  // the chain finds. Otherwise the totals must agree with the records and the supply.
   IssuanceTotals totals = 4 [(gogoproto.nullable) = false];
   IssuanceDayUsage day_usage = 5 [(gogoproto.nullable) = false];
   // Both ascending by sequence.

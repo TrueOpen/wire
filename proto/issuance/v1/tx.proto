@@ -6,14 +6,12 @@ import "issuance/v1/msg.proto";
 
 option go_package = "github.com/TrueOpen/node/x/issuance/types";
 
-// Msg defines the issuance transactions. Nothing here creates coins: only the members
-// of the issuer's custody account can, with custody.v1.MsgCustodyMint and
-// custody.v1.MsgCustodyRemint.
+// Msg defines the issuance transactions. Nothing here creates coins or changes the
+// parameters: only the members of the issuer's custody account can, with
+// MsgCustodyMint, MsgCustodyRemint and MsgCustodySetIssuanceParams of custody.v1.
 service Msg {
   option (cosmos.msg.v1.service) = true;
 
   // Burn destroys coins of the signer for a payout off chain.
   rpc Burn(MsgBurn) returns (MsgBurnResponse);
-  // UpdateIssuanceParams applies one governed parameter version.
-  rpc UpdateIssuanceParams(MsgUpdateIssuanceParams) returns (MsgUpdateIssuanceParamsResponse);
 }
