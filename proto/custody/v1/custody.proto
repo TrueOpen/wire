@@ -43,13 +43,15 @@ enum CustodyActionKind {
   // Refuse an emergency upgrade as the timelock's canceller. It has no delay.
   CUSTODY_ACTION_KIND_VETO_EMERGENCY = 15;
   // Create coins of the business denom against a deposit; for the issuer's account.
-  // It has a delay above the limits of issuance.v1.IssuanceParamsV1.
+  // It has a delay above IssuanceParamsV1.daily_mint_limit of issuance.v1.
   CUSTODY_ACTION_KIND_MINT = 16;
   // Create the amount of one burn again for its burner, because the payout failed. The
   // delay is that of MINT.
   CUSTODY_ACTION_KIND_REMINT = 17;
   // Allow mints again after a member stopped them. It has no delay.
   CUSTODY_ACTION_KIND_RESUME_ISSUANCE = 18;
+  // Replace the limits of issuance.v1.IssuanceParamsV1. It always has the delay.
+  CUSTODY_ACTION_KIND_SET_ISSUANCE_PARAMS = 19;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -294,6 +296,17 @@ message CustodyResumeIssuance {
   string reason = 1;
 }
 
+// CustodySetIssuanceParams is the content of a SET_ISSUANCE_PARAMS proposal. It
+// replaces every limit, so an omitted amount is not kept but refused.
+message CustodySetIssuanceParams {
+  // The params_version it replaces. Another change in between makes it fail.
+  uint64 expected_version = 1;
+  // See issuance.v1.IssuanceParamsV1 for the three amounts.
+  shared.v1.Amount mint_limit = 2 [(gogoproto.nullable) = false];
+  shared.v1.Amount daily_mint_limit = 3 [(gogoproto.nullable) = false];
+  shared.v1.Amount min_burn_amount = 4 [(gogoproto.nullable) = false];
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -317,6 +330,7 @@ message CustodyAction {
     CustodyMint mint = 16;
     CustodyRemint remint = 17;
     CustodyResumeIssuance resume_issuance = 18;
+    CustodySetIssuanceParams set_issuance_params = 19;
   }
 }
 

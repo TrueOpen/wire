@@ -8,22 +8,23 @@ import "shared/v1/amount.proto";
 
 option go_package = "github.com/TrueOpen/node/x/issuance/types";
 
-// IssuanceParamsV1 is the governed parameter root of the issuance module. Every
-// amount is in atomic units of the business denom.
+// IssuanceParamsV1 is the parameter root of the issuance module. The members of the
+// issuer's custody account change it, after the delay of that account. Every amount is
+// in atomic units of the business denom.
 message IssuanceParamsV1 {
-  option (amino.name) = "trueopen/x/issuance/IssuanceParamsV1";
   option (gogoproto.equal) = true;
 
   // Parameter body schema version; 1 for this contract.
   uint32 schema_version = 1;
-  // The largest amount one mint creates without waiting. Zero makes every mint wait
-  // for CustodyLimits.delay_seconds, at least 48 hours, after it is approved.
+  // The largest amount one mint may create. A larger one is refused, also when it
+  // waited. Zero allows no mint. A remint has the amount of its burn whatever this says.
   shared.v1.Amount mint_limit = 2 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];
-  // The most that is created on one UTC day without waiting. A mint that would go
-  // above it waits. Mints that waited count too.
+  // The most that is created on one UTC day without waiting. A mint or remint that
+  // would go above it waits for CustodyLimits.delay_seconds, at least 48 hours, after it
+  // is approved. What waited counts on the day it is created. Zero makes every one wait.
   shared.v1.Amount daily_mint_limit = 3 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
@@ -80,9 +81,9 @@ message IssuanceDayUsage {
 message MintRecord {
   // From 1, without gaps.
   uint64 sequence = 1;
-  // Number of the deposit in the books of the issuer: 1-64 of A-Z, 0-9, '-', '.' and
+  // Number of the deposit in the books of the issuer: 1-36 of A-Z, 0-9, '-', '.' and
   // '_'. Lower case is refused, so one number has one spelling. It is public and must
-  // not say anything about the person or the bank account.
+  // not say anything about the person or the bank account, nor be a hash of it.
   string deposit_reference = 2;
   string recipient_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
@@ -99,8 +100,8 @@ message BurnRecord {
   uint64 sequence = 1;
   string burner_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
-  // MsgBurn.withdrawal_reference. Not unique: anyone may repeat one, so a payment is
-  // matched by burner_address as well.
+  // MsgBurn.withdrawal_reference. One address uses each at most once. Another address
+  // may use the same one, so a payment is matched by burner_address as well.
   string withdrawal_reference = 4;
   uint64 height = 5;
   // UNIX seconds.

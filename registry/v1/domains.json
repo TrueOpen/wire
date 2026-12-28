@@ -810,6 +810,15 @@
           ]
         },
         {
+          "key": "kind=19",
+          "fields": [
+            "expected_version",
+            "mint_limit",
+            "daily_mint_limit",
+            "min_burn_amount"
+          ]
+        },
+        {
           "key": "kind=2",
           "fields": [
             "address",

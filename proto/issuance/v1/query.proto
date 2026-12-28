@@ -2,6 +2,7 @@ syntax = "proto3";
 package issuance.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 import "issuance/v1/issuance.proto";
@@ -34,6 +35,14 @@ service Query {
   // Burns pages over the burns, oldest first.
   rpc Burns(QueryBurnsRequest) returns (QueryBurnsResponse) {
     option (google.api.http).get = "/TrueOpen/issuance/v1/burns";
+  }
+  // BurnsByAddress pages over the burns of one address, oldest first.
+  rpc BurnsByAddress(QueryBurnsByAddressRequest) returns (QueryBurnsByAddressResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns/address/{burner_address}";
+  }
+  // BurnsByDay pages over the burns of one UTC day, oldest first.
+  rpc BurnsByDay(QueryBurnsByDayRequest) returns (QueryBurnsByDayResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns/day/{day}";
   }
 }
 
@@ -109,6 +118,39 @@ message QueryBurnsRequest {
 
 // QueryBurnsResponse lists the burns.
 message QueryBurnsResponse {
+  repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// QueryBurnsByAddressRequest pages over the burns of one address.
+message QueryBurnsByAddressRequest {
+  string burner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryBurnsByAddressResponse lists the burns.
+message QueryBurnsByAddressResponse {
+  repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// QueryBurnsByDayRequest pages over the burns of one UTC day.
+message QueryBurnsByDayRequest {
+  // UNIX seconds divided by 86400.
+  uint64 day = 1;
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryBurnsByDayResponse lists the burns.
+message QueryBurnsByDayResponse {
   repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
   // next is the start_after of the following page; zero at the end.
   uint64 next = 2;

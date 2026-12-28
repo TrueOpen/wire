@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/issuance/MsgBurn\",\"value\":{\"amount\":{\"atomic_units\":\"125000000\"},\"burner_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"withdrawal_reference\":\"6f1c2d7e-93b4-4a58-8e0f-2b7d5c9a1e34\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgBurn msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgBurn(TypeValue value,string type)TypeValue(string withdrawal_reference,string burner_address,TypeValueAmount amount)TypeValueAmount(string atomic_units)",
+      "hash_struct": "66a50567b3b7c5d776510bbb8699e4dbba0e4ea11e61a6d41052573ef31946a7",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/issuance/MsgBurn",
+          "value": {
+            "amount": {
+              "atomic_units": "125000000"
+            },
+            "burner_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "withdrawal_reference": "6f1c2d7e-93b4-4a58-8e0f-2b7d5c9a1e34"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/issuance.v1.MsgBurn",
+      "name": "burn",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "072a7a82dccb78fb62d0ee7c61d8fb1ac7a92503c70bd31eeae01f773f852907",
+      "signature_65": "1067cd74f7706bbcfbeb493b91341425ae845de311f7ebb88219a1520ee7f54208c2bfd6cf040d4558d8a44328ac47c28b29b16f3ecfb0e5a6e0fa6ca17f3eeb1c",
+      "signing_digest": "b66e17a9582b408e3a63b32ab87596673747554614d5ddad69b2f9090086de11"
+    }
+  ],
+  "notes": [
+    "One case per message a wallet signs. canonical_amino_json is the SIGN_MODE_LEGACY_AMINO_JSON sign doc; message and encode_type are its EIP-712 projection, with msgs[0] as msg0.",
+    "A field at its zero value is omitted from the sign doc and from the type. uint32 fields and enums are JSON numbers and typed int64; uint64 fields are strings.",
+    "The key is 32 bytes of 0x01. Values are conformance examples, not network parameters."
+  ],
+  "schema": "trueopen-wallet-messages-amino-v1"
+}
