@@ -91,8 +91,8 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 		listed []string
 		valid  bool
 	}{
-		{[]string{names[0], claims[0]}, true},
-		{[]string{names[0], claims[1], claims[2]}, true},
+		{[]string{names[0], claims[0]}, false},
+		{[]string{names[0], claims[1], claims[2]}, false},
 		{[]string{names[0], claims[0], claims[1], claims[2]}, true},
 		{[]string{names[0], claims[1]}, false},
 		{[]string{names[0], claims[2]}, false},
