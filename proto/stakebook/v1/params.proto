@@ -96,6 +96,30 @@ message StakebookParamsV1 {
   // stake_voting_activation_total, at the end of every block, before voting moves to
   // real stake. A lower total starts the count again.
   uint32 stake_voting_activation_days = 27;
+  // Whether a validator slash is a part of the validator's own stake, unbonding
+  // stake and bootstrap funds only. False: of the delegated stake as well.
+  bool validator_slash_own_stake_only = 28;
+  // Graded gateway penalties, one height per kind of proven fault. An order counts
+  // when its signed earliest_submit_height is at or above the height of the kind;
+  // zero turns the kind off. Outside genesis a height is set or moved with at least
+  // 28800 blocks of notice, and can be cleared at any time.
+  uint64 gateway_fault_double_dispatch_height = 29;
+  // Not below DispatchParamsV1.full_walk_height, and zero while that is.
+  uint64 gateway_fault_draw_height = 30;
+  uint64 gateway_fault_input_mismatch_height = 31;
+  // Part of the gateway's stake, unbonding stake and bootstrap funds taken for its
+  // first penalty and for every later one. Fields 32-35 are positive while one of
+  // 29-31 is; the second part is 10000.
+  uint32 gateway_fault_slash_tier1_bps = 32;
+  uint32 gateway_fault_slash_tier2_bps = 33;
+  // Blocks from the proof to the penalty. The gateway dispatches nothing meanwhile.
+  uint64 gateway_fault_delay_blocks = 34;
+  // What a GPU node is paid for unpaid work, in basis points of its inference fee.
+  // All of these payments together never exceed the coins the penalty took.
+  uint32 gateway_fault_pay_multiple_bps = 35;
+  // Longest time a hold on a gateway penalty lasts before the penalty is withdrawn.
+  // Zero: no limit.
+  uint64 gateway_fault_hold_max_blocks = 36;
 }
 
 // StakebookParamsMetaState is written atomically with StakebookParamsV1.

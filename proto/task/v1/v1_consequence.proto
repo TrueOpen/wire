@@ -71,6 +71,9 @@ enum PendingCheatResolutionActionV1 {
   PENDING_CHEAT_RESOLUTION_ACTION_V1_HOLD = 2;
   // Lift the freeze and execute now. Governance only.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_APPLY = 3;
+  // Give a hold or a lock that is about to end one more period. Governance only,
+  // once per effect.
+  PENDING_CHEAT_RESOLUTION_ACTION_V1_EXTEND = 4;
 }
 
 // PendingCheatEffectKindV1 is what a pending effect was created for.
@@ -82,6 +85,12 @@ enum PendingCheatEffectKindV1 {
   // Audit material never delivered (WORKER_MATERIAL_EXPIRED): 50%, then 100%
   // and a tombstone within the rolling window.
   PENDING_CHEAT_EFFECT_KIND_V1_MATERIAL_EXPIRED = 2;
+  // Two signed outputs of one task.
+  PENDING_CHEAT_EFFECT_KIND_V1_OUTPUT_EQUIVOCATION = 3;
+  // One ticket both accepted and rejected.
+  PENDING_CHEAT_EFFECT_KIND_V1_DISPATCH_CONTRADICTION = 4;
+  // An accepted order without a result.
+  PENDING_CHEAT_EFFECT_KIND_V1_INFER_TIMEOUT = 5;
 }
 
 // EscalationPhaseV1 is the phase of the escalation after a hard reject.
@@ -231,6 +240,8 @@ message CheatHistoryEntryV1 {
   uint64 height = 2;
   // Step of the ladder the cheat was charged at: 1, 2, 3.
   uint32 tier = 3;
+  // UNSPECIFIED in a row written before the field existed: CHEAT.
+  PendingCheatEffectKindV1 kind = 4;
 }
 
 // MinerCheatHistoryState is a Worker's confirmed cheats inside the rolling
@@ -363,6 +374,26 @@ message PendingCheatEffectState {
   // Executing the effect leaves the trigger batch alone: it is neither held nor
   // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
   bool keep_batch = 24;
+  // Fields 26-32 are written only while withdraw_hold_max_blocks is positive.
+  // Slash fixed at confirmation. Taking back a paid trigger batch comes on top.
+  shared.v1.Amount fixed_amount = 26;
+  // Height the hold, freeze or failed execution began, and who set a hold.
+  uint64 waiting_since_height = 27;
+  string held_by_address = 28 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // A hold can be set once, and extended once.
+  bool hold_used = 29;
+  bool extended = 30;
+  // The effect no longer holds more of the bond than fixed_amount.
+  bool lock_reduced = 31;
+  // The effect holds nothing any more and waits for governance.
+  bool lock_released = 32;
+  // UTC day whose reward the fault costs; zero when it is not known, and then no
+  // reward is taken. Only for the kinds 3-5.
+  uint64 reward_day = 33;
+  // A height the act is not older than, zero when it is not known. Two effects of one
+  // step belong to the same offence when the act of the later one is not later than
+  // the confirmation of the earlier one. The bond pays for an offence once.
+  uint64 act_height = 34;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty

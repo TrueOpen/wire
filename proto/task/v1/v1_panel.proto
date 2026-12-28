@@ -3,6 +3,7 @@ package task.v1;
 
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/result.proto";
 import "task/v1/v1_audit.proto";
@@ -289,6 +290,15 @@ message V1VerifierPendingPenaltyState {
   // Executions that failed; past V1VerifierPenaltyMaxAttempts the penalty is
   // held for governance.
   uint32 failed_attempts = 10;
+  // Fields 11-17 are written only while VerificationParamsV1.withdraw_hold_max_blocks
+  // is positive. They mean what fields 26-32 of PendingCheatEffectState do.
+  shared.v1.Amount fixed_amount = 11;
+  uint64 waiting_since_height = 12;
+  string held_by_address = 13 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool hold_used = 14;
+  bool extended = 15;
+  bool lock_reduced = 16;
+  bool lock_released = 17;
 }
 
 // V1TaskEnvClassState is what a V1 task's panel draw uses of its Worker,
@@ -454,11 +464,11 @@ message EventModelEnvDispatchResumed {
 }
 
 // EventV1VerifierPenaltyResolved is emitted when the review authority or
-// x/gov cancels, holds or applies a pending Verifier penalty.
+// x/gov cancels, holds, applies or extends a pending Verifier penalty.
 message EventV1VerifierPenaltyResolved {
   uint64 penalty_id = 1;
   string verifier = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  // PendingCheatResolutionActionV1 value: 1 CANCEL, 2 HOLD, 3 APPLY.
+  // PendingCheatResolutionActionV1 value: 1 CANCEL, 2 HOLD, 3 APPLY, 4 EXTEND.
   uint32 action = 3;
   string authority = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }

@@ -10,8 +10,8 @@
       "path": "wallet_messages_amino_v1.json",
       "origin": "wire",
       "contract_section": "EIP-712 signing of the wallet messages of stakebook.v1",
-      "bytes": 37964,
-      "sha256": "11b5eb1d048d97751ce18a6ae0522b86f6a7fd24a1649a32500c0771430e829f"
+      "bytes": 40060,
+      "sha256": "2e3502d7f7fa401cd79f264a159761b14939e7ca241c2e6b8bd7059248d011b2"
     }
   ]
 }

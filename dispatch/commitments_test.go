@@ -126,10 +126,18 @@ func TestMemberCommitmentsRejectAmbiguousSets(t *testing.T) {
 		}
 
 	}
-	for _, scope := range []ChallengeScope{{Kind: 0, ChallengerAddress: a}, {Kind: 1, ChallengerAddress: a}, {Kind: 5, ChallengerAddress: a, BuilderAddress: b}, {Kind: 3, DispatchRound: 1, ChallengerAddress: a}, {Kind: 4, AttemptRank: 1, ChallengerAddress: a}, {Kind: 2, ChallengerAddress: "invalid"}} {
+	for _, scope := range []ChallengeScope{{Kind: 0, ChallengerAddress: a}, {Kind: 1, ChallengerAddress: a}, {Kind: 5, ChallengerAddress: a, BuilderAddress: b}, {Kind: 6, ChallengerAddress: a, BuilderAddress: b}, {Kind: 7, ChallengerAddress: a}, {Kind: 3, DispatchRound: 1, ChallengerAddress: a}, {Kind: 4, AttemptRank: 1, ChallengerAddress: a}, {Kind: 2, ChallengerAddress: "invalid"}} {
 		if _, err := ChallengeID("chain", scope); err == nil {
 			t.Fatal("ambiguous challenge scope admitted")
 		}
+	}
+	double := ChallengeScope{Kind: 5, ChallengerAddress: a, BuilderAddress: b, DispatchRecordHash: [32]byte{1}}
+	mismatch := double
+	mismatch.Kind = 6
+	one, errOne := ChallengeID("chain", double)
+	two, errTwo := ChallengeID("chain", mismatch)
+	if errOne != nil || errTwo != nil || one == two {
+		t.Fatal("an input mismatch needs an identity of its own", errOne, errTwo)
 	}
 	first, _ := memberCommitment([]RosterMember{{1, 1, a, 1}})
 	second, _ := memberCommitment([]RosterMember{{1, 1, b, 1}})

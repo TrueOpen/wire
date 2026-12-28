@@ -52,6 +52,8 @@ message GenesisState {
   repeated NodeWeightShare node_weight_shares = 27 [(gogoproto.nullable) = false];
   repeated DayModelPoolWeight day_model_pool_weights = 28 [(gogoproto.nullable) = false];
   repeated NodeDayBond node_day_bonds = 29 [(gogoproto.nullable) = false];
+  // Ascending by the key of its message, without duplicates.
+  repeated DayClawback day_clawbacks = 30 [(gogoproto.nullable) = false];
   repeated NodeRecordDayFlow node_record_day_flows = 31 [(gogoproto.nullable) = false];
   repeated DayCheckFee day_check_fees = 32 [(gogoproto.nullable) = false];
 }
