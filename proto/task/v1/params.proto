@@ -515,7 +515,7 @@ message VerificationParamsV1 {
   uint64 receipt_pending_blocks = 238;
 
   // V1 protocol: what follows when the audit material of a drawn order cannot be
-  // had. Fields 209, 211, 212, 213 and 240-243 are framed in the params hash only
+  // had. Fields 209, 211, 212, 213 and 240-244 are framed in the params hash only
   // when at least one of them is set, and frozen per task. They need
   // material_lock_rule 1, and must_audit_orders and recheck_unpaid_orders are set
   // together. recheck_unpaid_orders excludes immediate settlement.
