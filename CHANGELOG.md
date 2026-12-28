@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Emergency upgrade (`timelock.v1`, `custody.v1`)
+
+- `timelock/v1/emergency.proto`: the foundation's account proposes the name and the
+  digests of a binary, more than two thirds of the validators agree with
+  `MsgSignEmergencyUpgrade`, and after a wait in which the timelock's canceller can
+  refuse it, the plan is written. It needs no vote and carries no other message.
+- `MsgCustodyProposeEmergency` (kind 13), `MsgCustodyWithdrawEmergency` (14) and
+  `MsgCustodyVetoEmergency` (15). `MsgCustodyExpediteUpgrade` is retired.
+- `TimelockParamsV1.emergency_lane_enabled` (7), `timelock.v1.GenesisState.emergency`
+  (6), and the query `EmergencyUpgrade`.
+- Hash domains `TRUEOPEN_EMERGENCY_UPGRADE_V1` and `TRUEOPEN_EMERGENCY_PROGRAM_V1`.
+
 ### Rules of the final economic model (`timelock.v1`, `custody.v1`, `stakebook.v1`, `task.v1`, `emission.v1`)
 
 - `MsgAcceptTimelockCanceller`, `MsgCustodyAcceptCanceller` (kind 12): a new canceller

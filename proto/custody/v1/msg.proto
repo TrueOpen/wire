@@ -230,6 +230,70 @@ message MsgCustodyAcceptCancellerResponse {
   CustodyProposalStatus status = 2;
 }
 
+// MsgCustodyProposeEmergency proposes an emergency upgrade for the foundation's account.
+// The approval that reaches the threshold opens it to the validators in the same block.
+message MsgCustodyProposeEmergency {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyProposeEmergency";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  // The fields of timelock.v1.EmergencyUpgradeContentV1.
+  string name = 3;
+  repeated string binaries = 4;
+  string reference = 5;
+  string replaces_name = 6;
+  uint64 replaces_height = 7;
+  string replaces_info = 8;
+}
+
+// MsgCustodyProposeEmergencyResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyProposeEmergencyResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyWithdrawEmergency proposes to take back the emergency upgrade that is open. It
+// works only until the plan is written.
+message MsgCustodyWithdrawEmergency {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyWithdrawEmergency";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 emergency_id = 3;
+  // Public reason, 1-256 bytes.
+  string reason = 4;
+}
+
+// MsgCustodyWithdrawEmergencyResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyWithdrawEmergencyResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyVetoEmergency proposes to refuse the emergency upgrade as the timelock's
+// canceller. It works until the upgrade runs, and also removes the plan.
+message MsgCustodyVetoEmergency {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyVetoEmergency";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 emergency_id = 3;
+  // Public reason, 1-256 bytes.
+  string reason = 4;
+}
+
+// MsgCustodyVetoEmergencyResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyVetoEmergencyResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
 // MsgCustodySetMembers proposes the complete new member list and threshold. Once
 // executed, every other open proposal of the account is void.
 message MsgCustodySetMembers {

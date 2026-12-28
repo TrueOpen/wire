@@ -1,0 +1,113 @@
+syntax = "proto3";
+package timelock.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/TrueOpen/node/x/timelock/types";
+
+// EmergencyStatus is the lifecycle of one emergency upgrade.
+enum EmergencyStatus {
+  // Never stored.
+  EMERGENCY_STATUS_UNSPECIFIED = 0;
+  // Collects the consent of the validators, and then waits.
+  EMERGENCY_STATUS_SIGNING = 1;
+  // The upgrade plan is written and runs at planned_height.
+  EMERGENCY_STATUS_PLANNED = 2;
+  // The upgrade ran.
+  EMERGENCY_STATUS_EXECUTED = 3;
+  // The timelock's canceller refused it.
+  EMERGENCY_STATUS_VETOED = 4;
+  // The foundation took it back.
+  EMERGENCY_STATUS_WITHDRAWN = 5;
+  // Too few validators agreed in time.
+  EMERGENCY_STATUS_EXPIRED = 6;
+  // The state of the chain it was made for is gone; finish_reason says what changed.
+  EMERGENCY_STATUS_OBSOLETE = 7;
+}
+
+// EmergencyUpgradeContentV1 is what the foundation proposes, its members approve and
+// the validators agree to. It carries no message, amount or parameter.
+message EmergencyUpgradeContentV1 {
+  option (gogoproto.equal) = true;
+
+  // Name of the upgrade; the new binary has the handler of this name.
+  string name = 1;
+  // The binary of each platform as "linux/amd64:" and its SHA-256 in 64 lowercase hex
+  // digits; 1-8, in ascending order, one per platform.
+  repeated string binaries = 2;
+  // Number of the notice that explains it, 1-64 bytes of A-Z, a-z, 0-9, "-", "_"
+  // and ".". A link is refused.
+  string reference = 3;
+  // The plan of x/upgrade in force that it replaces, whose three fields have to match;
+  // empty, zero and empty when there is none.
+  string replaces_name = 4;
+  uint64 replaces_height = 5;
+  string replaces_info = 6;
+}
+
+// EmergencySignerV1 is one validator that was active when the upgrade was proposed.
+message EmergencySignerV1 {
+  // Account address of the operator.
+  string validator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Whether it agrees now.
+  bool signed = 2;
+  // How often it agreed so far, at most 3.
+  uint32 times_signed = 3;
+}
+
+// EmergencyUpgrade is one proposal of the foundation to replace the binary without a
+// vote of governance.
+message EmergencyUpgrade {
+  // Never used again.
+  uint64 id = 1;
+  EmergencyUpgradeContentV1 content = 2 [(gogoproto.nullable) = false];
+  // Digest under TRUEOPEN_EMERGENCY_UPGRADE_V1, 64 lowercase hex digits.
+  string content_hash = 3;
+  EmergencyStatus status = 4;
+  // UNIX seconds and height of the proposal.
+  uint64 proposed_time = 5;
+  uint64 proposed_height = 6;
+  // In ascending order of the address. A validator that joins later cannot agree, but
+  // counts towards the number that has to.
+  repeated EmergencySignerV1 signers = 7 [(gogoproto.nullable) = false];
+  // Validators at the proposal, those included that are jailed and have not left. The
+  // number that has to agree never goes by fewer.
+  uint32 validator_count = 8;
+  // Since when enough validators agree without a break and nobody took another seat;
+  // zero while too few agree.
+  uint64 agreed_time = 9;
+  uint64 agreed_height = 10;
+  // Who held the seats at agreed_height. A change starts the wait again.
+  string canceller_address = 11 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 canceller_member_version = 12;
+  uint64 foundation_member_version = 13;
+  // Set once the canceller was not independent of the foundation. The wait is the
+  // longer one from then on.
+  bool same_group = 14;
+  // Set when the plan is written.
+  uint64 planned_height = 15;
+  // Set with the final status.
+  uint64 finished_height = 16;
+  string finish_reason = 17;
+}
+
+// EmergencyRefusalV1 remembers a binary the canceller refused.
+message EmergencyRefusalV1 {
+  uint64 emergency_id = 1;
+  // Digest under TRUEOPEN_EMERGENCY_PROGRAM_V1, 64 lowercase hex digits.
+  string program_hash = 2;
+}
+
+// EmergencyLaneState is everything the emergency lane stores.
+message EmergencyLaneState {
+  uint64 next_id = 1;
+  // The latest proposal, whatever its status is; absent before the first.
+  EmergencyUpgrade latest = 2;
+  // UNIX seconds before which there is no new proposal.
+  uint64 cooldown_until_time = 3;
+  // UNIX seconds of the proposals of the last 24 hours, at most 3.
+  repeated uint64 recent_proposal_times = 4;
+  // The latest 32, oldest first.
+  repeated EmergencyRefusalV1 refusals = 5 [(gogoproto.nullable) = false];
+}

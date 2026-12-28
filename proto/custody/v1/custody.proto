@@ -32,10 +32,16 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_CANCEL_TIMELOCKED = 9;
   // Cancel or hold pending penalties of x/task. It has no delay.
   CUSTODY_ACTION_KIND_REVIEW_PENALTIES = 10;
-  // Let one software upgrade in the timelock run at once. It has no delay.
+  // Retired: the emergency upgrade replaced it. Every proposal of it is refused.
   CUSTODY_ACTION_KIND_EXPEDITE_UPGRADE = 11;
   // Accept to be the timelock's canceller. It has no delay.
   CUSTODY_ACTION_KIND_ACCEPT_CANCELLER = 12;
+  // Propose an emergency upgrade; for the foundation's account. It has no delay.
+  CUSTODY_ACTION_KIND_PROPOSE_EMERGENCY = 13;
+  // Take back the foundation's emergency upgrade. It has no delay.
+  CUSTODY_ACTION_KIND_WITHDRAW_EMERGENCY = 14;
+  // Refuse an emergency upgrade as the timelock's canceller. It has no delay.
+  CUSTODY_ACTION_KIND_VETO_EMERGENCY = 15;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -236,6 +242,29 @@ message CustodyAcceptCanceller {
   string reason = 1;
 }
 
+// CustodyProposeEmergency is the content of a PROPOSE_EMERGENCY. The fields are those of
+// timelock.v1.EmergencyUpgradeContentV1.
+message CustodyProposeEmergency {
+  string name = 1;
+  repeated string binaries = 2;
+  string reference = 3;
+  string replaces_name = 4;
+  uint64 replaces_height = 5;
+  string replaces_info = 6;
+}
+
+// CustodyWithdrawEmergency is the content of a WITHDRAW_EMERGENCY.
+message CustodyWithdrawEmergency {
+  uint64 emergency_id = 1;
+  string reason = 2;
+}
+
+// CustodyVetoEmergency is the content of a VETO_EMERGENCY.
+message CustodyVetoEmergency {
+  uint64 emergency_id = 1;
+  string reason = 2;
+}
+
 // CustodyAction is the stored content of one proposal. No signed message
 // contains it.
 message CustodyAction {
@@ -253,6 +282,9 @@ message CustodyAction {
     CustodyReviewPenalties review_penalties = 10;
     CustodyExpediteUpgrade expedite_upgrade = 11;
     CustodyAcceptCanceller accept_canceller = 12;
+    CustodyProposeEmergency propose_emergency = 13;
+    CustodyWithdrawEmergency withdraw_emergency = 14;
+    CustodyVetoEmergency veto_emergency = 15;
   }
 }
 

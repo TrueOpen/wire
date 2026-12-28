@@ -83,6 +83,93 @@
       "sha256": "21d835a436afc7b26f1b55d61e757e925145e149363f2fc93c5297123e190e88",
       "signature_65": "9246c5b8661eaf5d3e5b7d7b34ee809baa62eeed1938688d40ec10fff2a645bb5a3a30f6c435e03aa4d4f3685fde1da256c8a10e12640687f719b2800ea452781b",
       "signing_digest": "421a670798e7b54f1678be3d177ffde97c49edcbc4d1254498ab1112aafe7bf8"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/timelock/MsgSignEmergencyUpgrade\",\"value\":{\"content_hash\":\"abababababababababababababababababababababababababababababababab\",\"emergency_id\":\"3\",\"validator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgSignEmergencyUpgrade msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgSignEmergencyUpgrade(TypeValue value,string type)TypeValue(string validator_address,string emergency_id,string content_hash)",
+      "hash_struct": "935e5ee31a7cd5169cb6f16a1e5ca7ce426de40375ed6c1e457c21bbe3de46b0",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/timelock/MsgSignEmergencyUpgrade",
+          "value": {
+            "validator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "emergency_id": "3",
+            "content_hash": "abababababababababababababababababababababababababababababababab"
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/timelock.v1.MsgSignEmergencyUpgrade",
+      "name": "sign_emergency_upgrade",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "73fcb7ae053ac2de15c3ce686a665e4c8b0de882ab127bf51a98f9b1e7cfe2c0",
+      "signature_65": "1c4b43d2b9550b0f7a3ed83a52ce9cd1cdbda287c4c0d750aa87c89866f613937c7d5ee99e47f1ea1f65e949bead6acd66fd5f6d505b0a136b54b63507a201e91c",
+      "signing_digest": "c784b38e52e875d379e6e02575de5a7c0268ca6a79e5cb5f0a48968e62637545"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/timelock/MsgSignEmergencyUpgrade\",\"value\":{\"content_hash\":\"abababababababababababababababababababababababababababababababab\",\"emergency_id\":\"3\",\"validator_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"withdraw\":true}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgSignEmergencyUpgrade msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgSignEmergencyUpgrade(TypeValue value,string type)TypeValue(bool withdraw,string validator_address,string emergency_id,string content_hash)",
+      "hash_struct": "55635384c483d058f6ad7fef05486756ed67be0177bc650b93c43da73f2e766b",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "msg0": {
+          "type": "trueopen/x/timelock/MsgSignEmergencyUpgrade",
+          "value": {
+            "validator_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "emergency_id": "3",
+            "content_hash": "abababababababababababababababababababababababababababababababab",
+            "withdraw": true
+          }
+        },
+        "sequence": "9"
+      },
+      "message_type": "/timelock.v1.MsgSignEmergencyUpgrade",
+      "name": "withdraw_emergency_signature",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "5881f4f2abf08234972ab84f60589fe1306bff76917a06be44c3f28546a1d0b1",
+      "signature_65": "b0ccdca1187dbbabf99db4a4f2bb9ed9012147ac4477c3a3057dc084c0e5a35249cf4c7127f61cc1c9ebcad97d9d11ba9a2dcf0731d2f455eca5feb7eb67325a1b",
+      "signing_digest": "a05e82aad87fc17f29ec3e23ad056955640b070c2ee7e6b16f2468a57d70c079"
     }
   ],
   "notes": [

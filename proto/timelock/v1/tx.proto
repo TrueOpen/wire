@@ -7,7 +7,7 @@ import "timelock/v1/msg.proto";
 option go_package = "github.com/TrueOpen/node/x/timelock/types";
 
 // Msg defines the timelock transactions. The governance authority signs all of
-// them except CancelTimelocked.
+// them except CancelTimelocked, AcceptTimelockCanceller and SignEmergencyUpgrade.
 service Msg {
   option (cosmos.msg.v1.service) = true;
 
@@ -17,6 +17,8 @@ service Msg {
   rpc CancelTimelocked(MsgCancelTimelocked) returns (MsgCancelTimelockedResponse);
   // AcceptTimelockCanceller makes the signer the canceller governance named.
   rpc AcceptTimelockCanceller(MsgAcceptTimelockCanceller) returns (MsgAcceptTimelockCancellerResponse);
+  // SignEmergencyUpgrade gives or takes back the consent of one validator.
+  rpc SignEmergencyUpgrade(MsgSignEmergencyUpgrade) returns (MsgSignEmergencyUpgradeResponse);
   // UpdateTimelockParams applies one governed parameter version.
   rpc UpdateTimelockParams(MsgUpdateTimelockParams) returns (MsgUpdateTimelockParamsResponse);
 }
