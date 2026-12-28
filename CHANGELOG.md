@@ -2,17 +2,27 @@
 
 ## Unreleased
 
-### Optional fields of the params hash
+### Every params field is in a vector
 
-- `testdata/v1/shared/params_v1.json` publishes the first Task parameter bodies with
-  `schema_version` 3: `task_params_v1_schema_3`, `task_params_v1_recheck` and
-  `task_params_v1_all_groups`. Between them they set every optional group of
-  `VerificationParamsV1`.
-- `verify-params-fixture` knows these groups and checks that no two choices of the
-  groups of a message can have the same frame. A params field that no vector lists
-  fails the check.
-- The note of `TRUEOPEN_TASK_PARAMS_V1` lists the groups, their order and the field
-  number framed ahead of them. No encoding and no hash changes.
+- `verify-params-fixture` takes both parameter fixtures at once and fails for a field
+  of a params message that is in no vector.
+- `task/params_groups_v1.json`: `verification_groups_recheck`, fields 209-244 without
+  232-237 and 246-249.
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists every optional group of
+  `VerificationParamsV1`, their order and the number that leads each. No encoding and
+  no hash changes.
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): the contract text says that
+  from this height on a record past its deadline is `RECORD_LATE` and leaves no
+  winner-ineligible marker of any reason.
+
+### Vectors of the optional verification parameters (`task.v1`)
+
+- `testdata/v1/task/params_groups_v1.json`: bodies at schema version 3 without the
+  optional groups of `VerificationParamsV1`, with fields 246-249 alone, with every
+  group but 209-244, and with all of them.
+- `verify-params-fixture` knows every such group, the uint32 that leads it and its
+  place in the frame, and checks both fixtures. No schema and no existing vector
+  changes.
 
 ### Faults of being late are recorded only (`task.v1`)
 
