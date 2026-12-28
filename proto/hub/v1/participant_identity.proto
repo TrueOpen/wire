@@ -77,6 +77,10 @@ message CortexNodeState {
   // Only explicit emergency revoke sets this cutoff; terminal-state revocation
   // alone does not. Rotation folds it into previous_retired_height and clears it.
   optional uint64 revoked_height = 16;
+  // How the previous generation ended: true when its key was REVOKED as the
+  // current one replaced it, false when an ordinary rotation retired it. Only
+  // set together with the previous fields.
+  bool previous_key_revoked = 17;
 }
 
 // CurrentServiceAddressIndexState is the rebuildable reverse-index value for
