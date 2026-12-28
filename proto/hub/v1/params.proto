@@ -81,6 +81,11 @@ message EconomicsParamsV1 {
   // Intended genesis value 2592000 (30 days): long enough that one deposit cannot
   // be reused for a series of registrations.
   uint64 model_deposit_hold_seconds = 6;
+  // Most the treasury refunds per UTC day for fees charged above a channel quota that
+  // could not be read. It counts neither as a MsgTreasurySpend nor against
+  // treasury_annual_spend_cap; what is over it waits for the next day. Zero refunds
+  // nothing. Framed in the params hash only when set.
+  shared.v1.Amount overcharge_refund_daily_cap = 7;
 }
 
 // HubParamsMetaState is the authoritative Hub params version pointer. It is a

@@ -14,6 +14,55 @@
 - Zero keeps the earlier rules. The fields are framed in the params hash only when
   set, so no existing params hash changes.
 
+### Unpaid orders are audited after an audit without material (`task.v1`)
+
+- `VerificationParamsV1`: `must_audit_orders` (209), `must_audit_orders_max` (211),
+  `recheck_unpaid_orders` (212), `must_audit_network_max_open` (213),
+  `recheck_max_order_age_blocks` (240), `recheck_hold_max_blocks` (241),
+  `recheck_count_reference_reports` (242) and `must_audit_decay_blocks` (243). All
+  are 0 by default, which keeps the earlier rules.
+- `v1_recheck.proto`: `RecheckTriggerState`, `RecheckHoldState`,
+  `RecheckOrderState`, `WorkerMustAuditState`, their events and the queries
+  `RecheckOrder` and `WorkerRecheck`; `GenesisState.recheck` (127).
+- `AuditTriggerKindV1`: `MUST_AUDIT` (5) and `RECHECK` (6);
+  `TaskAuditMetaState.recheck_open` (46).
+- `WorkerBatchState`: `recheck_held_amount` (19), `recheck_held_count` (20),
+  `recheck_refunded_amount` (21) and `recheck_selecting_count` (22).
+- `VerificationParamsV1.recheck_unseated_reference_reports` (244),
+  `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
+  whose panel has no seat can start a recheck from reference reports.
+
+
+### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
+
+- `VerificationParamsV1` 232-237: further objective faults can go on the Worker's
+  cheat ladder, unfinished accepted orders can pause a GPU node, and a penalty that
+  nobody decides on holds a withdrawal for a limited time only. `PendingCheatEffectState`
+  26-34, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
+  the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
+  that ran out undecided. A Verifier's pending penalty follows the same limits
+  (`V1VerifierPendingPenaltyState` 11-17). `EventInferTimeoutPaused` lists the
+  orders behind a pause, each with its gateway.
+- `StakebookParamsV1` 28-36: a validator slash can be limited to its own stake, and a
+  proven gateway fault can lead to a penalty, from a height per kind of fault. New
+  `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
+  `MsgResolveGatewayPenalty` and the `GatewayPendingFaults` query.
+- `DISPATCH_REJECT_CODE_V1_GATEWAY_STOPPED` (47): the record of an order from after a
+  penalty stopped the gateway. `dispatch.ChallengeID` takes challenge kind 6.
+- `task/v1/penalty.proto`: `MsgChallengeDispatchInputMismatch` (challenge kind 6),
+  `MsgClaimGatewayFaultPay`, and the state that takes the emission of an order back.
+- `TaskFeeParamsV1.quota_retry_interval_blocks` (16),
+  `EconomicsParamsV1.overcharge_refund_daily_cap` (7), `QuotaOverchargeState` and
+  `MsgDecideQuotaRefunds`: a fee charged above a channel quota that could not be read
+  is refunded from the treasury.
+- `DispatchCompensationClaimState.accept_height` (19) keeps the height the Worker
+  signed in its acceptance.
+- `DayClawback` (`emission.v1`) bounds what is taken back from one address per day.
+  `EmissionParamsV1.minted_day_clawback_from_day` (31) is the first day it applies to.
+- `GatewayLapseReasonV1` 4 and 5: stake and penalty.
+- Every new parameter is zero by default, which keeps the earlier rules and every
+  published params hash.
+
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
 - `timelock/v1/emergency.proto`: the foundation's account proposes the name and the

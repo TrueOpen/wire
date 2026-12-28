@@ -1730,7 +1730,7 @@
       "event": "110 hub_params_updated field 3",
       "query": "hub.v1.Query/Params",
       "contract_section": "Public wire domain TRUEOPEN_HUB_PARAMS_V2",
-      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment.",
+      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment. EconomicsParamsV1 field 7 is framed only when it is set.",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
       "supersedes": {
         "domain": "TRUEOPEN_HUB_PARAMS_V1",
@@ -3961,7 +3961,7 @@
       "contract_section": "Public wire domain TRUEOPEN_TASK_PARAMS_V1",
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
-      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7, fee_rule_version 3 frames fields 1-9, and fee_rule_version 5 frames fields 1-15. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. It frames fields 24-25 only when at least one of them is set, field 31 only when it is set, and field 32 (input_attestation_schedule) only when it is not empty. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
+      "note": "params is ONE nested position, parallel to TRUEOPEN_HUB_PARAMS_V2: NESTED_V1(TaskParamsV1) frames nested fields recursively in field-number order according to the body's version fields. A TaskParamsV1 body with schema_version 1 frames fields 1-13 (omitting field 14 isolated_session), and schema_version 2 frames fields 1-14. Within TaskFeeParamsV1, fee_rule_version 2 frames fields 1-7, fee_rule_version 3 frames fields 1-9, and fee_rule_version 5 frames fields 1-15. DispatchParamsV1 includes max_order_lifetime_blocks at field 23. It frames fields 24-25 only when at least one of them is set, field 31 only when it is set, and field 32 (input_attestation_schedule) only when it is not empty. TaskFeeParamsV1 field 16 is framed only when it is set, and VerificationParamsV1 fields 232-237 only when at least one of them is set. testdata/v1/shared/params_v1.json publishes the conformance trees for each version."
     },
     {
       "domain": "TRUEOPEN_TASK_ROUND_SUMMARY_V1",
@@ -4332,6 +4332,30 @@
       "registered_in_contract": true,
       "preimage_diverges_from_contract": false,
       "note": "The operator address is a decoded raw20 account address; verify_round, isolated_position_breach (0 or 1) and billing_check_verdict are uint32_be, verified_billing_units uint64_be. metric_summary_hash is the TRUEOPEN_METRIC_SUMMARY_V1 digest of the revealed metric summary (of the empty summary on a step-sampled profile). primary_metrics is one field: uint32_be(count) followed by uint32_be(value) per slot in slot order. The V1 panel draw uses plain SHA-256 values that are not framed digests. Independent seats go, in rank order, to the entities of the pool snapshot with the smallest entity score SHA-256(ascii('TRUEOPEN_V1_ENTITY_DRAW_V1') || task_draw_seed || entity_id) (compared as 32-byte big-endian numbers, ties by entity_id) that have a live node, each to its live node with the smallest node score SHA-256(ascii('TRUEOPEN_V1_ENTITY_NODE_V1') || task_draw_seed || entity_id || ascii(bech32 operator address)). The reference draw is SHA-256(ascii('TRUEOPEN_V1_REFERENCE_DRAW_V1') || task_draw_seed || uint32_be(step)), where step counts every hash of that prefix for the task from 0; each value is read as BigEndian.Uint64 of its first 8 bytes and accepted below the largest multiple of the candidate count (rejection sampling); after 64 rejections the last value is taken modulo the count. entity_id is SHA-256(ascii('TRUEOPEN_V1_ENTITY_V1') || the smallest bech32 operator address of the entity)."
+    },
+    {
+      "domain": "TRUEOPEN_V1_RECHECK_SEED_V1",
+      "framing": "H_FIELDS_V1",
+      "fields": [
+        "chain_id",
+        "task_id",
+        "trigger_height",
+        "h1",
+        "proposer1",
+        "rand1",
+        "h2",
+        "proposer2",
+        "rand2"
+      ],
+      "producer": "Task Keeper (V1 recheck)",
+      "consumers": "Task Builders, Workers and auditors recomputing which unpaid orders a recheck picks",
+      "store": "RecheckTriggerState.seed",
+      "event": "-",
+      "query": "-",
+      "contract_section": "Public wire domain TRUEOPEN_V1_RECHECK_SEED_V1",
+      "registered_in_contract": true,
+      "preimage_diverges_from_contract": false,
+      "note": "Seed of the order in which a recheck visits its candidates: the first two verified proposer VRF beacons from trigger_height + 2 on whose proposers differ, h1 < h2. Heights are uint64 big-endian, proposers canonical bech32 consensus addresses. While a single validator is bonded the second beacon repeats the first."
     },
     {
       "domain": "TRUEOPEN_V1_TASK_DRAW_SEED_V1",

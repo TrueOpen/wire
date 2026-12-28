@@ -41,6 +41,11 @@ service Msg {
   rpc RecallBootstrap(MsgRecallBootstrap) returns (MsgRecallBootstrapResponse);
   // RemoveBlacklistEntry removes one blacklist entry; signed by governance.
   rpc RemoveBlacklistEntry(MsgRemoveBlacklistEntry) returns (MsgRemoveBlacklistEntryResponse);
+  // ResumeGatewayDispatch lets a gateway dispatch again after a penalty.
+  rpc ResumeGatewayDispatch(MsgResumeGatewayDispatch) returns (MsgResumeGatewayDispatchResponse);
+  // ResolveGatewayPenalty decides pending faults; signed by governance or the review
+  // authority.
+  rpc ResolveGatewayPenalty(MsgResolveGatewayPenalty) returns (MsgResolveGatewayPenaltyResponse);
   // UpdateStakebookParams applies one governed parameter version.
   rpc UpdateStakebookParams(MsgUpdateStakebookParams) returns (MsgUpdateStakebookParamsResponse);
 }

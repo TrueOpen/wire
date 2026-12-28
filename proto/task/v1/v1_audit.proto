@@ -59,6 +59,10 @@ enum AuditTriggerKindV1 {
   // Probe order or operator forced audit; also the kind of a forced draw at a
   // height that produced no verified beacon.
   AUDIT_TRIGGER_KIND_V1_OPS_FORCE = 4;
+  // The Worker's forced audits (WorkerMustAuditState).
+  AUDIT_TRIGGER_KIND_V1_MUST_AUDIT = 5;
+  // An order that was not drawn, audited by a recheck (RecheckOrderState).
+  AUDIT_TRIGGER_KIND_V1_RECHECK = 6;
 }
 
 // AuditConclusionV1 is the final conclusion of one task's audit.
@@ -334,6 +338,9 @@ message TaskAuditMetaState {
   // The receipt came with the recording Task Builder's valid confirmation that
   // it stored the output.
   bool output_confirmed_by_gateway = 45;
+  // The order was settled as not drawn and a recheck audits it now. conclusion is
+  // unset meanwhile; the settlement does not run again.
+  bool recheck_open = 46;
 }
 
 // GatewayReceiptCountState counts, for one gateway and settlement period, the
@@ -365,6 +372,10 @@ enum GatewayLapseReasonV1 {
   GATEWAY_LAPSE_REASON_V1_SERVICE_KEY = 2;
   // Its compensation account is below builder_compensation_account_min_balance.
   GATEWAY_LAPSE_REASON_V1_COMPENSATION_BALANCE = 3;
+  // Its stake does not allow it to dispatch.
+  GATEWAY_LAPSE_REASON_V1_STAKE = 4;
+  // A penalty stopped it.
+  GATEWAY_LAPSE_REASON_V1_PENALTY = 5;
 }
 
 // GatewayLapseV1 is one span of heights in which a gateway had no standing.

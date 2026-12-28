@@ -230,6 +230,9 @@ enum DispatchRejectCodeV1 {
   // to deliver V1 audit material (ModelAuditConfigState.v1_audit_material_supported),
   // so no Worker could upload the material of a sampled task.
   DISPATCH_REJECT_CODE_V1_MODEL_V1_AUDIT_UNSUPPORTED = 46;
+  // A penalty stopped the gateway before the order. Orders from before the stop are
+  // still recorded.
+  DISPATCH_REJECT_CODE_V1_GATEWAY_STOPPED = 47;
   // The Worker has registered max_worker_claims_per_window compensation claims in
   // the last worker_claim_window_blocks. The claim may be sent again later within
   // its claim window.

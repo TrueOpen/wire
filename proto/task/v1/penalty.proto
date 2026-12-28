@@ -1,0 +1,301 @@
+syntax = "proto3";
+package task.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
+import "shared/v1/rest_encoding.proto";
+import "task/v1/dispatch.proto";
+import "task/v1/dispatch_state.proto";
+import "task/v1/fee_rule_5.proto";
+import "task/v1/infer_receipt.proto";
+import "task/v1/msg_assignment.proto";
+import "task/v1/msg_session.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// State and messages of the graded gateway penalties and of the refund of an
+// over-quota fee that a failed quota read caused. Every row stays absent while
+// the parameters that turn these rules on are zero.
+
+// EmissionRevocationState is one task whose emission is taken back when a
+// gateway fault it belongs to is executed (key task_id). The task earns emission
+// as usual until then, so nothing has to be made up when the faults are cancelled.
+// It is applied at most once, however many faults name it, and it does not need
+// the rows of the task, which can be cleaned up earlier.
+message EmissionRevocationState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Faults that name the task and were not cancelled, ascending.
+  repeated bytes fault_ids = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Set once the emission was taken back.
+  bool applied = 3;
+  // What the task was reported to the day ledger with; empty until it settles.
+  RecordedOrderFlowV1 flow = 4;
+}
+
+// RecordedOrderFlowV1 is the part of a settled task that earned emission.
+message RecordedOrderFlowV1 {
+  uint64 day = 1;
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 profile_version = 3;
+  string payer_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string gateway_address = 5 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string worker_address = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount compute_amount = 7 [(gogoproto.nullable) = false];
+  shared.v1.Amount inference_fee = 8 [(gogoproto.nullable) = false];
+  // The gateway's part; zero when its fee share went to the security fund.
+  shared.v1.Amount gateway_amount = 9 [(gogoproto.nullable) = false];
+  DispatchBasisKindV1 basis = 10;
+}
+
+// RevocationAnchorState leads from the task a fault is about to the renewals
+// that count on it (key (fault_id)). Renewals recorded after confirmation are found
+// through it. A fault is not executed before scan_done. The row goes when nothing of
+// the fault is left to do.
+message RevocationAnchorState {
+  bytes fault_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes anchor_task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes session_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string gateway_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The next order sequence to look at, and the first one that is not scanned.
+  uint64 next_sequence = 5;
+  uint64 end_sequence = 6;
+  bool scan_done = 7;
+  // The gateway has not recorded the task, and can do so up to this height; zero for
+  // a recorded task.
+  uint64 unrecorded_until_height = 8;
+  // The most the order pays its GPU node. A claim is measured by it while the task
+  // has no settlement.
+  shared.v1.Amount worker_fee_max = 9 [(gogoproto.nullable) = false];
+  // The fault was executed: its tasks lose their emission, a bounded number per
+  // block, and its claims are paid.
+  bool executed = 10;
+  // The fault was cancelled: its rows are removed, a bounded number per block.
+  bool cancelled = 11;
+  // The ticket the gateway recorded the task with, or empty. Its GPU node is paid by
+  // the task and cannot claim. The record itself is kept for a shorter time.
+  bytes recorded_ticket_hash = 12 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// GatewayFaultPayClaimState is what one GPU node asks for an accepted ticket it
+// was never paid for (key (fault_id, dispatch_ticket_hash)). It is paid from the
+// coins the penalty took, with the other claims of the penalty, and never more
+// than those together.
+message GatewayFaultPayClaimState {
+  bytes fault_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // After what the same ticket was already compensated with.
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  uint64 claimed_height = 5;
+}
+
+// DayStartHeightState is the first block of one UTC day (key day). It dates a
+// fault of a task that has no settlement.
+message DayStartHeightState {
+  uint64 day = 1;
+  uint64 height = 2;
+}
+
+// InferTimeoutPauseState counts the accepted orders a GPU node did not finish
+// (key worker_address).
+message InferTimeoutPauseState {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Ascending by height, inside infer_timeout_pause_window_blocks.
+  repeated InferTimeoutEntryV1 entries = 2 [(gogoproto.nullable) = false];
+  uint64 paused_until_height = 3;
+}
+
+// InferTimeoutEntryV1 is one accepted order without a result.
+message InferTimeoutEntryV1 {
+  uint64 height = 1;
+  string gateway_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QuotaOverchargeStatusV1 is where the refund of an over-quota fee stands.
+enum QuotaOverchargeStatusV1 {
+  // Never written.
+  QUOTA_OVERCHARGE_STATUS_V1_UNSPECIFIED = 0;
+  // The quota is asked for again while the day of the order lasts.
+  QUOTA_OVERCHARGE_STATUS_V1_RETRYING = 1;
+  // refund_amount is due and waits for the daily cap or the treasury balance.
+  QUOTA_OVERCHARGE_STATUS_V1_DUE = 2;
+  // The day ended before the quota could be read. Governance decides; there is
+  // no time limit.
+  QUOTA_OVERCHARGE_STATUS_V1_MANUAL = 3;
+  // refund_amount was paid.
+  QUOTA_OVERCHARGE_STATUS_V1_REFUNDED = 4;
+  // The payer had no channel, or its quota was used up.
+  QUOTA_OVERCHARGE_STATUS_V1_NOT_DUE = 5;
+}
+
+// QuotaOverchargeState is one task whose channel quota could not be read when it
+// was admitted (key task_id). It is refunded at most once.
+message QuotaOverchargeState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 quota_day = 3;
+  QuotaOverchargeStatusV1 status = 4;
+  // Net compute amount charged above the quota, and the most that can be
+  // refunded for it at the rates the order froze; zero until it settles.
+  shared.v1.Amount over_quota_amount = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount max_refund_amount = 6 [(gogoproto.nullable) = false];
+  shared.v1.Amount refund_amount = 7 [(gogoproto.nullable) = false];
+  uint64 next_attempt_height = 8;
+  // What was readable when the row became MANUAL, for governance to decide on.
+  // The quota rows of a day are kept for two days only. evidence_read is false
+  // when nothing could be read.
+  bool evidence_read = 9;
+  string channel_address = 10 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount channel_quota = 11 [(gogoproto.nullable) = false];
+  shared.v1.Amount channel_used = 12 [(gogoproto.nullable) = false];
+}
+
+// PenaltyHoldCountState counts the holds an account set that nobody decided in
+// time (key authority_address).
+message PenaltyHoldCountState {
+  string authority_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 expired_total = 2;
+}
+
+// PenaltyRulesGenesisState is every primary row above.
+message PenaltyRulesGenesisState {
+  repeated EmissionRevocationState emission_revocations = 1 [(gogoproto.nullable) = false];
+  repeated RevocationAnchorState revocation_anchors = 2 [(gogoproto.nullable) = false];
+  repeated GatewayFaultPayClaimState gateway_fault_pay_claims = 3 [(gogoproto.nullable) = false];
+  repeated DayStartHeightState day_start_heights = 4 [(gogoproto.nullable) = false];
+  repeated InferTimeoutPauseState infer_timeout_pauses = 5 [(gogoproto.nullable) = false];
+  repeated QuotaOverchargeState quota_overcharges = 6 [(gogoproto.nullable) = false];
+  repeated PenaltyHoldCountState penalty_hold_counts = 7 [(gogoproto.nullable) = false];
+}
+
+// MsgChallengeDispatchInputMismatch proves that a gateway signed a dispatch ticket
+// for a signed order with another input hash than the order's. The chain records no
+// such order, so the ticket is the evidence.
+message MsgChallengeDispatchInputMismatch {
+  option (cosmos.msg.v1.signer) = "challenger_address";
+  option (amino.name) = "trueopen/x/task/MsgChallengeDispatchInputMismatch";
+
+  string challenger_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  DispatchTicketV1 ticket = 2;
+  SignedOrderV2 order = 3;
+}
+
+// MsgChallengeDispatchInputMismatchResponse returns the challenge.
+message MsgChallengeDispatchInputMismatchResponse {
+  DispatchChallengeState challenge = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// MsgClaimGatewayFaultPay asks for the work of an accepted ticket that a gateway
+// fault left unpaid. It is taken until the fault is executed; a hold extends that.
+message MsgClaimGatewayFaultPay {
+  option (cosmos.msg.v1.signer) = "worker_address";
+  option (amino.name) = "trueopen/x/task/MsgClaimGatewayFaultPay";
+
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  DispatchTicketV1 ticket = 3;
+  DispatchAcceptV1 accept = 4;
+  InferReceiptV3 receipt = 5;
+}
+
+// MsgClaimGatewayFaultPayResponse returns the claim.
+message MsgClaimGatewayFaultPayResponse {
+  shared.v1.Amount amount = 1 [(gogoproto.nullable) = false];
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// QuotaRefundItemV1 is one decision on a MANUAL row. A zero amount closes it
+// without a refund.
+message QuotaRefundItemV1 {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // At most QuotaOverchargeState.max_refund_amount.
+  shared.v1.Amount amount = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgDecideQuotaRefunds decides MANUAL rows. Governance only.
+message MsgDecideQuotaRefunds {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgDecideQuotaRefunds";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // 1..256 rows.
+  repeated QuotaRefundItemV1 items = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgDecideQuotaRefundsResponse reports how many rows changed.
+message MsgDecideQuotaRefundsResponse {
+  uint32 decided = 1;
+}
+
+// QueryQuotaOverchargeRequest names one task.
+message QueryQuotaOverchargeRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryQuotaOverchargeResponse returns the row of the task.
+message QueryQuotaOverchargeResponse {
+  QuotaOverchargeState overcharge = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryPenaltyHoldCountRequest names an account that can hold penalties.
+message QueryPenaltyHoldCountRequest {
+  string authority_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryPenaltyHoldCountResponse has a zero count for an account without a row.
+message QueryPenaltyHoldCountResponse {
+  PenaltyHoldCountState count = 1 [(gogoproto.nullable) = false];
+}
+
+// EventPenaltyHoldExpired is emitted when nobody decided on a held penalty in
+// time and it was withdrawn.
+message EventPenaltyHoldExpired {
+  // A Worker's pending effect, or zero.
+  uint64 effect_id = 1;
+  // A gateway's pending fault, or empty.
+  bytes fault_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string held_by_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // A Verifier's pending penalty, or zero.
+  uint64 verifier_penalty_id = 5;
+}
+
+// EventPenaltyLockReleased is emitted when a penalty that could not be executed
+// stops holding the whole bond.
+message EventPenaltyLockReleased {
+  uint64 effect_id = 1;
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // What stays locked; zero once the penalty waits for governance.
+  shared.v1.Amount locked_amount = 3 [(gogoproto.nullable) = false];
+  // A Verifier's pending penalty; effect_id is then zero.
+  uint64 verifier_penalty_id = 4;
+}
+
+// EventInferTimeoutPaused is emitted when unfinished orders stop new ones for a
+// GPU node. timeouts are the orders that were counted.
+message EventInferTimeoutPaused {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 2;
+  uint64 paused_until_height = 3;
+  repeated InferTimeoutEntryV1 timeouts = 4 [(gogoproto.nullable) = false];
+}
+
+// EventQuotaOvercharge is emitted on every change of a QuotaOverchargeState.
+message EventQuotaOvercharge {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string payer_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  QuotaOverchargeStatusV1 status = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+}

@@ -395,6 +395,30 @@ the Task Builder and the Workers derive the same answer at any time:
 `walk_rule` is framed in the signing projection after
 `service_authorization_nonce`, and only when it is set. An encoded zero is rejected.
 
+### Graded gateway penalties
+
+A proven draw deviation, double dispatch or input mismatch leads to a penalty when the
+height of its kind in `StakebookParamsV1` (30, 29, 31) is set and the order's signed
+`earliest_submit_height` is at or above it. Otherwise the earlier rule applies.
+
+- Outside genesis a height is set, or moved, to at least 28800 blocks ahead of the
+  current one. It can be cleared at any time, with immediate effect; faults that are
+  already pending stay until they are cancelled one by one. The draw height is not below
+  `full_walk_height`, and zero while that is.
+- Once proven, the gateway dispatches nothing. After `gateway_fault_delay_blocks` the
+  fault is executed, unless governance or the review authority cancelled or held it.
+- Several pending faults make one penalty. The stake is taken once, when the first
+  fault that is neither cancelled nor held falls due. Each fault takes back the
+  emission of its own order, and of the renewals that count on it, when it falls due.
+- The coins taken first pay the GPU nodes that claimed unpaid work, in proportion when
+  they do not suffice, and the rest goes to the security fund. This waits until every
+  fault of the penalty was executed or cancelled. Payments never exceed the coins taken.
+- After the first penalty the operator resumes with `MsgResumeGatewayDispatch`, not
+  before the end of the epoch that contains the height ten blocks after the proof. Only
+  an order with an `earliest_submit_height` above the resumed height plus one can lead to
+  the next penalty, which takes the rest and is final.
+- Pending faults have no limit in number.
+
 `ProtocolRotationWindowHardLimitsV1` freezes record/claim/rebuttal/challenge/
 response maxima at 600/7200/1800/7200/1800 blocks. The complete proof interval
 is 9601 blocks. At a nominal 0.5-second block these allow five-minute recording,
