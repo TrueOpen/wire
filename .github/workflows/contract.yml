@@ -70,7 +70,10 @@ jobs:
 
       - name: Verify parameter fixtures cover every params field
         working-directory: tools
-        run: go run ./verify-params-fixture -image ../build/image.json -fixture ../testdata/v1/shared/params_v1.json
+        run: >-
+          go run ./verify-params-fixture -image ../build/image.json
+          -fixture ../testdata/v1/shared/params_v1.json
+          -fixture ../testdata/v1/task/params_groups_v1.json
 
       - name: Verify language-neutral fixtures
         working-directory: tools

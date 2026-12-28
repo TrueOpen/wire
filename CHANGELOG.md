@@ -6,14 +6,71 @@
 
 - New package `issuance.v1`: `MsgBurn` for any holder, and the state of a module that
   mints and burns the business denom: limits, totals, a pause, one `MintRecord` per
-  deposit and one `BurnRecord` per burn. Queries by deposit reference, burn sequence, withdrawal reference,
-  burner and UTC day. There is no message to mint: the members of a custody account do
-  it.
+  deposit and one `BurnRecord` per burn. Queries by deposit reference, burn sequence,
+  withdrawal reference, burner and UTC day. There is no message to mint: the members of
+  a custody account do it.
 - `CustodyActionKind` 16-19: `MINT`, `REMINT`, `RESUME_ISSUANCE` and
   `SET_ISSUANCE_PARAMS`, with a proposal message each, and the variants of
   `TRUEOPEN_CUSTODY_ACTION_V1` for them. `MsgCustodyPauseIssuance` is no proposal: one
   member stops the mints.
 - `release/packages.json` withholds the package until a test network has run it.
+
+### Refused receipts of a Worker are recorded (`task.v1`)
+
+- `VerificationParamsV1.max_refused_receipt_records_per_period` (251): how many valid
+  receipts of one Worker and settlement period, not taken from the Worker itself, are
+  recorded, so that the inference deadline is not counted as missed. Zero, the value
+  of every existing body, records none and leaves the params hash unchanged.
+- `WorkerRefusedReceiptCountState`, `GenesisState.worker_refused_receipt_counts` (128)
+  and `refused_receipt_task_ids` (129), the query `WorkerRefusedReceipts`, and the
+  events `EventWorkerReceiptRefused` and `EventWorkerRefusedReceiptExpired`.
+- Two vectors in `testdata/v1/task/params_groups_v1.json` set the field.
+
+### Every params field is in a vector
+
+- `verify-params-fixture` takes both parameter fixtures at once and fails for a field
+  of a params message that is in no vector.
+- `task/params_groups_v1.json`: `verification_groups_recheck`, fields 209-244 without
+  232-237 and 246-249.
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists every optional group of
+  `VerificationParamsV1`, their order and the number that leads each. No encoding and
+  no hash changes.
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): the contract text says that
+  from this height on a record past its deadline is `RECORD_LATE` and leaves no
+  winner-ineligible marker of any reason.
+
+### Vectors of the optional verification parameters (`task.v1`)
+
+- `testdata/v1/task/params_groups_v1.json`: bodies at schema version 3 without the
+  optional groups of `VerificationParamsV1`, with fields 246-249 alone, with every
+  group but 209-244, and with all of them.
+- `verify-params-fixture` knows every such group, the uint32 that leads it and its
+  place in the frame, and checks both fixtures. No schema and no existing vector
+  changes.
+
+### Faults of being late are recorded only (`task.v1`)
+
+- `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
+  without a result, a ticket both accepted and rejected, and a missed Verifier seat
+  without taking or stopping anything. `material_pause_blocks`, `_window_blocks` and
+  `_max_blocks` stop new orders for a short time after late or missing audit
+  material. `MaterialPauseState` and `EventMaterialPaused` go with them.
+- All four are zero by default, which keeps the earlier rules and every published
+  params hash.
+
+### Limits of the dispatch compensation (`task.v1`)
+
+- `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
+  record refused because of its winner's own unbonding leaves a winner-ineligible
+  marker, and its ticket carries no dispatch compensation.
+- `DispatchParamsV1.worker_claim_window_blocks` (34) and
+  `max_worker_claims_per_window` (35): how many compensation claims one Worker
+  registers in a number of blocks. `DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT`
+  (48) refuses a claim above it, which may be sent again later.
+- Zero keeps the earlier rules. The three fields are framed together in the params
+  hash, only when at least one of them is set, so no existing params hash changes.
+  `verify-params-fixture` checks that no two choices of the optional fields of a
+  params message have the same frame shape.
 
 ### Unpaid orders are audited after an audit without material (`task.v1`)
 
@@ -32,7 +89,6 @@
 - `VerificationParamsV1.recheck_unseated_reference_reports` (244),
   `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
   whose panel has no seat can start a recheck from reference reports.
-
 
 ### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
 

@@ -515,7 +515,7 @@ message VerificationParamsV1 {
   uint64 receipt_pending_blocks = 238;
 
   // V1 protocol: what follows when the audit material of a drawn order cannot be
-  // had. Fields 209, 211, 212, 213 and 240-243 are framed in the params hash only
+  // had. Fields 209, 211, 212, 213 and 240-244 are framed in the params hash only
   // when at least one of them is set, and frozen per task. They need
   // material_lock_rule 1, and must_audit_orders and recheck_unpaid_orders are set
   // together. recheck_unpaid_orders excludes immediate settlement.
@@ -547,6 +547,35 @@ message VerificationParamsV1 {
   // unavailable start a recheck. Such a recheck never counts towards
   // must_audit_orders. 0: none does; otherwise at least 3.
   uint32 recheck_unseated_reference_reports = 244;
+  // Faults of being late. Fields 246-249 are framed in the params hash as one group
+  // that the uint32 246 leads, only when at least one of them is set. The group comes
+  // last, after the one of fields 209, 211-213 and 240-244. Frozen per task.
+  // 0: as before. 1: an accepted order without a result, a ticket both accepted
+  // and rejected, and a Verifier seat that was missed are only recorded. They take
+  // nothing from the bond, stop nobody and change neither the fault counters nor
+  // the dispatch weight. It needs late_unsubmitted_rule 1 with every consequence
+  // zero. The bits 2 and 4 of objective_fault_ladder_kinds and fields 233-235 have to
+  // be 0 with it: they charge or stop for the same faults. It cannot be set back
+  // to 0.
+  uint32 timeout_fault_rule = 246;
+  // Under rule 1: how long a Worker gets no new orders after audit material that
+  // came late or not at all. A further one within material_pause_window_blocks
+  // of the end of a stop doubles the next stop, up to material_pause_max_blocks.
+  // 247-249 are all zero (no stop) or all positive.
+  uint64 material_pause_blocks = 247;
+  uint64 material_pause_window_blocks = 248;
+  uint64 material_pause_max_blocks = 249;
+
+  // Receipts of one Worker and settlement period that are refused and recorded.
+  // A valid receipt that the chain does not take from the Worker itself, because
+  // max_unattested_slow_receipts_per_period is used up or because it names an image
+  // or video file, is refused and recorded while receipt_worker_window_blocks is 0.
+  // When nobody submits it by the inference deadline, the user is refunded and the
+  // Worker is neither paid nor faulted. A receipt above this number is refused and
+  // not recorded: the deadline then counts as missed. Framed in the params hash
+  // after every other optional group, led by the uint32 251, only when it is set;
+  // frozen per task. 0: nothing is recorded, as before. At most 1000.
+  uint32 max_refused_receipt_records_per_period = 251;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
@@ -776,6 +805,24 @@ message DispatchParamsV1 {
   // rows are only appended, with notice; see docs/PHASE1_CONTRACT.md. The list is
   // framed in the params hash only when it is not empty.
   repeated InputAttestationRowV1 input_attestation_schedule = 32;
+
+  // From this height on, a record that the chain refuses because its winner is
+  // unbonding, or would meet the bond rules but for the bond it is unbonding,
+  // leaves a DispatchWinnerIneligibleState with reason UNBONDING, and the ticket
+  // carries no dispatch compensation. It is no fault of the Worker. From the same
+  // height on, a record past its deadline leaves no such state of any reason and no
+  // fault, whatever the winner's bond is by then: it is RECORD_LATE. The chain
+  // compares it with the height of the record transaction and reads the current
+  // value, never the one a Session froze. Zero: never. Fields 33-35 are framed
+  // together in the params hash, only when at least one of them is set.
+  uint64 unbonding_claim_exclusion_height = 33;
+  // One Worker may register at most max_worker_claims_per_window compensation
+  // claims in any worker_claim_window_blocks consecutive blocks. A claim above it
+  // is refused with COMPENSATION_CLAIM_LIMIT, changes nothing and may be sent
+  // again within its claim window. Both are zero (no limit) or both positive; the
+  // chain reads the current values.
+  uint64 worker_claim_window_blocks = 34;
+  uint32 max_worker_claims_per_window = 35;
 }
 
 // InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.

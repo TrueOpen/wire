@@ -168,6 +168,10 @@ message GenesisState {
   repeated GatewayReceiptCountState gateway_receipt_counts = 126 [(gogoproto.nullable) = false];
   // Unset on a chain that never held an order for a recheck.
   RecheckGenesisState recheck = 127;
+  // Counts by (worker, period), kept as long as the period's other counters, and
+  // the open tasks whose Worker's receipt was refused and recorded, ascending.
+  repeated WorkerRefusedReceiptCountState worker_refused_receipt_counts = 128 [(gogoproto.nullable) = false];
+  repeated bytes refused_receipt_task_ids = 129 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero
