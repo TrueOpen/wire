@@ -206,28 +206,27 @@ func TestTaggedGroupsAreListedInFramingOrder(t *testing.T) {
 	}
 }
 
-// A field that no vector lists and no table declares fails, and so does a table
-// entry for a field that does not exist or is declared twice.
-func TestCoverageNamesUndeclaredFields(t *testing.T) {
+// A field that no vector lists fails, and so does a group that names a field that
+// does not exist or that is in another group.
+func TestCoverageNamesMissingFields(t *testing.T) {
 	const typeName = ".task.v1.BatchParamsV1"
-	whenSet, without := framedWhenSet, framedWithoutVector
-	t.Cleanup(func() { framedWhenSet, framedWithoutVector = whenSet, without })
+	published := framedWhenSet
+	t.Cleanup(func() { framedWhenSet = published })
 	index := paramsIndex(typeName, map[int]string{1: "TYPE_UINT64", 5: "TYPE_UINT64", 6: "TYPE_UINT64"})
 	for name, tc := range map[string]struct {
-		groups  []optionalGroup
-		without [][2]int
-		want    string
+		listed map[int]bool
+		groups []optionalGroup
+		want   string
 	}{
-		"all declared":   {[]optionalGroup{{numbers: [][2]int{{6, 6}}}}, [][2]int{{5, 5}}, ""},
-		"undeclared":     {nil, [][2]int{{5, 5}}, "field 6 (field_6) is in no vector"},
-		"declared twice": {[]optionalGroup{{numbers: [][2]int{{6, 6}}}}, [][2]int{{5, 6}}, "declared more than once"},
-		"unknown field":  {[]optionalGroup{{numbers: [][2]int{{6, 7}}}}, [][2]int{{5, 5}}, "declared field 7 does not exist"},
+		"complete":      {map[int]bool{1: true, 5: true, 6: true}, []optionalGroup{{numbers: [][2]int{{5, 6}}}}, ""},
+		"not listed":    {map[int]bool{1: true, 5: true}, []optionalGroup{{numbers: [][2]int{{5, 6}}}}, "field 6 (field_6) is in no vector"},
+		"in two groups": {map[int]bool{1: true, 5: true, 6: true}, []optionalGroup{{numbers: [][2]int{{5, 6}}}, {numbers: [][2]int{{6, 6}}}}, "field 6 is in more than one"},
+		"unknown field": {map[int]bool{1: true, 5: true, 6: true}, []optionalGroup{{numbers: [][2]int{{6, 7}}}}, "names a field that does not exist"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			framedWhenSet = map[string][]optionalGroup{typeName: tc.groups}
-			framedWithoutVector = map[string][][2]int{typeName: tc.without}
 			var problems []string
-			checkCoverage(index, coverage{typeName: {1: true}}, &problems)
+			checkCoverage(index, coverage{typeName: tc.listed}, &problems)
 			if tc.want == "" && len(problems) != 0 || tc.want != "" && (len(problems) != 1 || !strings.Contains(problems[0], tc.want)) {
 				t.Errorf("problems %v, want %q", problems, tc.want)
 			}

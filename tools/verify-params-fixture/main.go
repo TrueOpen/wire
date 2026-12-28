@@ -100,21 +100,11 @@ var framedWhenSet = map[string][]optionalGroup{
 		{numbers: [][2]int{{230, 231}}, tag: 230},
 		{numbers: [][2]int{{232, 237}}, tag: 232},
 		{numbers: [][2]int{{238, 238}}, tag: 238},
-		{numbers: [][2]int{{209, 209}, {211, 213}, {240, 243}}, tag: 209},
-		{numbers: [][2]int{{244, 244}}, tag: 244},
+		{numbers: [][2]int{{209, 209}, {211, 213}, {240, 244}}, tag: 209},
+		{numbers: [][2]int{{246, 249}}, tag: 246},
 	},
 	".task.v1.TaskFeeParamsV1":  {{numbers: [][2]int{{16, 16}}}},
 	".hub.v1.EconomicsParamsV1": {{numbers: [][2]int{{7, 7}}}},
-}
-
-// framedWithoutVector lists the fields that a body always frames from some version
-// on, while no published vector has that version. Every other field is listed by a
-// vector or belongs to an optional group; checkCoverage fails for a field that is
-// none of the three, so a new field cannot be left out unnoticed.
-var framedWithoutVector = map[string][][2]int{
-	".task.v1.VerificationParamsV1": {{44, 107}, {126, 127}, {150, 152}, {170, 171}, {190, 192}},
-	".task.v1.TaskCleanupParamsV1":  {{8, 12}},
-	".task.v1.BatchParamsV1":        {{5, 6}},
 }
 
 // groupTagName is the name a fixture gives the tag of an optional group.
@@ -215,64 +205,47 @@ func verify(imagePath, fixturePath string) (int, error) {
 // they list.
 type coverage map[string]map[int]bool
 
-// checkCoverage requires that every field of every message the vectors reach is
-// listed by a vector, belongs to an optional group, or is declared in
-// framedWithoutVector. The tables name only fields that exist, each of them once.
+// checkCoverage requires that a vector lists every field of every message the
+// vectors reach. A field framed only from some version on, or only when set, is
+// otherwise compared with nothing: it could be left out of framedWhenSet, and of
+// the check of the optional groups, unnoticed. The groups name only fields that
+// exist, each of them once.
 func checkCoverage(index *protoimage.Index, covered coverage, problems *[]string) {
 	for typeName, listed := range covered {
 		message, ok := index.Message(typeName)
 		if !ok {
 			continue
 		}
-		name := strings.TrimPrefix(typeName, ".")
 		for _, field := range message.Field {
-			declared := 0
-			for _, group := range framedWhenSet[typeName] {
-				if group.contains(field.Number) {
-					declared++
-				}
-			}
-			if inRanges(framedWithoutVector[typeName], field.Number) {
-				declared++
-			}
-			switch {
-			case declared > 1:
-				*problems = append(*problems, fmt.Sprintf("%s: field %d (%s) is declared more than once", name, field.Number, field.Name))
-			case declared == 0 && !listed[field.Number]:
-				*problems = append(*problems, fmt.Sprintf("%s: field %d (%s) is in no vector; add it to framedWhenSet if it is framed only when set, or to framedWithoutVector", name, field.Number, field.Name))
+			if !listed[field.Number] {
+				*problems = append(*problems, fmt.Sprintf("%s: field %d (%s) is in no vector", strings.TrimPrefix(typeName, "."), field.Number, field.Name))
 			}
 		}
 	}
-	for _, typeName := range declaredMessages() {
+	for typeName, groups := range framedWhenSet {
 		message, ok := index.Message(typeName)
-		if !ok || covered[typeName] == nil {
-			*problems = append(*problems, fmt.Sprintf("%s: declared, but no vector reaches it", strings.TrimPrefix(typeName, ".")))
-			continue
+		if !ok {
+			continue // checkOptionalFrames reports it
 		}
-		ranges := slices.Clone(framedWithoutVector[typeName])
-		for _, group := range framedWhenSet[typeName] {
-			ranges = append(ranges, group.numbers...)
-		}
-		for _, r := range ranges {
-			for _, end := range r {
-				if !slices.ContainsFunc(message.Field, func(field protoimage.Field) bool { return field.Number == end }) {
-					*problems = append(*problems, fmt.Sprintf("%s: declared field %d does not exist", strings.TrimPrefix(typeName, "."), end))
+		grouped := map[int]int{}
+		for _, group := range groups {
+			for _, r := range group.numbers {
+				for _, field := range message.Field {
+					if field.Number >= r[0] && field.Number <= r[1] {
+						grouped[field.Number]++
+					}
+				}
+				if grouped[r[0]] == 0 || grouped[r[1]] == 0 {
+					*problems = append(*problems, fmt.Sprintf("%s: optional group %v names a field that does not exist", strings.TrimPrefix(typeName, "."), r))
 				}
 			}
 		}
+		for number, times := range grouped {
+			if times > 1 {
+				*problems = append(*problems, fmt.Sprintf("%s: field %d is in more than one optional group", strings.TrimPrefix(typeName, "."), number))
+			}
+		}
 	}
-}
-
-func declaredMessages() []string {
-	var names []string
-	for name := range framedWhenSet {
-		names = append(names, name)
-	}
-	for name := range framedWithoutVector {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return slices.Compact(names)
 }
 
 // framedValue is what is known of one value in a frame without the parameters: its
@@ -291,7 +264,7 @@ func (v framedValue) mayEqual(other framedValue) bool {
 // message can give frames with the same bytes. A frame carries lengths and values
 // but, apart from the tags, no field numbers, so two different bodies could
 // otherwise have the same params hash. The groups come from framedWhenSet, which
-// checkCoverage keeps complete: a new optional field is covered by itself.
+// the vectors keep complete.
 func checkOptionalFrames(index *protoimage.Index, typeName string, problems *[]string) {
 	message, ok := index.Message(typeName)
 	if !ok {

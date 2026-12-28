@@ -4,12 +4,25 @@
 
 ### Optional fields of the params hash
 
-- `verify-params-fixture` knows every group of `VerificationParamsV1` fields that is
-  framed only when set, and checks that no two choices of the groups of a message can
-  have the same frame. A params field that no vector lists and that is not declared
+- `testdata/v1/shared/params_v1.json` publishes the first Task parameter bodies with
+  `schema_version` 3: `task_params_v1_schema_3`, `task_params_v1_recheck` and
+  `task_params_v1_all_groups`. Between them they set every optional group of
+  `VerificationParamsV1`.
+- `verify-params-fixture` knows these groups and checks that no two choices of the
+  groups of a message can have the same frame. A params field that no vector lists
   fails the check.
-- The note of `TRUEOPEN_TASK_PARAMS_V1` lists these groups, their order and the field
+- The note of `TRUEOPEN_TASK_PARAMS_V1` lists the groups, their order and the field
   number framed ahead of them. No encoding and no hash changes.
+
+### Faults of being late are recorded only (`task.v1`)
+
+- `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
+  without a result, a ticket both accepted and rejected, and a missed Verifier seat
+  without taking or stopping anything. `material_pause_blocks`, `_window_blocks` and
+  `_max_blocks` stop new orders for a short time after late or missing audit
+  material. `MaterialPauseState` and `EventMaterialPaused` go with them.
+- All four are zero by default, which keeps the earlier rules and every published
+  params hash.
 
 ### Limits of the dispatch compensation (`task.v1`)
 
@@ -42,7 +55,6 @@
 - `VerificationParamsV1.recheck_unseated_reference_reports` (244),
   `RECHECK_REASON_V1_REFERENCE_REPORTS` (3) and `EventRecheckNotStarted`: an order
   whose panel has no seat can start a recheck from reference reports.
-
 
 ### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
 
