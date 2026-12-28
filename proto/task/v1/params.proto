@@ -809,7 +809,9 @@ message DispatchParamsV1 {
   // From this height on, a record that the chain refuses because its winner is
   // unbonding, or would meet the bond rules but for the bond it is unbonding,
   // leaves a DispatchWinnerIneligibleState with reason UNBONDING, and the ticket
-  // carries no dispatch compensation. It is no fault of the Worker. The chain
+  // carries no dispatch compensation. It is no fault of the Worker. From the same
+  // height on, a record past its deadline leaves no such state of any reason and no
+  // fault, whatever the winner's bond is by then: it is RECORD_LATE. The chain
   // compares it with the height of the record transaction and reads the current
   // value, never the one a Session froze. Zero: never. Fields 33-35 are framed
   // together in the params hash, only when at least one of them is set.
