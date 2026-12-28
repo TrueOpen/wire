@@ -129,6 +129,8 @@ message UnreportedOrderState {
   repeated UnreportedCheckerFeeV1 checker_fees = 4 [(gogoproto.nullable) = false];
   uint64 next_attempt_height = 5;
   uint32 failed_attempts = 6;
+  // Block time of the first attempt, in Unix seconds. The attempts end some time after it.
+  uint64 first_failed_time = 7;
 }
 
 // UnreportedCheckerFeeV1 is what one Checker was paid.
