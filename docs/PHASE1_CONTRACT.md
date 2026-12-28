@@ -260,9 +260,11 @@ above the first height because of its winner's own unbonding leaves a winner-ine
 marker with reason UNBONDING. That is: the winner has a pause for an outstanding
 unbonding, or its bond is below the tier floor or the order value multiple and would
 meet it together with the amount it is unbonding. That marker is not a fault. From
-the same height on, a record past its deadline is refused with RECORD_LATE whatever the
-winner's bond is by then: it leaves no marker of any reason and no fault, and the ticket
-keeps its claim. The pair limits how many claims one Worker
+the same height on, a record past its deadline leaves no marker of any reason and no
+fault, and the ticket keeps its claim. Where such a record would have left a marker, it
+is refused with RECORD_LATE. Any other refusal that comes before the check of the
+deadline keeps its own code, also for a record past its deadline: for example
+WINNER_NOT_ELIGIBLE for a winner without an active service key. The pair limits how many claims one Worker
 registers in any run of consecutive blocks of that length, whatever became of them,
 except one whose row was replaced; a claim above the limit is refused with
 COMPENSATION_CLAIM_LIMIT, is not consumed and may be sent again within its claim window.
@@ -574,6 +576,7 @@ clip the previous retirement height to min(activation, revoked_height), then
 clear current revoked_height. Only explicit revoke writes that optional field;
 terminal-state revocation alone does not invent a height. Query and Genesis
 preserve its presence, and a present value requires current REVOKED status.
+Activation also records in previous_key_revoked how the saved generation ended.
 
 Ticket-related proofs compare max(order earliest_submit_height, signed ticket
 bound_change_height) with that key cutoff. Roots instead compare their own
