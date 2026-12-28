@@ -327,8 +327,9 @@ message DayModelPoolWeight {
 }
 
 // NodeDayBond is the largest bond a node had on a day (key (day, worker_address)): in
-// any read of the pool, bootstrap funds included, or its own when a check fee of it was
-// recorded.
+// any read of the pool, bootstrap funds included, or when a check fee of it was recorded:
+// then its own bond, what it is unbonding and cannot withdraw yet, and its bootstrap
+// funds.
 message NodeDayBond {
   uint64 day = 1;
   string worker_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
