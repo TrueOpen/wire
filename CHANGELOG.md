@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Faults of being late are recorded only (`task.v1`)
+
+- `VerificationParamsV1` 246-249: `timeout_fault_rule` 1 records an accepted order
+  without a result, a ticket both accepted and rejected, and a missed Verifier seat
+  without taking or stopping anything. `material_pause_blocks`, `_window_blocks` and
+  `_max_blocks` stop new orders for a short time after late or missing audit
+  material. `MaterialPauseState` and `EventMaterialPaused` go with them.
+- All four are zero by default, which keeps the earlier rules and every published
+  params hash.
+
 ### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
 
 - `VerificationParamsV1` 232-237: further objective faults can go on the Worker's
