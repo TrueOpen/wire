@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Graded penalties and quota refunds (`task.v1`, `stakebook.v1`, `emission.v1`, `hub.v1`)
+
+- `VerificationParamsV1` 232-237: further objective faults can go on the Worker's
+  cheat ladder, unfinished accepted orders can pause a GPU node, and a penalty that
+  nobody decides on holds a withdrawal for a limited time only. `PendingCheatEffectState`
+  26-34, `CheatHistoryEntryV1.kind` (4), three `PendingCheatEffectKindV1` values and
+  the `EXTEND` action go with them. `PenaltyHoldCount` counts the holds of an account
+  that ran out undecided. A Verifier's pending penalty follows the same limits
+  (`V1VerifierPendingPenaltyState` 11-17). `EventInferTimeoutPaused` lists the
+  orders behind a pause, each with its gateway.
+- `StakebookParamsV1` 28-36: a validator slash can be limited to its own stake, and a
+  proven gateway fault can lead to a penalty, from a height per kind of fault. New
+  `GatewayPenaltyState`, `GatewayPendingFault`, `MsgResumeGatewayDispatch`,
+  `MsgResolveGatewayPenalty` and the `GatewayPendingFaults` query.
+- `DISPATCH_REJECT_CODE_V1_GATEWAY_STOPPED` (47): the record of an order from after a
+  penalty stopped the gateway. `dispatch.ChallengeID` takes challenge kind 6.
+- `task/v1/penalty.proto`: `MsgChallengeDispatchInputMismatch` (challenge kind 6),
+  `MsgClaimGatewayFaultPay`, and the state that takes the emission of an order back.
+- `TaskFeeParamsV1.quota_retry_interval_blocks` (16),
+  `EconomicsParamsV1.overcharge_refund_daily_cap` (7), `QuotaOverchargeState` and
+  `MsgDecideQuotaRefunds`: a fee charged above a channel quota that could not be read
+  is refunded from the treasury.
+- `DispatchCompensationClaimState.accept_height` (19) keeps the height the Worker
+  signed in its acceptance.
+- `DayClawback` (`emission.v1`) bounds what is taken back from one address per day.
+  `EmissionParamsV1.minted_day_clawback_from_day` (31) is the first day it applies to.
+- `GatewayLapseReasonV1` 4 and 5: stake and penalty.
+- Every new parameter is zero by default, which keeps the earlier rules and every
+  published params hash.
+
 ### Emergency upgrade (`timelock.v1`, `custody.v1`)
 
 - `timelock/v1/emergency.proto`: the foundation's account proposes the name and the

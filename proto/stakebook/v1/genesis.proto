@@ -48,4 +48,7 @@ message GenesisState {
   // stake_voting_activation_total. 0 while it is lower and once stake_voting_active is
   // true.
   uint64 stake_voting_since_time = 27;
+  // Ascending by gateway, and by gateway and fault.
+  repeated GatewayPenaltyState gateway_penalties = 28 [(gogoproto.nullable) = false];
+  repeated GatewayPendingFault gateway_pending_faults = 29 [(gogoproto.nullable) = false];
 }

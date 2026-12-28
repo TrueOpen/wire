@@ -484,6 +484,29 @@ message VerificationParamsV1 {
   // receipt after the Task Builders' window, or recorded the order itself.
   // 0: to the recording Task Builder, as before. 1: to the security fund.
   uint32 unsubmitted_gateway_share_rule = 231;
+
+  // Penalties and pending withdrawals. Fields 232-237 are framed in the params
+  // hash only when at least one of them is set.
+  // Objective faults that go on the Worker's cheat ladder with its confirmed
+  // cheats, as bits: 1 two signed outputs of one task, 2 a ticket both accepted
+  // and rejected, 4 an accepted order without a result. A fault whose bit is not
+  // set keeps its earlier rule. Bit 4 is rejected until gateways prove what they
+  // delivered.
+  uint32 objective_fault_ladder_kinds = 232;
+  // Accepted orders without a result, from at least two gateways, that a GPU node
+  // may have within the window before it is paused. 233-235 are all zero (no
+  // pause) or 234 and 235 are positive.
+  uint32 infer_timeout_pause_free = 233;
+  uint64 infer_timeout_pause_window_blocks = 234;
+  uint64 infer_timeout_pause_blocks = 235;
+  // Longest time a penalty that nobody decides on holds a withdrawal. A manual
+  // hold then ends with the penalty withdrawn; one that a brake froze or that
+  // failed to execute then holds only its own amount. 0: no limit, and the slash
+  // is computed at execution as before.
+  uint64 withdraw_hold_max_blocks = 236;
+  // Longest time a penalty of the whole bond holds it. Positive exactly when 236 is.
+  uint64 penalty_lock_max_blocks = 237;
+
   // A receipt the Worker submitted after the Task Builders' window waits this
   // many blocks for the recording Task Builder's check; without one the user is
   // refunded and nothing is audited (ReceiptConfirmationV1). Framed in the
@@ -628,6 +651,10 @@ message TaskFeeParamsV1 {
   // basis points of the worker's own bond. Bootstrap funds do not count. A task
   // above the limit goes to the batch.
   uint32 immediate_exposure_bps = 15;
+  // Blocks between two attempts to read a channel quota that could not be read
+  // when an order was admitted, on the day of the order. 0: no further attempt
+  // and no refund. Framed in the params hash only when set.
+  uint64 quota_retry_interval_blocks = 16;
 }
 
 // ChallengeParamsV1 bounds the single optional funded verification round.

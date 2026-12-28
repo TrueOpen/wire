@@ -18,6 +18,7 @@ import "task/v1/fee_rule_5.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/open_verify.proto";
 import "task/v1/params.proto";
+import "task/v1/penalty.proto";
 import "task/v1/result.proto";
 import "task/v1/session.proto";
 import "task/v1/settlement.proto";
@@ -157,6 +158,10 @@ message GenesisState {
   FeeRule5GenesisState fee_rule_5 = 121;
   // Empty unless worker_record_window_blocks was ever set.
   repeated GatewayStandingState gateway_standings = 122 [(gogoproto.nullable) = false];
+  // Graded gateway penalties and quota refunds. Unset on a chain that never used
+  // them.
+  PenaltyRulesGenesisState penalty_rules = 123;
+
   // Receipt counts by (builder_address, period), kept as long as the period's
   // other counters.
   repeated GatewayReceiptCountState gateway_receipt_counts = 126 [(gogoproto.nullable) = false];

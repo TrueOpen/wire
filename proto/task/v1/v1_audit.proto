@@ -365,6 +365,10 @@ enum GatewayLapseReasonV1 {
   GATEWAY_LAPSE_REASON_V1_SERVICE_KEY = 2;
   // Its compensation account is below builder_compensation_account_min_balance.
   GATEWAY_LAPSE_REASON_V1_COMPENSATION_BALANCE = 3;
+  // Its stake does not allow it to dispatch.
+  GATEWAY_LAPSE_REASON_V1_STAKE = 4;
+  // A penalty stopped it.
+  GATEWAY_LAPSE_REASON_V1_PENALTY = 5;
 }
 
 // GatewayLapseV1 is one span of heights in which a gateway had no standing.
