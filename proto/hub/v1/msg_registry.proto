@@ -57,7 +57,8 @@ message MsgSetProfileStatusResponse {
 message RegisterServiceV1 {
   bytes service_pubkey = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   bytes service_key_proof = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
-  // Positive, or zero when the Hub's stakeless_admission is true.
+  // Positive, or zero when the Hub's stakeless_admission is true or its waived_bond
+  // is positive.
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
 }
 

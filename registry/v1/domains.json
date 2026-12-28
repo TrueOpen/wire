@@ -1730,7 +1730,7 @@
       "event": "110 hub_params_updated field 3",
       "query": "hub.v1.Query/Params",
       "contract_section": "Public wire domain TRUEOPEN_HUB_PARAMS_V2",
-      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment. EconomicsParamsV1 field 7 is framed only when it is set.",
+      "note": "Canonical HubParamsV2 recurses by ascending field number over all 16 required sub-messages; protobuf marshal, skipping unknown fields and omitting default-valued fields are all forbidden. The V2 suffix tracks HubParamsV2.schema_version = 2; no V1 alias is accepted. A body with schema_version 4 or higher also frames fields 18 (economics) and 19 (max_end_block_step_failure_seconds); a body below 4 omits it and keeps its published commitment. EconomicsParamsV1 field 7 is framed only when it is set, and so is field 21 (no_bond), last.",
       "registration_review": "https://github.com/TrueOpen/wire/pull/14",
       "supersedes": {
         "domain": "TRUEOPEN_HUB_PARAMS_V1",
@@ -2568,6 +2568,12 @@
       ],
       "discriminator": "rpc_method_digest",
       "variants": [
+        {
+          "key": "/hub.v1.Query/AdmissionChecks",
+          "fields": [
+            "status"
+          ]
+        },
         {
           "key": "/hub.v1.Query/Builders",
           "note": "Discovery RPCs take only page, so the selector binds chain_id and the RPC digest without a placeholder input."

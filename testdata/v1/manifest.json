@@ -118,15 +118,15 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 505158,
-      "sha256": "a7e69c9aaaf9aea074ce5eb9e0c7fe454765668a09d706278e8decdd6648d22f"
+      "bytes": 553969,
+      "sha256": "60934bafcde6922fda47d80b403c558b0af92391a3de821d896e3df88ae6e4a5"
     },
     {
       "path": "shared/query_page_v1.json",
       "origin": "wire",
       "contract_section": "Height-pinned pagination scope for every active Hub, Shield, and Task Query RPC",
-      "bytes": 64745,
-      "sha256": "2d8aa5ca80fe92a36dfb2e7e81e613b2a5aff995d4390c38fb28514eef7f7f93"
+      "bytes": 68179,
+      "sha256": "0758bbfe55a0380daecf572d9aa1a91a369fd03d564cdd1c7c50e603d48349ca"
     },
     {
       "path": "shared/rest_json_shapes_v1.json",

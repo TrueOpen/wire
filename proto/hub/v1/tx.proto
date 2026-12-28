@@ -3,6 +3,7 @@ syntax = "proto3";
 package hub.v1;
 
 import "cosmos/msg/v1/msg.proto";
+import "hub/v1/admission.proto";
 import "hub/v1/dispatch.proto";
 import "hub/v1/msg_builder.proto";
 import "hub/v1/msg_governance.proto";
@@ -109,6 +110,8 @@ service Msg {
   // UpdateTxPolicy replaces the rules on transaction fees; signed by the
   // governance authority.
   rpc UpdateTxPolicy(MsgUpdateTxPolicy) returns (MsgUpdateTxPolicyResponse);
+  // RequestAdmissionCheck asks for the check that admits a Worker to a model.
+  rpc RequestAdmissionCheck(MsgRequestAdmissionCheck) returns (MsgRequestAdmissionCheckResponse);
 }
 
 // ExecuteTreasurySpendV1 deliberately has NO rpc here: the wire API

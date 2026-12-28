@@ -4,6 +4,7 @@ package hub.v1;
 
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
+import "hub/v1/admission.proto";
 import "hub/v1/bridge.proto";
 import "hub/v1/common.proto";
 import "hub/v1/dispatch.proto";
@@ -96,6 +97,7 @@ message ProtocolEventPayloadV1 {
     EventCandidateSlotEvicted candidate_slot_evicted = 148;
     EventJailMigrated jail_migrated = 149;
     EventServiceAutoExited service_auto_exited = 150;
+    EventAdmissionCheckChanged admission_check_changed = 151;
   }
 }
 
@@ -473,6 +475,18 @@ message EventJailMigrated {
 message EventServiceAutoExited {
   string operator = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 last_active_height = 2;
+}
+
+// EventAdmissionCheckChanged is event code 151. new_status UNSPECIFIED: the check
+// was deleted.
+message EventAdmissionCheckChanged {
+  string operator = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  AdmissionCheckStatus old_status = 3;
+  AdmissionCheckStatus new_status = 4;
+  AdmissionCheckReason reason = 5;
+  bytes probe_task_id = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 retry_height = 7;
 }
 
 // EventServiceKeyRotated is event code 101, emitted only at actual epoch activation.
