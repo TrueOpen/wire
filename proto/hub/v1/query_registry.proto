@@ -16,6 +16,7 @@ import "hub/v1/participant_identity.proto";
 import "hub/v1/performance.proto";
 import "hub/v1/reward.proto";
 import "hub/v1/service_bond.proto";
+import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/query_page.proto";
 import "shared/v1/rest_encoding.proto";
@@ -182,6 +183,23 @@ message QueryServiceBondRequest {
 // QueryServiceBondResponse returns the bond with recomputed invariants.
 message QueryServiceBondResponse {
   ServiceBondState bond = 1 [(gogoproto.nullable) = false];
+  // What dispatch admission counts at the queried height. Absent in the answer of
+  // a chain that does not report it.
+  ServiceBondAdmissionV1 admission = 2;
+}
+
+// ServiceBondAdmissionV1 is the bond of one operator as dispatch admission counts
+// it. The stored row alone does not show it: funds that are not the operator's own
+// can stand behind a node too.
+message ServiceBondAdmissionV1 {
+  // The own bond in force in the current epoch and the usable bootstrap funds.
+  shared.v1.Amount effective_bond = 1 [(gogoproto.nullable) = false];
+  // effective_bond less the liability reserved for open orders, at least zero.
+  shared.v1.Amount available_bond = 2 [(gogoproto.nullable) = false];
+  // The floor of each resource tier for this operator, ascending by tier: the
+  // parameter, or the floor it joined under when that is lower. A tier without a
+  // floor has no row.
+  repeated WorkerBondFloorV1 bond_floor_by_tier = 3 [(gogoproto.nullable) = false];
 }
 
 // QueryWorkerQuotaRequest selects one Worker; period zero means the current

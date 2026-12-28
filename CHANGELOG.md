@@ -38,6 +38,12 @@
 - `GenesisState` fields 27-29 with `NodeWeightShare`, `DayModelPoolWeight` and
   `NodeDayBond`: what the limits of open days read.
 
+### The bond that dispatch admission counts (`hub.v1`)
+
+- `QueryServiceBondResponse.admission` (2, `ServiceBondAdmissionV1`): the bond in
+  force with the usable bootstrap funds, what open orders leave of it, and the bond
+  floor of each tier for this operator. Query only; no state and no digest changes.
+
 ### Recording an accepted order by its Worker (`task.v1`, `nexus.v1`)
 
 - `Msg/RecordOwnDispatch`: the winner records the order with the entry a Task
