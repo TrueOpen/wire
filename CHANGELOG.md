@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Service without a bond, and the admission check (`hub.v1`, `task.v1`)
+
+- `HubParamsV2.no_bond` (20), `NoBondParamsV1`: a credit that admits GPU nodes without
+  a bond of their own, and a check of every Worker and model with one order before
+  dispatch. Framed in the params hash only when set, so no earlier body changes its
+  commitment; the vector is `hub_params_v2_no_bond`.
+- `AdmissionCheckState` with `GenesisState.admission_checks` (129),
+  `MsgRequestAdmissionCheck`, the queries `AdmissionCheck` and `AdmissionChecks` (the
+  checks of one status), and `EventAdmissionCheckChanged` (code 151).
+- `DispatchRecordState.admission_check` (25) marks the record of a check order. False
+  in rows written before the field existed.
+
 ### How a replaced service key ended (`hub.v1`)
 
 - `BuilderState.previous_key_revoked` (16), `CortexNodeState.previous_key_revoked`

@@ -3,6 +3,7 @@ syntax = "proto3";
 package hub.v1;
 
 import "google/api/annotations.proto";
+import "hub/v1/admission.proto";
 import "hub/v1/dispatch.proto";
 import "hub/v1/msg_tx_policy.proto";
 import "hub/v1/query_bridge.proto";
@@ -222,6 +223,15 @@ service Query {
   // ProtocolQuota returns what is left of an account's fee-free gas allowance.
   rpc ProtocolQuota(QueryProtocolQuotaRequest) returns (QueryProtocolQuotaResponse) {
     option (google.api.http).get = "/TrueOpen/hub/v1/protocol_quota/{holder_address}/{bucket_kind}";
+  }
+
+  // AdmissionCheck returns the admission check of one Worker and model.
+  rpc AdmissionCheck(QueryAdmissionCheckRequest) returns (QueryAdmissionCheckResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/admission_check/{operator_address}/{model_id}";
+  }
+  // AdmissionChecks pages the admission checks of one status.
+  rpc AdmissionChecks(QueryAdmissionChecksRequest) returns (QueryAdmissionChecksResponse) {
+    option (google.api.http).get = "/TrueOpen/hub/v1/admission_checks/{status}";
   }
 }
 

@@ -48,6 +48,33 @@ message HubParamsV2 {
   // 3600 to 2592000. Intended genesis value 432000 (5 days). It must be zero when
   // schema_version is below 4, and is framed in params_hash from version 4 on.
   uint64 max_end_block_step_failure_seconds = 19;
+  // Service without a bond, and the admission check. Unset keeps the older rules:
+  // every Worker needs its bond and no check. It must be unset when schema_version
+  // is below 4 and when every field of it is zero. Framed in params_hash only when
+  // set.
+  NoBondParamsV1 no_bond = 20;
+}
+
+// NoBondParamsV1 lets GPU nodes serve without a bond, and checks a Worker with one
+// order before it takes part in dispatch.
+message NoBondParamsV1 {
+  option (gogoproto.equal) = true;
+
+  // Credited to every registered GPU node on top of its own bond wherever a bond
+  // admits it: registration, model support, candidate pool, stake score, liability
+  // and quota. Nobody owns it, it cannot be withdrawn or slashed, and no penalty is
+  // computed from it. It gives no seat on a verification panel. Set it to at least
+  // the bond at which the stake score is full, so that every node weighs the same.
+  // Zero: a node needs its own bond. Set at genesis or by a software upgrade, because
+  // the stored support of every model counts it.
+  shared.v1.Amount waived_bond = 1 [(gogoproto.nullable) = false];
+  // 0: off. 1: a Worker gets orders of a model only once its admission check
+  // (AdmissionCheckState) has passed, with or without a bond.
+  uint32 admission_check_rule = 2;
+  // Blocks from the record of the check order to its deadline.
+  uint64 admission_check_deadline_blocks = 3;
+  // Blocks a Worker waits after a failed check before it may ask again.
+  uint64 admission_check_retry_blocks = 4;
 }
 
 // EconomicsParamsV1 groups the Hub side of the TO1 economic model.
