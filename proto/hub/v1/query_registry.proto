@@ -200,6 +200,11 @@ message ServiceBondAdmissionV1 {
   // parameter, or the floor it joined under when that is lower. A tier without a
   // floor has no row.
   repeated WorkerBondFloorV1 bond_floor_by_tier = 3 [(gogoproto.nullable) = false];
+  // The usable bootstrap funds in effective_bond; zero without any.
+  shared.v1.Amount bootstrap_bond = 4 [(gogoproto.nullable) = false];
+  // The UNIX second of block time from which bootstrap_bond no longer counts; zero
+  // without any. A record made from then on is admitted on the rest alone.
+  uint64 bootstrap_expiry_time = 5;
 }
 
 // QueryWorkerQuotaRequest selects one Worker; period zero means the current
