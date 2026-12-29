@@ -237,7 +237,8 @@ message SporadicHitEntryV1 {
   uint64 height = 4;
   bytes model_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // The hit already confirmed a cheat: it is kept, inside its window, only so
-  // that its incident is never counted again.
+  // that its incident is never counted again. Under freeze_rule 1 also a hit that a
+  // CONVICTION case was opened for, whatever becomes of the case.
   bool consumed = 6;
   // Fields 7-9 are written only under freeze_rule 1 (v1_freeze.proto).
   // A hard reject or two signed outputs are among what it stands for.
@@ -397,7 +398,7 @@ message PendingCheatEffectState {
   // effect: the brake no longer freezes it.
   bool brake_released = 22;
   // Executing the effect failed; it is frozen until governance applies or
-  // cancels it.
+  // cancels it. Unset under freeze_rule 1, see execution_failures.
   bool execution_failed = 23;
   // Executing the effect leaves the trigger batch alone: it is neither held nor
   // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
@@ -452,6 +453,8 @@ message V1DeadlineRetryState {
   uint32 kind = 1;
   bytes item_key = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   uint32 failures = 3;
+  // Height of the next try. Written for the kinds 6-9 only.
+  uint64 retry_height = 4;
 }
 
 // MinerV1GateState bounds how long a gray review or gray watch of one Worker
@@ -739,7 +742,8 @@ message EventV1DeadlineItemDeferred {
 }
 
 // EventPendingCheatExecutionFailed is emitted when executing a pending effect
-// failed; the effect stays frozen until governance applies or cancels it.
+// failed; the effect stays frozen until governance applies or cancels it. Under
+// freeze_rule 1 it is tried again at next_attempt_height instead.
 message EventPendingCheatExecutionFailed {
   uint64 effect_id = 1;
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];

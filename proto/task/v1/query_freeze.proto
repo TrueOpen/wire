@@ -128,7 +128,8 @@ enum EvidenceUseV1 {
   EVIDENCE_USE_V1_FREEZE_CAUSE = 3;
   // A review case.
   EVIDENCE_USE_V1_REVIEW = 4;
-  // A pending penalty, or a sporadic hit that still counts.
+  // A pending penalty, a sporadic hit that still counts, or a gray review or watch
+  // that counts the order as a bad probe.
   EVIDENCE_USE_V1_PENALTY = 5;
   // Nothing uses it any more, and the retention time that follows is not over.
   EVIDENCE_USE_V1_RETENTION = 6;

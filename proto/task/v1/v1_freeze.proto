@@ -246,16 +246,24 @@ message WorkerForfeitState {
   shared.v1.Amount repaid_amount = 11 [(gogoproto.nullable) = false];
 }
 
-// WorkerForfeitedThroughState is the highest through_height of a Worker (key
-// worker). It only grows, and it stays: an order dispatched up to it is never paid,
+// WorkerForfeitedRangeV1 is what one executed penalty covers.
+message WorkerForfeitedRangeV1 {
+  // Orders dispatched up to this height and above that of the entry before.
+  uint64 through_height = 1;
+  // Settlement periods whose advanced verification fees such an order still pays back
+  // when it is forfeited later.
+  uint64 first_subsidy_period = 2;
+  uint64 last_subsidy_period = 3;
+}
+
+// WorkerForfeitedThroughState is what the executed penalties of a Worker cover (key
+// worker). It stays: an order dispatched up to the last through_height is never paid,
 // whenever its audit ends.
 message WorkerForfeitedThroughState {
   string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
-  uint64 height = 2;
-  // Settlement periods whose advanced verification fees an order forfeited later still
-  // pays back: from the first of any penalty to the last.
-  uint64 first_subsidy_period = 3;
-  uint64 last_subsidy_period = 4;
+  // One per executed penalty, ascending by through_height; at most
+  // cheat_tombstone_at.
+  repeated WorkerForfeitedRangeV1 ranges = 2 [(gogoproto.nullable) = false];
 }
 
 // WorkerPayQueueState is a Worker that has something to be paid (key worker). The
@@ -288,7 +296,8 @@ message RefundOwedState {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
-  // Of the session, as it was when the refund was decided.
+  // Of the session, as it was when the refund was decided. For a session without a
+  // refund target it is ACCOUNT with the address of the session's owner.
   SessionRefundTargetV1 refund_target = 4 [(gogoproto.nullable) = false];
   uint64 decided_height = 5;
   uint32 failures = 6;
@@ -395,9 +404,9 @@ message SettlementReviewCaseState {
   // Orders decided and not carried out.
   uint64 unexecuted_orders = 19;
   // A decision on every undecided order, while it is carried out; unset before and
-  // after. It leaves out orders with not_in_rest. No further decision is taken
-  // meanwhile, and the time limit waits for its end. When the time is over it is PAY
-  // with the source EXPIRED, under the exceptions of that source.
+  // after. It leaves out orders whose left_out_height is rest_decided_height. No
+  // further decision is taken meanwhile, and the time limit waits for its end. When the
+  // time is over it is PAY with the source EXPIRED, under the exceptions of that source.
   SettlementReviewDecisionV1 rest_decision = 20;
   SettlementReviewSourceV1 rest_source = 21;
   SettlementSweepCursorV1 cursor = 22 [(gogoproto.nullable) = false];
@@ -424,9 +433,10 @@ message SettlementReviewOrderState {
   SettlementReviewSourceV1 source = 8;
   uint64 decided_height = 9;
   bool executed = 10;
-  // The billing check came while a decision on the rest was carried out that left the
-  // order out for the want of it.
-  bool not_in_rest = 11;
+  // rest_decided_height of the decision on the rest that left the order out for the want
+  // of the billing check, when the check came while it was carried out. Zero otherwise.
+  // A later decision takes the order in.
+  uint64 left_out_height = 11;
 }
 
 // ConvictionReviewDecisionV1 is the decision of a CONVICTION case.
