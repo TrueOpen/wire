@@ -237,6 +237,10 @@ enum DispatchRejectCodeV1 {
   // the last worker_claim_window_blocks. The claim may be sent again later within
   // its claim window.
   DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT = 48;
+  // The winner has freeze_inflight_cap open orders that were dispatched during a freeze
+  // or a review of it. No fault of anybody: the ticket carries no compensation, and the
+  // order can be dispatched again.
+  DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT = 49;
 }
 // DispatchProfileV1 defines the canonical DispatchProfileV1 fields.
 message DispatchProfileV1 {
