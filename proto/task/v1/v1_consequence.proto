@@ -69,7 +69,8 @@ enum PendingCheatResolutionActionV1 {
   // Freeze the automatic execution until governance decides. Governance or
   // the cheat review authority.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_HOLD = 2;
-  // Lift the freeze and execute now. Governance only.
+  // Lift the freeze and execute now. Governance only. Under freeze_rule 1 never before
+  // execute_at_height.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_APPLY = 3;
   // Give a hold or a lock that is about to end one more period. Governance only,
   // once per effect. Under freeze_rule 1 only a manual hold (params 236) has it.
@@ -339,6 +340,9 @@ message MinerGrayReviewState {
   // Bad probes already covered by a declaration; the passes a declaration
   // states are its total less the bad probes revealed since the last one.
   uint32 declared_bad_probes = 15;
+  // Written only under freeze_rule 1 (v1_freeze.proto): the probes that bad_probes counts,
+  // ascending. The next hit takes them over; their evidence is kept.
+  repeated bytes bad_probe_task_ids = 16 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MinerGrayWatchState is the gray watch of one Worker and model (key
@@ -353,6 +357,9 @@ message MinerGrayWatchState {
   uint32 watch_bad_count = 7;
   uint32 forced_pass_unclaimed = 8;
   uint64 batch_start_height = 9;
+  // Written only under freeze_rule 1 (v1_freeze.proto): the probes that watch_bad_count counts,
+  // ascending. The next hit takes them over; their evidence is kept.
+  repeated bytes bad_probe_task_ids = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // PendingCheatEffectState is a confirmed cheat or an undelivered material
@@ -418,8 +425,10 @@ message PendingCheatEffectState {
   // Fields 35-38 are written only under freeze_rule 1 (v1_freeze.proto). Under it
   // nothing that was paid is taken back, and fixed_amount, lock_reduced and
   // lock_released stay unset: the bond is slashed by slash_bps when it is executed, and
-  // the penalty holds the whole bond until then.
-  // WorkerForfeitState carries it out. It cannot be cancelled, held or extended.
+  // the penalty holds the whole bond until then. A failed execution is tried again
+  // without governance, until params 237 is over.
+  // WorkerForfeitState carries it out. It cannot be cancelled, held, applied or
+  // extended any more.
   bool executing = 35;
   uint32 execution_failures = 36;
   uint64 next_attempt_height = 37;

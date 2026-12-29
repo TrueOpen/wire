@@ -122,8 +122,9 @@ message WorkerBatchState {
   // amounts above, recheck_held_amount, recheck_refunded_amount and forfeited_amount
   // add up to it.
   shared.v1.Amount member_net_total = 27;
-  // Its open orders were sorted when a freeze reached its limit.
-  bool freeze_sorted = 28;
+  // The last freeze that sorted its orders at its limit, or zero. A later freeze sorts
+  // them again: more orders can have been settled since.
+  uint64 sorted_freeze_id = 28;
   // The freeze clock when the batch was created.
   FreezeClockReadingV1 created = 29;
   // batch_publication_window_blocks when the batch was created.
@@ -140,7 +141,10 @@ message WorkerBatchTaskState {
   bool final = 4;
   // The Worker net credited for the task once final PASS.
   shared.v1.Amount worker_net = 5 [(gogoproto.nullable) = false];
-  // Written only under freeze_rule 1 (v1_freeze.proto).
+  // Written only under freeze_rule 1 (v1_freeze.proto). An order that a review case
+  // took before it was settled has left the batch: it stays OPEN_IN_REVIEW here, with
+  // worker_net zero, and no sum of the batch counts it. What became of it is in its
+  // SettlementReviewOrderState and HeldOrderPayState.
   OrderPayStatusV1 pay_status = 6;
   // A review decided that it is paid. It is not reviewed again.
   bool review_paid = 7;

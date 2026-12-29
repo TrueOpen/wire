@@ -349,6 +349,9 @@ message TaskAuditMetaState {
   bool watched = 48;
   // The review case that takes the conclusion, or zero.
   uint64 review_case_id = 49;
+  // Set when nothing uses the evidence of the order any more (EvidenceUseV1): it is
+  // kept up to this height. Zero before, and again when a new use comes.
+  uint64 evidence_kept_until_height = 50;
 }
 
 // GatewayReceiptCountState counts, for one gateway and settlement period, the

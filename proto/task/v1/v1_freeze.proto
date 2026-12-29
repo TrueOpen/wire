@@ -125,7 +125,7 @@ enum SettlementSweepStageV1 {
   SETTLEMENT_SWEEP_STAGE_V1_BATCHES = 1;
   // The Worker's HeldOrderPayState rows, by task_id.
   SETTLEMENT_SWEEP_STAGE_V1_HELD_PAY = 2;
-  // Orders of a review case, by task_id.
+  // Orders of review cases, by (case_id, task_id).
   SETTLEMENT_SWEEP_STAGE_V1_CASE_ORDERS = 3;
   // Nothing is left.
   SETTLEMENT_SWEEP_STAGE_V1_DONE = 4;
@@ -138,6 +138,8 @@ message SettlementSweepCursorV1 {
   // BATCHES only.
   uint64 period = 2;
   bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // CASE_ORDERS only. A Worker can have several cases; they are handled in this order.
+  uint64 case_id = 4;
 }
 
 // FreezePhaseV1 is where a freeze stands.
@@ -188,11 +190,19 @@ message WorkerFreezeState {
   // one, see WorkerFreezeCarryState.
   SettlementSweepCursorV1 carried_cursor = 16;
   uint64 carried_review_case_id = 17;
-  // Orders sorted so far by the sweep that is under way: to be paid, refunded, and
-  // left to people. Unset while there is none.
+  // Orders sorted so far while EXPIRING: to be paid, refunded, and left to people.
+  // Unset before.
   OrderTotalV1 sorted_paid = 18;
   OrderTotalV1 sorted_refunded = 19;
   OrderTotalV1 sorted_reviewed = 20;
+  // The same for the sweep of carried_cursor, which can still run when this freeze
+  // expires, and the height it began at: its batches are sorted by what is known then.
+  uint64 carried_expired_height = 21;
+  OrderTotalV1 carried_sorted_paid = 22;
+  OrderTotalV1 carried_sorted_refunded = 23;
+  OrderTotalV1 carried_sorted_reviewed = 24;
+  // One of next_causes was closed as CLEARED meanwhile.
+  bool next_had_cleared_cause = 25;
 }
 
 // WorkerFreezeCarryState remembers the earlier freezes of a Worker (key worker), so
@@ -386,13 +396,16 @@ message SettlementReviewCaseState {
   uint64 unexecuted_orders = 19;
   // A decision on every undecided order, while it is carried out; unset before and
   // after. It leaves out orders with not_in_rest. No further decision is taken
-  // meanwhile, and the time limit waits for its end.
+  // meanwhile, and the time limit waits for its end. When the time is over it is PAY
+  // with the source EXPIRED, under the exceptions of that source.
   SettlementReviewDecisionV1 rest_decision = 20;
   SettlementReviewSourceV1 rest_source = 21;
   SettlementSweepCursorV1 cursor = 22 [(gogoproto.nullable) = false];
   // CONVICTION: set when it is closed.
   ConvictionReviewDecisionV1 conviction = 23;
   uint64 closed_height = 24;
+  // Height rest_decision was taken at: the decided_height of its orders.
+  uint64 rest_decided_height = 25;
 }
 
 // SettlementReviewOrderState is one order of a case (key (case_id, task_id)). The
@@ -559,7 +572,7 @@ message EventSettlementReviewWarning {
   // From 1.
   uint32 warning = 5;
   // The time is over: the open orders are paid, those of open_unproven refunded, and
-  // those of open_audits wait for their conclusion.
+  // those of open_audits wait for their conclusion. A CONVICTION case is dismissed.
   bool expired = 6;
   // Time left on the freeze clock.
   uint64 remaining_ms = 7;

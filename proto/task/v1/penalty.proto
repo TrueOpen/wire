@@ -128,7 +128,7 @@ message MaterialPauseState {
   uint64 repeat_until_height = 4;
   // The order the last stop came from, the height it began at, and the two fields
   // above as they were before it. When the order turns out to be no fault, the stop
-  // is undone with them.
+  // is undone with them. An earlier stop is not undone once a later one has begun.
   bytes task_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   uint64 paused_height = 6;
   uint64 previous_pause_blocks = 7;
