@@ -10,15 +10,15 @@
       "path": "action_hash_v1.json",
       "origin": "wire",
       "contract_section": "Public wire domain TRUEOPEN_CUSTODY_ACTION_V1",
-      "bytes": 27128,
-      "sha256": "a648aa5ee6f773385571d7e8715ec317ab49eafd87cb055d0aa9b8289c0fecf2"
+      "bytes": 33230,
+      "sha256": "c51b7f9b4db4c684aa90967131d337b3d133284a171381eec4ce2be62d38b6c5"
     },
     {
       "path": "wallet_messages_amino_v1.json",
       "origin": "wire",
       "contract_section": "EIP-712 signing of the wallet messages of custody.v1",
-      "bytes": 55321,
-      "sha256": "dac5c12acb47d41bafeb1bdb86af8ad61cf7b0e7351d4d7c44a8dd26d5ddc0e7"
+      "bytes": 67613,
+      "sha256": "549d4deb51a4ab4280c5203ee7c61b30f5e310d2e5d3dda2f976ef10bbfc573e"
     }
   ]
 }
