@@ -1,0 +1,121 @@
+syntax = "proto3";
+package hub.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/common.proto";
+import "shared/v1/query_page.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/hub/types";
+
+// AdmissionCheckStatus is where a Worker and a model stand in the admission check:
+// one order that a gateway sends and pays for, and that is always verified. Values
+// are frozen.
+enum AdmissionCheckStatus {
+  // No check was asked for. Never stored.
+  ADMISSION_CHECK_STATUS_UNSPECIFIED = 0;
+  // Asked for. The Worker gets no order of the model but the check order.
+  ADMISSION_CHECK_STATUS_PENDING = 1;
+  // A check order is recorded and has no conclusion yet.
+  ADMISSION_CHECK_STATUS_TESTING = 2;
+  // Passed: the Worker takes part in the dispatch of the model.
+  ADMISSION_CHECK_STATUS_PASSED = 3;
+  // Not passed. The Worker may ask again from retry_height on.
+  ADMISSION_CHECK_STATUS_FAILED = 4;
+}
+
+// AdmissionCheckReason says why the last change was made. Values are frozen.
+enum AdmissionCheckReason {
+  // The change needs no reason: asked for, started or passed.
+  ADMISSION_CHECK_REASON_UNSPECIFIED = 0;
+  // The panel refused the result of the check order.
+  ADMISSION_CHECK_REASON_RESULT_REFUSED = 1;
+  // The Worker accepted the check order and delivered no result in time.
+  ADMISSION_CHECK_REASON_NO_RESULT = 2;
+  // The check order ended without a conclusion about the Worker.
+  ADMISSION_CHECK_REASON_INCONCLUSIVE = 3;
+  // The check order had no conclusion at deadline_height.
+  ADMISSION_CHECK_REASON_EXPIRED = 4;
+  // The Worker declared another environment class.
+  ADMISSION_CHECK_REASON_ENV_CLASS_CHANGED = 5;
+  // The Worker left the service.
+  ADMISSION_CHECK_REASON_SERVICE_ENDED = 6;
+}
+
+// AdmissionCheckState is the check of one Worker and model, key (operator_address,
+// model_id). It is deleted when the Worker declares another environment class or
+// leaves the service, and has to be asked for again.
+//
+// A check that is not passed costs the Worker nothing: no bond, no pause and no
+// fault. An order that ends without a conclusion about the Worker, or not in time,
+// puts the row back to PENDING.
+message AdmissionCheckState {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // The environment class the Worker had declared when it asked.
+  string env_class_id = 3;
+  AdmissionCheckStatus status = 4;
+  uint64 requested_height = 5;
+  // The last check order; empty before the first one.
+  bytes probe_task_id = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Only while TESTING: the height at which a check without a conclusion ends.
+  uint64 deadline_height = 7;
+  // Only when FAILED.
+  uint64 retry_height = 8;
+  // Check orders that ended PASSED or FAILED.
+  uint32 attempts = 9;
+  AdmissionCheckReason reason = 10;
+  uint64 updated_height = 11;
+}
+
+// MsgRequestAdmissionCheck asks for the check of one model. The node sends it when
+// its engine is ready. It is refused when the check is off, when the operator does
+// not support the model or has declared no environment class, while a check is
+// PENDING or TESTING, once it is PASSED, and before retry_height.
+message MsgRequestAdmissionCheck {
+  option (cosmos.msg.v1.signer) = "submitter_address";
+  option (amino.name) = "trueopen/x/hub/MsgRequestAdmissionCheck";
+
+  // The operator, or the operator's current Cortex service address.
+  string submitter_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// MsgRequestAdmissionCheckResponse returns the new status.
+message MsgRequestAdmissionCheckResponse {
+  AdmissionCheckStatus admission_status = 1;
+  shared.v1.MutationStatusV1 status = 2;
+}
+
+// QueryAdmissionCheckRequest requests the check of one Worker and model.
+message QueryAdmissionCheckRequest {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryAdmissionCheckResponse returns the check.
+message QueryAdmissionCheckResponse {
+  // NoBondParamsV1.admission_check_rule in force. 0: the check is off, and a Worker
+  // needs none to get orders. A failed query never means that.
+  uint32 rule = 1;
+  // Absent when no check was asked for.
+  AdmissionCheckState check = 2;
+}
+
+// QueryAdmissionChecksRequest pages the checks of one status. A gateway
+// reads the PENDING ones to send the check orders.
+message QueryAdmissionChecksRequest {
+  AdmissionCheckStatus status = 1;
+  shared.v1.QueryPageRequestV1 page = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryAdmissionChecksResponse returns one page of checks.
+message QueryAdmissionChecksResponse {
+  uint32 rule = 1;
+  repeated AdmissionCheckState checks = 2 [(gogoproto.nullable) = false];
+  shared.v1.QueryPageResponseV1 page = 3 [(gogoproto.nullable) = false];
+}
