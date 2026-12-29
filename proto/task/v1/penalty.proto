@@ -125,6 +125,13 @@ message MaterialPauseState {
   uint64 last_pause_blocks = 3;
   // A further stop that begins at or below this height is longer than the last.
   uint64 repeat_until_height = 4;
+  // The order the last stop came from, the height it began at, and the two fields
+  // above as they were before it. When the order turns out to be no fault, the stop
+  // is undone with them.
+  bytes task_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 paused_height = 6;
+  uint64 previous_pause_blocks = 7;
+  uint64 previous_repeat_until_height = 8;
 }
 
 // QuotaOverchargeStatusV1 is where the refund of an over-quota fee stands.

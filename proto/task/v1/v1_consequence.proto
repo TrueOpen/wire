@@ -213,6 +213,19 @@ message MinerEscalationState {
   bytes model_id = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // material_lock_rule 1: times the supplement phase was extended.
   uint32 extensions = 15;
+  // Fields 16-21 are written only under freeze_rule 1 (v1_freeze.proto).
+  // It stands still while a penalty of the Worker is pending; blocks its phase had
+  // left then.
+  bool suspended = 16;
+  uint64 suspended_phase_blocks = 17;
+  // Orders and extensions ran out before target_orders was reached. It ends with the
+  // freeze.
+  bool incomplete = 18;
+  // escalation_window_blocks, escalation_supplement_blocks and
+  // escalation_extensions_max when it started.
+  uint64 window_blocks = 19;
+  uint64 supplement_blocks = 20;
+  uint32 extensions_max = 21;
 }
 
 // SporadicHitEntryV1 is one sporadic hit of a Worker.
@@ -225,6 +238,13 @@ message SporadicHitEntryV1 {
   // The hit already confirmed a cheat: it is kept, inside its window, only so
   // that its incident is never counted again.
   bool consumed = 6;
+  // Fields 7-9 are written only under freeze_rule 1 (v1_freeze.proto).
+  // A hard reject or two signed outputs are among what it stands for.
+  bool hard_evidence = 7;
+  // The CONVICTION case that is about it, or zero.
+  uint64 review_case_id = 8;
+  // The probe orders it was counted from, ascending; their evidence is kept.
+  repeated bytes probe_task_ids = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MinerSporadicHitState is a Worker's sporadic hits inside the rolling window
@@ -394,6 +414,11 @@ message PendingCheatEffectState {
   // step belong to the same offence when the act of the later one is not later than
   // the confirmation of the earlier one. The bond pays for an offence once.
   uint64 act_height = 34;
+  // Fields 35-37 are written only under freeze_rule 1 (v1_freeze.proto).
+  // WorkerForfeitState carries it out. It cannot be cancelled, held or extended.
+  bool executing = 35;
+  uint32 execution_failures = 36;
+  uint64 next_attempt_height = 37;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty

@@ -33,7 +33,10 @@ message ServiceBondState {
   // finish tasks already assigned and may still be drawn as a Verifier.
   bool dispatch_paused = 14;
   // Why dispatch is paused, as a bit set: 1 = an anchor audit awaits a late
-  // submission, 2 = a service unbonding was requested, 4 = jailed.
+  // submission, 2 = a service unbonding was requested, 4 = jailed, 8 = a penalty
+  // waits for its execution, 16 = paused after faults of being late, 32 = the pay of
+  // the Worker is frozen and the end of the freeze is near, 64 = stopped by the Worker
+  // itself.
   uint32 pause_reasons = 15;
   // V1 protocol, C3. Every field below is written only while the V1 protocol
   // is on; a bond that never saw it keeps them all at zero.

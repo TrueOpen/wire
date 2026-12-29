@@ -107,6 +107,8 @@ var framedWhenSet = map[string][]frameGroup{
 		{lead: 209, fields: append([]int{209, 211, 212, 213}, fieldRange(240, 244)...)},
 		{lead: 246, fields: fieldRange(246, 249)},
 		{lead: 251, fields: fieldRange(251, 251)},
+		{lead: 252, fields: fieldRange(252, 252)},
+		{lead: 253, fields: fieldRange(253, 264)},
 	},
 	".task.v1.TaskFeeParamsV1":  {{fields: fieldRange(16, 16)}},
 	".hub.v1.EconomicsParamsV1": {{fields: fieldRange(7, 7)}},

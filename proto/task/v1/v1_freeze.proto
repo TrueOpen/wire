@@ -1,0 +1,623 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// The pay of a Worker while a fault of it is looked into, under freeze_rule 1.
+// All of its unpaid orders are held, whatever batch they are in. The hold ends when
+// every cause is closed, or after freeze_max_seconds: what is known to be good is
+// then paid, what is known to be bad is refunded, and the rest goes to a review by
+// people. When a confirmed cheat is executed, the unpaid orders are forfeited. What
+// was paid is never taken back. Every row stays absent while freeze_rule is 0.
+
+// OrderPayStatusV1 is where the money of one order is. Every step that moves money
+// reads it first, and it only moves on from a status that is not final.
+enum OrderPayStatusV1 {
+  // A row written while freeze_rule was 0.
+  ORDER_PAY_STATUS_V1_UNSPECIFIED = 0;
+  // Not settled: reserved in the user's session.
+  ORDER_PAY_STATUS_V1_OPEN = 1;
+  // As 1, and a review case decides where it goes.
+  ORDER_PAY_STATUS_V1_OPEN_IN_REVIEW = 2;
+  // Paid with the batch: in WorkerBatchState.worker_due.
+  ORDER_PAY_STATUS_V1_BATCH_DUE = 3;
+  // Paid on its own: in late_due_amount, or in a HeldOrderPayState.
+  ORDER_PAY_STATUS_V1_LATE_DUE = 4;
+  // As 4, and a freeze does not hold it any more. A pending penalty does.
+  ORDER_PAY_STATUS_V1_LATE_DUE_RELEASED = 5;
+  // Held by a recheck: in recheck_held_amount.
+  ORDER_PAY_STATUS_V1_RECHECK_HELD = 6;
+  // Held by a review case: in review_held_amount, or in a HeldOrderPayState.
+  ORDER_PAY_STATUS_V1_REVIEW_HELD = 7;
+  // Final: paid to the Worker.
+  ORDER_PAY_STATUS_V1_PAID = 8;
+  // Final: the user's. A payout that did not go through is a RefundOwedState.
+  ORDER_PAY_STATUS_V1_REFUNDED = 9;
+  // Final: forfeited.
+  ORDER_PAY_STATUS_V1_FORFEITED = 10;
+}
+
+// FreezeClockReadingV1 is a reading of FreezeClockState.
+message FreezeClockReadingV1 {
+  uint64 run_ms = 1;
+  uint64 outage_ms = 2;
+}
+
+// FreezeClockState is the clock that freezes and review cases are measured with (one
+// row). It moves at the beginning of every block, by the time since the last one. A
+// gap above freeze_block_gap_max_seconds is a halt of the chain and does not count at
+// all.
+message FreezeClockState {
+  // Unix time of the last block, in milliseconds.
+  uint64 last_block_time_ms = 1;
+  FreezeClockReadingV1 reading = 2 [(gogoproto.nullable) = false];
+}
+
+// FreezeCauseKindV1 is why the pay of a Worker is held.
+enum FreezeCauseKindV1 {
+  // Never written.
+  FREEZE_CAUSE_KIND_V1_UNSPECIFIED = 0;
+  // An audit ended in a hard reject. Closed by a completed escalation without a
+  // second independent hard reject.
+  FREEZE_CAUSE_KIND_V1_HARD_REJECT = 1;
+  // Two signed outputs of one task. Closed like 1.
+  FREEZE_CAUSE_KIND_V1_OUTPUT_EQUIVOCATION = 2;
+  // One ticket both accepted and rejected. Closed after freeze_min_seconds.
+  FREEZE_CAUSE_KIND_V1_DISPATCH_CONTRADICTION = 3;
+  // The audit material was not registered in time, or enough Verifiers reported that
+  // it cannot be had. Closed by the conclusion of the order or by its recheck.
+  FREEZE_CAUSE_KIND_V1_MATERIAL = 4;
+  // A penalty waits for its execution.
+  FREEZE_CAUSE_KIND_V1_PENDING_PENALTY = 5;
+}
+
+// FreezeCauseV1 is one open cause. A source is listed once per kind.
+message FreezeCauseV1 {
+  FreezeCauseKindV1 kind = 1;
+  // The order it comes from; empty for PENDING_PENALTY.
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // PendingCheatEffectState.effect_id; PENDING_PENALTY only.
+  uint64 effect_id = 3;
+  uint64 started_height = 4;
+  // The escalation that has to complete, or zero.
+  uint64 escalation_id = 5;
+  // MATERIAL: the order ended without its material and its recheck, which has the
+  // same task_id, decides.
+  bool awaits_recheck = 6;
+}
+
+// FreezeCauseEndV1 is how a cause was closed.
+enum FreezeCauseEndV1 {
+  // Never emitted.
+  FREEZE_CAUSE_END_V1_UNSPECIFIED = 0;
+  // Looked into, and nothing more was found. The freeze then lasts at least
+  // freeze_min_seconds.
+  FREEZE_CAUSE_END_V1_CLEARED = 1;
+  // There was no fault.
+  FREEZE_CAUSE_END_V1_WITHDRAWN = 2;
+  // A material cause whose order ended in a hard reject; it goes on as that.
+  FREEZE_CAUSE_END_V1_BECAME_HARD_REJECT = 3;
+  // The penalty is being executed.
+  FREEZE_CAUSE_END_V1_PENALTY_EXECUTED = 4;
+  // The freeze reached freeze_max_seconds.
+  FREEZE_CAUSE_END_V1_EXPIRED = 5;
+}
+
+// FreezeTermsV1 is the part of the parameters that a freeze keeps from its start.
+message FreezeTermsV1 {
+  uint64 min_seconds = 1;
+  uint64 max_seconds = 2;
+  uint64 stop_dispatch_lead_seconds = 3;
+  uint64 outage_credit_max_seconds = 4;
+}
+
+// SettlementSweepStageV1 is the list a sweep is in.
+enum SettlementSweepStageV1 {
+  // Not started.
+  SETTLEMENT_SWEEP_STAGE_V1_UNSPECIFIED = 0;
+  // Members of the Worker's batches, by (period, task_id).
+  SETTLEMENT_SWEEP_STAGE_V1_BATCHES = 1;
+  // The Worker's HeldOrderPayState rows, by task_id.
+  SETTLEMENT_SWEEP_STAGE_V1_HELD_PAY = 2;
+  // Orders of a review case, by task_id.
+  SETTLEMENT_SWEEP_STAGE_V1_CASE_ORDERS = 3;
+  // Nothing is left.
+  SETTLEMENT_SWEEP_STAGE_V1_DONE = 4;
+}
+
+// SettlementSweepCursorV1 is how far a sweep over orders got. period and task_id
+// name the last order that was handled.
+message SettlementSweepCursorV1 {
+  SettlementSweepStageV1 stage = 1;
+  // BATCHES only.
+  uint64 period = 2;
+  bytes task_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// FreezePhaseV1 is where a freeze stands.
+enum FreezePhaseV1 {
+  // Never written.
+  FREEZE_PHASE_V1_UNSPECIFIED = 0;
+  // The pay is held.
+  FREEZE_PHASE_V1_HELD = 1;
+  // freeze_max_seconds is over. A bounded number of orders per block is sorted, by
+  // what is known at expired_height.
+  FREEZE_PHASE_V1_EXPIRING = 2;
+}
+
+// OrderTotalV1 is a number of orders and their money.
+message OrderTotalV1 {
+  uint64 orders = 1;
+  shared.v1.Amount amount = 2 [(gogoproto.nullable) = false];
+}
+
+// WorkerFreezeState is the freeze of one Worker (key worker). It says nothing about
+// new orders or penalties. The index of the next due height is rebuilt.
+message WorkerFreezeState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Not used twice.
+  uint64 freeze_id = 2;
+  // Further causes do not move the start.
+  FreezeClockReadingV1 started = 3 [(gogoproto.nullable) = false];
+  uint64 started_height = 4;
+  FreezeTermsV1 terms = 5 [(gogoproto.nullable) = false];
+  // Open causes, in the order they came; at most 64.
+  repeated FreezeCauseV1 causes = 6 [(gogoproto.nullable) = false];
+  // A cause was closed as CLEARED.
+  bool had_cleared_cause = 7;
+  // A 65th cause came. The freeze then ends by freeze_max_seconds only.
+  bool causes_overflowed = 8;
+  FreezePhaseV1 phase = 9;
+  // EXPIRING only.
+  uint64 expired_height = 10;
+  SettlementSweepCursorV1 cursor = 11 [(gogoproto.nullable) = false];
+  // Causes that came while EXPIRING, at most 64. They start the next freeze.
+  repeated FreezeCauseV1 next_causes = 12 [(gogoproto.nullable) = false];
+  bool next_causes_overflowed = 13;
+  // New orders are stopped because the end of the freeze is near.
+  bool dispatch_stopped = 14;
+  // The review case that takes the undecided orders, or zero.
+  uint64 review_case_id = 15;
+  // Set while batches that an earlier freeze held already are sorted ahead of this
+  // one, see WorkerFreezeCarryState.
+  SettlementSweepCursorV1 carried_cursor = 16;
+  uint64 carried_review_case_id = 17;
+  // Orders sorted so far by the sweep that is under way: to be paid, refunded, and
+  // left to people. Unset while there is none.
+  OrderTotalV1 sorted_paid = 18;
+  OrderTotalV1 sorted_refunded = 19;
+  OrderTotalV1 sorted_reviewed = 20;
+}
+
+// WorkerFreezeCarryState remembers the earlier freezes of a Worker (key worker), so
+// that freezing again and again does not hold a batch longer. A batch was held for
+// the present freeze plus min(frozen_ms, ended - its start). The row goes with the
+// last unpaid order older than ended.
+message WorkerFreezeCarryState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Length of the earlier freezes together.
+  uint64 frozen_ms = 2;
+  // End of the last one.
+  FreezeClockReadingV1 ended = 3 [(gogoproto.nullable) = false];
+}
+
+// ForfeitPhaseV1 is where an execution stands.
+enum ForfeitPhaseV1 {
+  // Never written.
+  FORFEIT_PHASE_V1_UNSPECIFIED = 0;
+  // A bounded number of orders per block is forfeited.
+  FORFEIT_PHASE_V1_ORDERS = 1;
+  // The bond is slashed.
+  FORFEIT_PHASE_V1_BOND = 2;
+}
+
+// WorkerForfeitState is a penalty being executed (key worker). It cannot be taken
+// back any more. A further penalty of the Worker waits.
+message WorkerForfeitState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effect_id = 2;
+  // Orders dispatched up to this height are forfeited.
+  uint64 through_height = 3;
+  ForfeitPhaseV1 phase = 4;
+  SettlementSweepCursorV1 cursor = 5 [(gogoproto.nullable) = false];
+  uint32 slash_bps = 6;
+  uint64 started_height = 7;
+  // The verification fees that the audit pool advanced for the Worker in these
+  // settlement periods are paid back first, in this order.
+  uint64 next_subsidy_period = 8;
+  uint64 last_subsidy_period = 9;
+  shared.v1.Amount forfeited_amount = 10 [(gogoproto.nullable) = false];
+  shared.v1.Amount repaid_amount = 11 [(gogoproto.nullable) = false];
+}
+
+// WorkerForfeitedThroughState is the highest through_height of a Worker (key
+// worker). It only grows, and it stays: an order dispatched up to it is never paid,
+// whenever its audit ends.
+message WorkerForfeitedThroughState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 2;
+}
+
+// WorkerPayQueueState is a Worker that has something to be paid (key worker). The
+// queue is in the order of sequence. A freeze takes the Worker out of it.
+message WorkerPayQueueState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 sequence = 2;
+}
+
+// HeldOrderPayState is the Worker's pay of a settled order that is in no batch (key
+// task_id). The money is in the batch account.
+message HeldOrderPayState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // LATE_DUE, LATE_DUE_RELEASED or REVIEW_HELD.
+  OrderPayStatusV1 status = 4;
+  // A review decided that it is paid. It is not reviewed again.
+  bool review_paid = 5;
+  FreezeClockReadingV1 created = 6 [(gogoproto.nullable) = false];
+  // Of the dispatch record.
+  uint64 period = 7;
+  uint64 record_height = 8;
+}
+
+// RefundOwedState is a refund that was decided and could not be paid out yet (key
+// task_id). It stays the user's. It is tried again and holds nobody up.
+message RefundOwedState {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  // Fixed when the refund was decided.
+  string refund_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 decided_height = 5;
+  uint32 failures = 6;
+  uint64 next_attempt_height = 7;
+}
+
+// SettlementReviewKindV1 is what a review case decides.
+enum SettlementReviewKindV1 {
+  // Never written.
+  SETTLEMENT_REVIEW_KIND_V1_UNSPECIFIED = 0;
+  // Where the money of orders goes that a freeze left undecided.
+  SETTLEMENT_REVIEW_KIND_V1_SETTLEMENT = 1;
+  // Whether enough sporadic hits, none of them with hard evidence, are a cheat.
+  SETTLEMENT_REVIEW_KIND_V1_CONVICTION = 2;
+}
+
+// SettlementReviewStatusV1 is where a case stands.
+enum SettlementReviewStatusV1 {
+  // Never written.
+  SETTLEMENT_REVIEW_STATUS_V1_UNSPECIFIED = 0;
+  // Orders are still added. No time runs and no decision is taken; what audits
+  // conclude is applied.
+  SETTLEMENT_REVIEW_STATUS_V1_BUILDING = 1;
+  // Decisions are taken.
+  SETTLEMENT_REVIEW_STATUS_V1_OPEN = 2;
+  // Everything is decided and a bounded number of orders per block is carried out.
+  SETTLEMENT_REVIEW_STATUS_V1_EXECUTING = 3;
+  // Closed; kept as long as the evidence of its orders.
+  SETTLEMENT_REVIEW_STATUS_V1_CLOSED = 4;
+}
+
+// SettlementReviewDecisionV1 is where the money of an order goes.
+enum SettlementReviewDecisionV1 {
+  // Undecided; rejected in a message.
+  SETTLEMENT_REVIEW_DECISION_V1_UNSPECIFIED = 0;
+  // The Worker's net to the Worker.
+  SETTLEMENT_REVIEW_DECISION_V1_PAY = 1;
+  // An order that is not settled in full, otherwise the Worker's net, to the user.
+  SETTLEMENT_REVIEW_DECISION_V1_REFUND = 2;
+  // The Worker's net to the audit pool and the security fund.
+  SETTLEMENT_REVIEW_DECISION_V1_FORFEIT = 3;
+}
+
+// SettlementReviewSourceV1 is what decided an order of a case.
+enum SettlementReviewSourceV1 {
+  // Undecided.
+  SETTLEMENT_REVIEW_SOURCE_V1_UNSPECIFIED = 0;
+  // MsgResolveSettlementReview.
+  SETTLEMENT_REVIEW_SOURCE_V1_REVIEWER = 1;
+  // The audit of the order ended before anybody decided.
+  SETTLEMENT_REVIEW_SOURCE_V1_AUDIT = 2;
+  // Nobody decided in settlement_review_seconds: paid, or refunded when nobody but
+  // the Worker says how much is billed.
+  SETTLEMENT_REVIEW_SOURCE_V1_EXPIRED = 3;
+  // A penalty of the Worker is being executed.
+  SETTLEMENT_REVIEW_SOURCE_V1_PENALTY = 4;
+}
+
+// SettlementReviewReasonV1 is why an order was not decided by the rules.
+enum SettlementReviewReasonV1 {
+  // Never written.
+  SETTLEMENT_REVIEW_REASON_V1_UNSPECIFIED = 0;
+  // It was not drawn for an audit.
+  SETTLEMENT_REVIEW_REASON_V1_NOT_AUDITED = 1;
+  // Its Verifiers did not reach a verdict in time.
+  SETTLEMENT_REVIEW_REASON_V1_VERIFIER_TIMEOUT = 2;
+  // Its audit or its recheck was still running.
+  SETTLEMENT_REVIEW_REASON_V1_AUDIT_OPEN = 3;
+}
+
+// SettlementReviewCaseState is one case for people to decide (key case_id). Its
+// orders are SettlementReviewOrderState rows.
+message SettlementReviewCaseState {
+  // From 1, never used twice.
+  uint64 case_id = 1;
+  SettlementReviewKindV1 kind = 2;
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  SettlementReviewStatusV1 status = 4;
+  // SETTLEMENT: the freeze it comes from.
+  uint64 freeze_id = 5;
+  // CONVICTION: the sporadic hits it is about, and the model of the latest one.
+  repeated uint64 incident_ids = 6;
+  bytes model_id = 7 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 opened_height = 8;
+  // Start of the time limit; unset while BUILDING.
+  FreezeClockReadingV1 started = 9;
+  // Parameters fixed with started.
+  uint64 review_seconds = 10;
+  repeated uint64 warning_seconds = 11;
+  uint64 outage_credit_max_seconds = 12;
+  // Warnings emitted so far.
+  uint32 warnings_sent = 13;
+  // The penalty that took the case over, or zero. No decision is taken any more.
+  uint64 penalty_effect_id = 14;
+  // Orders of the case that nobody decided yet, not settled (what the session
+  // reserves) and settled (the Worker's net).
+  OrderTotalV1 open_reserved = 15 [(gogoproto.nullable) = false];
+  OrderTotalV1 open_settled = 16 [(gogoproto.nullable) = false];
+  // Of open_reserved, those for which only the Worker says how much is billed.
+  OrderTotalV1 open_unproven = 17 [(gogoproto.nullable) = false];
+  // Of the undecided orders, those whose audit is running.
+  uint64 open_audits = 18;
+  // Orders decided and not carried out.
+  uint64 unexecuted_orders = 19;
+  // Decision on every order that was open at the time, and what made it.
+  SettlementReviewDecisionV1 rest_decision = 20;
+  SettlementReviewSourceV1 rest_source = 21;
+  SettlementSweepCursorV1 cursor = 22 [(gogoproto.nullable) = false];
+  // CONVICTION: set when it is closed.
+  ConvictionReviewDecisionV1 conviction = 23;
+  uint64 closed_height = 24;
+}
+
+// SettlementReviewOrderState is one order of a case (key (case_id, task_id)). The
+// queue of the decided orders is rebuilt.
+message SettlementReviewOrderState {
+  uint64 case_id = 1;
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // false: amount is what the session reserves. true: the Worker's net.
+  bool settled = 3;
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  SettlementReviewReasonV1 reason = 5;
+  // Only the Worker says how much is billed. It is not paid and not forfeited until
+  // the Task Builder's billing check comes.
+  bool billing_unproven = 6;
+  SettlementReviewDecisionV1 decision = 7;
+  SettlementReviewSourceV1 source = 8;
+  uint64 decided_height = 9;
+  bool executed = 10;
+}
+
+// ConvictionReviewDecisionV1 is the decision of a CONVICTION case.
+enum ConvictionReviewDecisionV1 {
+  // Undecided; rejected in a message.
+  CONVICTION_REVIEW_DECISION_V1_UNSPECIFIED = 0;
+  // The hits are a confirmed cheat. The penalty can still be cancelled inside its
+  // publication window.
+  CONVICTION_REVIEW_DECISION_V1_CONVICT = 1;
+  // They are not, and they are not counted again. Also when the time is over.
+  CONVICTION_REVIEW_DECISION_V1_DISMISS = 2;
+}
+
+// WorkerWatchedOrdersState counts the open orders of a Worker that were dispatched
+// during a freeze or a review of it (key worker). It is what freeze_inflight_cap
+// limits. It outlives the freeze.
+message WorkerWatchedOrdersState {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint32 open_orders = 2;
+}
+
+// FreezeGenesisState is every primary row above. The remaining indexes are rebuilt.
+message FreezeGenesisState {
+  FreezeClockState clock = 1 [(gogoproto.nullable) = false];
+  // The next number of each kind, from 1.
+  uint64 next_freeze_id = 2;
+  uint64 next_case_id = 3;
+  uint64 next_pay_sequence = 4;
+  repeated WorkerFreezeState freezes = 5 [(gogoproto.nullable) = false];
+  repeated WorkerFreezeCarryState freeze_carries = 6 [(gogoproto.nullable) = false];
+  repeated WorkerForfeitState forfeits = 7 [(gogoproto.nullable) = false];
+  repeated WorkerForfeitedThroughState forfeited_through = 8 [(gogoproto.nullable) = false];
+  repeated WorkerPayQueueState pay_queue = 9 [(gogoproto.nullable) = false];
+  repeated HeldOrderPayState held_order_pays = 10 [(gogoproto.nullable) = false];
+  repeated RefundOwedState refunds_owed = 11 [(gogoproto.nullable) = false];
+  repeated SettlementReviewCaseState review_cases = 12 [(gogoproto.nullable) = false];
+  repeated SettlementReviewOrderState review_orders = 13 [(gogoproto.nullable) = false];
+  repeated WorkerWatchedOrdersState watched_orders = 14 [(gogoproto.nullable) = false];
+}
+
+// EventWorkerFrozen is emitted when the pay of a Worker is held.
+message EventWorkerFrozen {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 2;
+  uint64 height = 3;
+  FreezeCauseV1 cause = 4 [(gogoproto.nullable) = false];
+}
+
+// EventFreezeCauseAdded is emitted when a further cause joins a freeze.
+message EventFreezeCauseAdded {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 2;
+  uint64 height = 3;
+  FreezeCauseV1 cause = 4 [(gogoproto.nullable) = false];
+  // The list was full: the cause is not kept.
+  bool overflowed = 5;
+}
+
+// EventFreezeCauseClosed is emitted when a cause is closed.
+message EventFreezeCauseClosed {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 2;
+  uint64 height = 3;
+  FreezeCauseV1 cause = 4 [(gogoproto.nullable) = false];
+  FreezeCauseEndV1 end = 5;
+  // Set when MsgDismissFreezeCause closed it.
+  string authority = 6 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 7;
+}
+
+// EventWorkerUnfrozen is emitted when a freeze ends and the pay goes on.
+message EventWorkerUnfrozen {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 2;
+  uint64 height = 3;
+  // By the freeze clock, without the outage that is credited.
+  uint64 frozen_ms = 4;
+}
+
+// EventFreezeExpired is emitted when all orders of a freeze that reached its limit
+// are sorted.
+message EventFreezeExpired {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 2;
+  uint64 height = 3;
+  // Batches of an earlier freeze only; this one goes on.
+  bool carried_only = 4;
+  // Zero when no order was left to people.
+  uint64 review_case_id = 5;
+  OrderTotalV1 paid = 6 [(gogoproto.nullable) = false];
+  OrderTotalV1 refunded = 7 [(gogoproto.nullable) = false];
+  OrderTotalV1 reviewed = 8 [(gogoproto.nullable) = false];
+}
+
+// EventOrderPayChanged is emitted on every change of the pay status of an order under
+// freeze_rule 1, except the payment of a whole batch.
+message EventOrderPayChanged {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 3;
+  OrderPayStatusV1 old_status = 4;
+  OrderPayStatusV1 new_status = 5;
+  shared.v1.Amount amount = 6 [(gogoproto.nullable) = false];
+  // The review case that decided, or zero.
+  uint64 case_id = 7;
+}
+
+// EventRefundOwed is emitted when a refund could not be paid out, and again when it
+// was.
+message EventRefundOwed {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  uint32 failures = 4;
+  bool paid = 5;
+}
+
+// EventSettlementReviewOpened is emitted when decisions on a case can be taken.
+message EventSettlementReviewOpened {
+  uint64 case_id = 1;
+  SettlementReviewKindV1 kind = 2;
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 4;
+  uint64 review_seconds = 5;
+  OrderTotalV1 open_reserved = 6 [(gogoproto.nullable) = false];
+  OrderTotalV1 open_settled = 7 [(gogoproto.nullable) = false];
+  OrderTotalV1 open_unproven = 8 [(gogoproto.nullable) = false];
+  uint64 open_audits = 9;
+}
+
+// EventSettlementReviewWarning is emitted at every point of
+// settlement_review_warning_seconds while a case is undecided, and when its time is
+// over.
+message EventSettlementReviewWarning {
+  uint64 case_id = 1;
+  SettlementReviewKindV1 kind = 2;
+  string worker = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 4;
+  // From 1.
+  uint32 warning = 5;
+  // The time is over: the open orders are paid, those of open_unproven refunded.
+  bool expired = 6;
+  // Time left on the freeze clock.
+  uint64 remaining_ms = 7;
+  OrderTotalV1 open_reserved = 8 [(gogoproto.nullable) = false];
+  OrderTotalV1 open_settled = 9 [(gogoproto.nullable) = false];
+  OrderTotalV1 open_unproven = 10 [(gogoproto.nullable) = false];
+  uint64 open_audits = 11;
+}
+
+// EventSettlementReviewDecided is emitted on every accepted decision.
+message EventSettlementReviewDecided {
+  uint64 case_id = 1;
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 3;
+  SettlementReviewDecisionV1 decision = 4;
+  SettlementReviewSourceV1 source = 5;
+  // Empty for a REVIEWER decision on every open order.
+  repeated bytes task_ids = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 orders = 7;
+  // Open orders it left alone, because nobody but the Worker says how much is
+  // billed.
+  uint64 unproven_orders = 8;
+  // REVIEWER only.
+  string authority = 9 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 10;
+}
+
+// EventConvictionReviewDecided is emitted when a CONVICTION case is decided.
+message EventConvictionReviewDecided {
+  uint64 case_id = 1;
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 3;
+  ConvictionReviewDecisionV1 decision = 4;
+  SettlementReviewSourceV1 source = 5;
+  // CONVICT: the pending penalty.
+  uint64 effect_id = 6;
+  string authority = 7 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 8;
+}
+
+// EventSettlementReviewClosed is emitted when every order of a case is carried out.
+message EventSettlementReviewClosed {
+  uint64 case_id = 1;
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 height = 3;
+}
+
+// EventWorkerForfeitStarted is emitted when a penalty begins to be executed. It
+// cannot be cancelled from here on.
+message EventWorkerForfeitStarted {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effect_id = 2;
+  uint64 height = 3;
+  uint64 through_height = 4;
+  bool tombstoned = 5;
+}
+
+// EventWorkerForfeitFinished is emitted when nothing is left to be done for it.
+message EventWorkerForfeitFinished {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 effect_id = 2;
+  uint64 height = 3;
+  shared.v1.Amount forfeited_amount = 4 [(gogoproto.nullable) = false];
+  // Of it, what went back to the audit pool.
+  shared.v1.Amount repaid_amount = 5 [(gogoproto.nullable) = false];
+  shared.v1.Amount slashed_amount = 6 [(gogoproto.nullable) = false];
+  // The bond could not be slashed in penalty_lock_max_blocks and was let go.
+  bool slash_abandoned = 7;
+}
+
+// EventWorkerServicePauseChanged is emitted when a Worker stops or resumes taking
+// orders with MsgSetWorkerServicePause.
+message EventWorkerServicePauseChanged {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool paused = 2;
+  uint64 height = 3;
+  string sender_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
