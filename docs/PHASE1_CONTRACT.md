@@ -492,6 +492,20 @@ record those actual payments; fault unfilled_amount is only the penalty shortfal
 Task event 137 (EventBuilderDispatchFaultRecorded) carries the same three amounts,
 so a Builder or Worker can account for the fault without querying its state.
 
+`DispatchParamsV1.max_omission_penalties_per_order` (36) and
+`max_omission_compensations_per_order` (37) limit what the upheld OMISSION challenges
+against one order add up to, over all its members and rounds. Zero is no limit. The
+penalty of a challenge is at most the first limit times the OMISSION penalty, less the
+penalties already taken for the order; its compensation is at most the second limit
+times worker_max, less the compensations already paid for the order. The amounts in
+fact paid count, so what the account could not cover for one Worker is left for the
+next. The two limits do not affect each other: a challenge without an entitled victim
+uses none of the compensation. Challenges are served in the order the chain executes
+them. One that finds nothing left is upheld and recorded like any other, with zero
+amounts, and is no fault of the challenger. unfilled_amount leaves out the part above
+the limit, and event 137 sets penalty_capped or compensation_capped. The parameters
+are those frozen for the task, like the penalty itself.
+
 An omission proof using a newer signed handraise_root must also supply
 bound_handraise_root, the signed preimage of the round's committed root. Verify
 both against the same chain/Builder, require the bound preimage's digest to match

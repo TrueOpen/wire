@@ -70,6 +70,18 @@
 - All four are zero by default, which keeps the earlier rules and every published
   params hash.
 
+### Limits of the omission charges of one order (`task.v1`)
+
+- `DispatchParamsV1.max_omission_penalties_per_order` (36) and
+  `max_omission_compensations_per_order` (37): how many times the OMISSION penalty and
+  the compensation of one Worker the upheld OMISSION challenges against one order can
+  add up to. Zero, the value of every earlier body, keeps the earlier rule: no limit.
+- The two fields are framed together in the params hash, only when at least one of them
+  is set, so no existing params hash changes. New vector
+  `task_params_v1_omission_limits`.
+- `EventBuilderDispatchFaultRecorded.penalty_capped` (9) and `compensation_capped` (10)
+  tell an amount that a limit lowered from one the Builder's account could not cover.
+
 ### Limits of the dispatch compensation (`task.v1`)
 
 - `DispatchParamsV1.unbonding_claim_exclusion_height` (33): from this height on, a
