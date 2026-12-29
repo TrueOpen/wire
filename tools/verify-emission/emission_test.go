@@ -73,7 +73,7 @@ func TestImportDirection(t *testing.T) {
 		}
 		checked++
 		for _, dependency := range file.Dependency {
-			for _, foreign := range []string{"hub/", "task/", "shield/", "nexus/", "cortex/", "emission/", "stakebook/", "timelock/", "custody/"} {
+			for _, foreign := range []string{"hub/", "task/", "shield/", "nexus/", "cortex/", "emission/", "stakebook/", "timelock/", "custody/", "issuance/"} {
 				if foreign != "emission/" && strings.HasPrefix(dependency, foreign) {
 					t.Errorf("%s imports %s; emission.v1 may only import shared.v1", file.Name, dependency)
 				}

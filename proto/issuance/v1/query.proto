@@ -1,0 +1,174 @@
+syntax = "proto3";
+package issuance.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "issuance/v1/issuance.proto";
+import "shared/v1/amount.proto";
+
+option go_package = "github.com/TrueOpen/node/x/issuance/types";
+
+// Query defines the read-only issuance queries.
+service Query {
+  // Params returns the current parameters.
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/params";
+  }
+  // Status returns the totals, the supply, and whether mints are stopped.
+  rpc Status(QueryStatusRequest) returns (QueryStatusResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/status";
+  }
+  // Mint returns the mint of one deposit.
+  rpc Mint(QueryMintRequest) returns (QueryMintResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/mint/{deposit_reference}";
+  }
+  // Mints pages over the mints, oldest first.
+  rpc Mints(QueryMintsRequest) returns (QueryMintsResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/mints";
+  }
+  // Burn returns one burn.
+  rpc Burn(QueryBurnRequest) returns (QueryBurnResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burn/{sequence}";
+  }
+  // Burns pages over the burns, oldest first.
+  rpc Burns(QueryBurnsRequest) returns (QueryBurnsResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns";
+  }
+  // BurnsByAddress pages over the burns of one address, oldest first.
+  rpc BurnsByAddress(QueryBurnsByAddressRequest) returns (QueryBurnsByAddressResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns/address/{burner_address}";
+  }
+  // BurnByReference returns the burn an address made with one withdrawal_reference.
+  // NotFound means that no such burn has been committed at the height of the answer.
+  rpc BurnByReference(QueryBurnByReferenceRequest) returns (QueryBurnByReferenceResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns/address/{burner_address}/reference/{withdrawal_reference}";
+  }
+  // BurnsByDay pages over the burns of one UTC day, oldest first.
+  rpc BurnsByDay(QueryBurnsByDayRequest) returns (QueryBurnsByDayResponse) {
+    option (google.api.http).get = "/TrueOpen/issuance/v1/burns/day/{day}";
+  }
+}
+
+// QueryParamsRequest is the request for Query/Params.
+message QueryParamsRequest {}
+
+// QueryParamsResponse returns the parameters.
+message QueryParamsResponse {
+  IssuanceParamsV1 params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  IssuanceParamsMetaState meta = 2 [(gogoproto.nullable) = false];
+}
+
+// QueryStatusRequest is the request for Query/Status.
+message QueryStatusRequest {}
+
+// QueryStatusResponse returns the state of the module at one height.
+message QueryStatusResponse {
+  string denom = 1;
+  shared.v1.Amount supply = 2 [(gogoproto.nullable) = false];
+  IssuanceTotals totals = 3 [(gogoproto.nullable) = false];
+  // Whether supply is what totals say.
+  bool balanced = 4;
+  IssuancePauseState pause = 5 [(gogoproto.nullable) = false];
+  // The current UTC day.
+  IssuanceDayUsage day_usage = 6 [(gogoproto.nullable) = false];
+}
+
+// QueryMintRequest names one deposit.
+message QueryMintRequest {
+  string deposit_reference = 1;
+}
+
+// QueryMintResponse returns its mint.
+message QueryMintResponse {
+  MintRecord mint = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryMintsRequest pages over the mints.
+message QueryMintsRequest {
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 1;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 2;
+}
+
+// QueryMintsResponse lists the mints.
+message QueryMintsResponse {
+  repeated MintRecord mints = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// QueryBurnRequest names one burn.
+message QueryBurnRequest {
+  uint64 sequence = 1;
+}
+
+// QueryBurnResponse returns the burn.
+message QueryBurnResponse {
+  BurnRecord burn = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryBurnsRequest pages over the burns.
+message QueryBurnsRequest {
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 1;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 2;
+}
+
+// QueryBurnsResponse lists the burns.
+message QueryBurnsResponse {
+  repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// QueryBurnsByAddressRequest pages over the burns of one address.
+message QueryBurnsByAddressRequest {
+  string burner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryBurnsByAddressResponse lists the burns.
+message QueryBurnsByAddressResponse {
+  repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}
+
+// QueryBurnByReferenceRequest names one burn by its burner and its reference. Two
+// addresses may use the same reference, so both are needed.
+message QueryBurnByReferenceRequest {
+  string burner_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string withdrawal_reference = 2;
+}
+
+// QueryBurnByReferenceResponse returns the burn.
+message QueryBurnByReferenceResponse {
+  BurnRecord burn = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryBurnsByDayRequest pages over the burns of one UTC day.
+message QueryBurnsByDayRequest {
+  // UNIX seconds divided by 86400.
+  uint64 day = 1;
+  // start_after resumes above this sequence (exclusive).
+  uint64 start_after = 2;
+  // limit caps the page (default 50, maximum 200).
+  uint32 limit = 3;
+}
+
+// QueryBurnsByDayResponse lists the burns.
+message QueryBurnsByDayResponse {
+  repeated BurnRecord burns = 1 [(gogoproto.nullable) = false];
+  // next is the start_after of the following page; zero at the end.
+  uint64 next = 2;
+}

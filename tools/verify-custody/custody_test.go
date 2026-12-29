@@ -1,4 +1,5 @@
-// Package verifycustody holds the contract checks of custody.v1. They run on the
+// Package verifycustody holds the contract checks of custody.v1 and of issuance.v1,
+// whose coins the issuer's custody account creates. They run on the
 // descriptor image that CI builds before the tool tests, and are skipped when it
 // is absent.
 package verifycustody
@@ -20,6 +21,12 @@ import (
 )
 
 const imagePath = "../../build/image.json"
+
+// checkedPackages are the proto packages and where their vectors are.
+var checkedPackages = []struct{ name, module, fixtures string }{
+	{"custody.v1", "custody", "../../testdata/custody/v1"},
+	{"issuance.v1", "issuance", "../../testdata/issuance/v1"},
+}
 
 type image struct {
 	File []struct {
@@ -66,26 +73,26 @@ func loadImage(t *testing.T) image {
 
 func TestImportDirection(t *testing.T) {
 	files := loadImage(t).File
-	checked := 0
-	for _, file := range files {
-		if file.Package != "custody.v1" {
-			continue
-		}
-		checked++
-		for _, dependency := range file.Dependency {
-			for _, foreign := range []string{"hub/", "task/", "shield/", "nexus/", "cortex/", "emission/", "stakebook/", "timelock/", "custody/"} {
-				if foreign != "custody/" && strings.HasPrefix(dependency, foreign) {
-					t.Errorf("%s imports %s; custody.v1 may only import shared.v1", file.Name, dependency)
+	for _, pkg := range checkedPackages {
+		checked := 0
+		for _, file := range files {
+			if file.Package != pkg.name {
+				continue
+			}
+			checked++
+			for _, dependency := range file.Dependency {
+				for _, foreign := range []string{"hub/", "task/", "shield/", "nexus/", "cortex/", "emission/", "stakebook/", "timelock/", "custody/", "issuance/"} {
+					if foreign != pkg.module+"/" && strings.HasPrefix(dependency, foreign) {
+						t.Errorf("%s imports %s; %s may only import shared.v1", file.Name, dependency, pkg.name)
+					}
 				}
 			}
 		}
-	}
-	if checked == 0 {
-		t.Fatal("no custody.v1 file in the image")
+		if checked == 0 {
+			t.Fatalf("no %s file in the image", pkg.name)
+		}
 	}
 }
-
-const fixtureDir = "../../testdata/custody/v1"
 
 type vector struct {
 	Name          string         `json:"name"`
@@ -108,9 +115,9 @@ type vector struct {
 	} `json:"domain"`
 }
 
-func loadVectors(t *testing.T) []vector {
+func loadVectors(t *testing.T, dir string) []vector {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(fixtureDir, "wallet_messages_amino_v1.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, "wallet_messages_amino_v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,82 +138,86 @@ func loadVectors(t *testing.T) []vector {
 // TestMsgContract requires every message to have its amino name and one signer,
 // and every message a wallet signs to be flat and to have a vector.
 func TestMsgContract(t *testing.T) {
-	covered := map[string]bool{}
-	for _, row := range loadVectors(t) {
-		covered[row.MessageType] = true
-	}
-	checked := 0
-	for _, file := range loadImage(t).File {
-		if file.Package != "custody.v1" {
-			continue
+	for _, pkg := range checkedPackages {
+		covered := map[string]bool{}
+		for _, row := range loadVectors(t, pkg.fixtures) {
+			covered[row.MessageType] = true
 		}
-		for _, message := range file.MessageType {
-			if !strings.HasPrefix(message.Name, "Msg") || strings.HasSuffix(message.Name, "Response") {
+		checked := 0
+		for _, file := range loadImage(t).File {
+			if file.Package != pkg.name {
 				continue
 			}
-			checked++
-			if want := "trueopen/x/custody/" + message.Name; message.Options.Amino != want {
-				t.Errorf("%s has amino.name %q, want %q", message.Name, message.Options.Amino, want)
-			}
-			if len(message.Options.Signer) != 1 {
-				t.Errorf("%s has signers %v, want one", message.Name, message.Options.Signer)
-				continue
-			}
-			if message.Options.Signer[0] == "authority" {
-				continue
-			}
-			if !covered["/custody.v1."+message.Name] {
-				t.Errorf("%s is signed by a wallet and has no vector", message.Name)
-			}
-			if len(message.OneofDecl) != 0 {
-				t.Errorf("%s is signed by a wallet and has a oneof", message.Name)
-			}
-			for _, field := range message.Field {
-				if field.Type == "TYPE_MESSAGE" && field.TypeName != ".shared.v1.Amount" {
-					t.Errorf("%s.%s nests %s; a wallet message is flat", message.Name, field.Name, field.TypeName)
+			for _, message := range file.MessageType {
+				if !strings.HasPrefix(message.Name, "Msg") || strings.HasSuffix(message.Name, "Response") {
+					continue
+				}
+				checked++
+				if want := "trueopen/x/" + pkg.module + "/" + message.Name; message.Options.Amino != want {
+					t.Errorf("%s has amino.name %q, want %q", message.Name, message.Options.Amino, want)
+				}
+				if len(message.Options.Signer) != 1 {
+					t.Errorf("%s has signers %v, want one", message.Name, message.Options.Signer)
+					continue
+				}
+				if message.Options.Signer[0] == "authority" {
+					continue
+				}
+				if !covered["/"+pkg.name+"."+message.Name] {
+					t.Errorf("%s is signed by a wallet and has no vector", message.Name)
+				}
+				if len(message.OneofDecl) != 0 {
+					t.Errorf("%s is signed by a wallet and has a oneof", message.Name)
+				}
+				for _, field := range message.Field {
+					if field.Type == "TYPE_MESSAGE" && field.TypeName != ".shared.v1.Amount" {
+						t.Errorf("%s.%s nests %s; a wallet message is flat", message.Name, field.Name, field.TypeName)
+					}
 				}
 			}
 		}
-	}
-	if checked == 0 {
-		t.Fatal("no custody.v1 message in the image")
+		if checked == 0 {
+			t.Fatalf("no %s message in the image", pkg.name)
+		}
 	}
 }
 
 func TestFixtureManifest(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(fixtureDir, "manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest struct {
-		Files []struct {
-			Path   string `json:"path"`
-			Bytes  int    `json:"bytes"`
-			SHA256 string `json:"sha256"`
-		} `json:"files"`
-	}
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	listed := map[string]bool{"manifest.json": true}
-	for _, file := range manifest.Files {
-		listed[file.Path] = true
-		content, err := os.ReadFile(filepath.Join(fixtureDir, file.Path))
+	for _, pkg := range checkedPackages {
+		raw, err := os.ReadFile(filepath.Join(pkg.fixtures, "manifest.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum := sha256.Sum256(content)
-		if len(content) != file.Bytes || hex.EncodeToString(sum[:]) != file.SHA256 {
-			t.Errorf("%s differs from the manifest", file.Path)
+		var manifest struct {
+			Files []struct {
+				Path   string `json:"path"`
+				Bytes  int    `json:"bytes"`
+				SHA256 string `json:"sha256"`
+			} `json:"files"`
 		}
-	}
-	entries, err := os.ReadDir(fixtureDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		if !listed[entry.Name()] {
-			t.Errorf("%s is not in the manifest", entry.Name())
+		if err := json.Unmarshal(raw, &manifest); err != nil {
+			t.Fatal(err)
+		}
+		listed := map[string]bool{"manifest.json": true}
+		for _, file := range manifest.Files {
+			listed[file.Path] = true
+			content, err := os.ReadFile(filepath.Join(pkg.fixtures, file.Path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sum := sha256.Sum256(content)
+			if len(content) != file.Bytes || hex.EncodeToString(sum[:]) != file.SHA256 {
+				t.Errorf("%s of %s differs from the manifest", file.Path, pkg.name)
+			}
+		}
+		entries, err := os.ReadDir(pkg.fixtures)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if !listed[entry.Name()] {
+				t.Errorf("%s is not in the manifest", entry.Name())
+			}
 		}
 	}
 }
@@ -214,56 +225,58 @@ func TestFixtureManifest(t *testing.T) {
 // TestWalletVectors recomputes every vector without the libraries that produced
 // it.
 func TestWalletVectors(t *testing.T) {
-	for _, row := range loadVectors(t) {
-		t.Run(row.Name, func(t *testing.T) {
-			decoder := json.NewDecoder(strings.NewReader(row.SignDoc))
-			decoder.UseNumber()
-			var doc map[string]any
-			if err := decoder.Decode(&doc); err != nil {
-				t.Fatal(err)
-			}
-			canonical, err := json.Marshal(doc)
-			if err != nil || string(canonical) != row.SignDoc {
-				t.Fatal("the sign doc is not sorted compact JSON")
-			}
-			if sum := sha256.Sum256(canonical); hex.EncodeToString(sum[:]) != row.SHA256 {
-				t.Fatal("sign doc checksum mismatch")
-			}
-			messages := doc["msgs"].([]any)
-			if len(messages) != 1 {
-				t.Fatal("a wallet transaction carries one message")
-			}
-			if name := messages[0].(map[string]any)["type"]; name != "trueopen/x/custody/"+strings.TrimPrefix(row.MessageType, "/custody.v1.") {
-				t.Fatalf("sign doc names %v", name)
-			}
-			delete(doc, "msgs")
-			doc["msg0"] = messages[0]
-			if !reflect.DeepEqual(doc, row.Message) {
-				t.Fatal("the typed message is not the projection of the sign doc")
-			}
-			primary, types, err := eip712.ParseEncodeType(row.EncodeType)
-			if err != nil {
-				t.Fatal(err)
-			}
-			domain := row.Domain
-			separator, err := (eip712.Domain{Name: domain.Name, Version: domain.Version, ChainID: domain.ChainID, VerifyingContract: &domain.Contract, Salt: &domain.Salt}).Separator()
-			if err != nil {
-				t.Fatal(err)
-			}
-			hash := hashStruct(t, types, primary, doc)
-			digest := eip712.SigningDigest(separator, hash)
-			if hex.EncodeToString(separator[:]) != row.Separator || hex.EncodeToString(hash[:]) != row.HashStruct || hex.EncodeToString(digest[:]) != row.SigningDigest {
-				t.Fatal("EIP-712 digest mismatch")
-			}
-			signature, err := hex.DecodeString(row.Signature)
-			if err != nil {
-				t.Fatal(err)
-			}
-			address, err := eip712.Recover(digest, signature)
-			if err != nil || hex.EncodeToString(address[:]) != row.Address {
-				t.Fatal("signature mismatch")
-			}
-		})
+	for _, pkg := range checkedPackages {
+		for _, row := range loadVectors(t, pkg.fixtures) {
+			t.Run(pkg.module+"/"+row.Name, func(t *testing.T) {
+				decoder := json.NewDecoder(strings.NewReader(row.SignDoc))
+				decoder.UseNumber()
+				var doc map[string]any
+				if err := decoder.Decode(&doc); err != nil {
+					t.Fatal(err)
+				}
+				canonical, err := json.Marshal(doc)
+				if err != nil || string(canonical) != row.SignDoc {
+					t.Fatal("the sign doc is not sorted compact JSON")
+				}
+				if sum := sha256.Sum256(canonical); hex.EncodeToString(sum[:]) != row.SHA256 {
+					t.Fatal("sign doc checksum mismatch")
+				}
+				messages := doc["msgs"].([]any)
+				if len(messages) != 1 {
+					t.Fatal("a wallet transaction carries one message")
+				}
+				if name := messages[0].(map[string]any)["type"]; name != "trueopen/x/"+pkg.module+"/"+strings.TrimPrefix(row.MessageType, "/"+pkg.name+".") {
+					t.Fatalf("sign doc names %v", name)
+				}
+				delete(doc, "msgs")
+				doc["msg0"] = messages[0]
+				if !reflect.DeepEqual(doc, row.Message) {
+					t.Fatal("the typed message is not the projection of the sign doc")
+				}
+				primary, types, err := eip712.ParseEncodeType(row.EncodeType)
+				if err != nil {
+					t.Fatal(err)
+				}
+				domain := row.Domain
+				separator, err := (eip712.Domain{Name: domain.Name, Version: domain.Version, ChainID: domain.ChainID, VerifyingContract: &domain.Contract, Salt: &domain.Salt}).Separator()
+				if err != nil {
+					t.Fatal(err)
+				}
+				hash := hashStruct(t, types, primary, doc)
+				digest := eip712.SigningDigest(separator, hash)
+				if hex.EncodeToString(separator[:]) != row.Separator || hex.EncodeToString(hash[:]) != row.HashStruct || hex.EncodeToString(digest[:]) != row.SigningDigest {
+					t.Fatal("EIP-712 digest mismatch")
+				}
+				signature, err := hex.DecodeString(row.Signature)
+				if err != nil {
+					t.Fatal(err)
+				}
+				address, err := eip712.Recover(digest, signature)
+				if err != nil || hex.EncodeToString(address[:]) != row.Address {
+					t.Fatal("signature mismatch")
+				}
+			})
+		}
 	}
 }
 
