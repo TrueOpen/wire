@@ -1,6 +1,6 @@
 {
   "schema": "trueopen-order-lifetime-v1",
-  "maximum_protocol_blocks": "7200",
+  "maximum_protocol_blocks": "10800",
   "recommended_test_blocks": "7200",
   "notes": [
     "Heights and limits are decimal strings to preserve uint64 values across languages.",
@@ -33,8 +33,8 @@
     {
       "name": "protocol_limit_inclusive",
       "earliest_submit_height": "100",
-      "order_expire_height": "7300",
-      "max_order_lifetime_blocks": "7200",
+      "order_expire_height": "10900",
+      "max_order_lifetime_blocks": "10800",
       "allowed": true
     },
     {
@@ -48,7 +48,7 @@
       "name": "policy_above_protocol_limit",
       "earliest_submit_height": "100",
       "order_expire_height": "100",
-      "max_order_lifetime_blocks": "7201",
+      "max_order_lifetime_blocks": "10801",
       "allowed": false
     },
     {
