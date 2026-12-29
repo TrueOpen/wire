@@ -22,7 +22,8 @@
   and `MsgSetWorkerServicePause`; the queries `WorkerFreeze`, `OperatorPauses`,
   `SettlementReview`, `SettlementReviews`, `SettlementReviewOrders`, `OrderPay` and
   `EvidenceUse`.
-- `DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT` (49) refuses a record above
+- `DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT` (49), with
+  `DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT` (6), refuses a record above
   `freeze_inflight_cap`.
 - `MaterialPauseState` keeps what a stop replaced (5-8), so that it can be undone.
 - `ServiceBondState.pause_reasons` documents the bit 8 and gets 16, 32 and 64.

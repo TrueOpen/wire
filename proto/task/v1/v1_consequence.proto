@@ -448,12 +448,13 @@ message V1PenaltySummaryPruneState {
 // (kind, item key)); the item is retried with the C1 quarantine backoff.
 message V1DeadlineRetryState {
   // 1 material window, 2 audit life cap, 3 escalation, 4 gray review,
-  // 5 gray watch. Under freeze_rule 1 also 6 a freeze, 7 an executed penalty, 8 a
-  // review case, 9 the payment of a Worker.
+  // 5 gray watch, 6 review and watch gate. Under freeze_rule 1 also 7 a freeze, 8 an
+  // executed penalty, 9 a review case, 10 the payment of a Worker.
   uint32 kind = 1;
   bytes item_key = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   uint32 failures = 3;
-  // Height of the next try. Written for the kinds 6-9 only.
+  // Height of the next try, zero when it does not wait at the moment. Written for the
+  // kinds 7-10 only.
   uint64 retry_height = 4;
 }
 
