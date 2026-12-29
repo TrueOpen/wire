@@ -175,9 +175,9 @@ message GenesisState {
   repeated WorkerRefusedReceiptCountState worker_refused_receipt_counts = 128 [(gogoproto.nullable) = false];
   repeated bytes refused_receipt_task_ids = 129 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // Unset on a chain that never had fault_pause_rules.
-  FaultPauseGenesisState fault_pauses = 130;
+  FaultPauseGenesisState fault_pauses = 131;
   // Unset on a chain whose freeze_rule is 0.
-  FreezeGenesisState freeze = 131;
+  FreezeGenesisState freeze = 132;
 }
 
 // TaskParamsHistoryState retains one superseded parameter body. Version zero

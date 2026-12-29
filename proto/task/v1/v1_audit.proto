@@ -341,17 +341,17 @@ message TaskAuditMetaState {
   // The order was settled as not drawn and a recheck audits it now. conclusion is
   // unset meanwhile; the settlement does not run again.
   bool recheck_open = 46;
-  // Fields 47-49 are written only under freeze_rule 1 (v1_freeze.proto).
+  // Fields 48-51 are written only under freeze_rule 1 (v1_freeze.proto).
   // Dispatched during a freeze or a review of the Worker: audited in any case, also
   // when that has ended before the draw.
-  bool freeze_audit_required = 47;
+  bool freeze_audit_required = 48;
   // It counts in WorkerWatchedOrdersState.open_orders.
-  bool watched = 48;
+  bool watched = 49;
   // The review case that takes the conclusion, or zero.
-  uint64 review_case_id = 49;
+  uint64 review_case_id = 50;
   // Set when nothing uses the evidence of the order any more (EvidenceUseV1): it is
   // kept up to this height. Zero before, and again when a new use comes.
-  uint64 evidence_kept_until_height = 50;
+  uint64 evidence_kept_until_height = 51;
 }
 
 // GatewayReceiptCountState counts, for one gateway and settlement period, the
