@@ -106,6 +106,8 @@ enum FaultPauseEndV1 {
   FAULT_PAUSE_END_V1_EXPIRED = 1;
   // An outage that was declared afterwards covers its faults.
   FAULT_PAUSE_END_V1_OUTAGE = 2;
+  // The order turned out to be no fault; after late audit material only.
+  FAULT_PAUSE_END_V1_WITHDRAWN = 3;
 }
 
 // EventFaultPauseEnded is emitted when a pause ends. The operator can still be

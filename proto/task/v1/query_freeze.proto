@@ -7,6 +7,7 @@ import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/fault_pause.proto";
 import "task/v1/penalty.proto";
+import "task/v1/v1_consequence.proto";
 import "task/v1/v1_freeze.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -55,6 +56,8 @@ message QuerySettlementReviewResponse {
   SettlementReviewCaseState review = 1 [(gogoproto.nullable) = false];
   // Time left on the freeze clock; zero while BUILDING and after the limit.
   uint64 remaining_ms = 2;
+  // CONVICTION: the hits it is about, with the orders they come from.
+  repeated SporadicHitEntryV1 hits = 3 [(gogoproto.nullable) = false];
 }
 
 // QuerySettlementReviewsRequest selects cases.

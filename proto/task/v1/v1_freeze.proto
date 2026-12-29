@@ -5,6 +5,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
+import "task/v1/session.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -241,6 +242,10 @@ message WorkerForfeitState {
 message WorkerForfeitedThroughState {
   string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   uint64 height = 2;
+  // Settlement periods whose advanced verification fees an order forfeited later still
+  // pays back: from the first of any penalty to the last.
+  uint64 first_subsidy_period = 3;
+  uint64 last_subsidy_period = 4;
 }
 
 // WorkerPayQueueState is a Worker that has something to be paid (key worker). The
@@ -251,12 +256,13 @@ message WorkerPayQueueState {
 }
 
 // HeldOrderPayState is the Worker's pay of a settled order that is in no batch (key
-// task_id). The money is in the batch account.
+// task_id). The money is in the batch account until the status is final. The row then
+// stays as long as the evidence of the order, so that nothing is paid twice.
 message HeldOrderPayState {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
-  // LATE_DUE, LATE_DUE_RELEASED or REVIEW_HELD.
+  // LATE_DUE, LATE_DUE_RELEASED, REVIEW_HELD or a final one.
   OrderPayStatusV1 status = 4;
   // A review decided that it is paid. It is not reviewed again.
   bool review_paid = 5;
@@ -272,8 +278,8 @@ message RefundOwedState {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
-  // Fixed when the refund was decided.
-  string refund_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Of the session, as it was when the refund was decided.
+  SessionRefundTargetV1 refund_target = 4 [(gogoproto.nullable) = false];
   uint64 decided_height = 5;
   uint32 failures = 6;
   uint64 next_attempt_height = 7;
@@ -325,7 +331,8 @@ enum SettlementReviewSourceV1 {
   // The audit of the order ended before anybody decided.
   SETTLEMENT_REVIEW_SOURCE_V1_AUDIT = 2;
   // Nobody decided in settlement_review_seconds: paid, or refunded when nobody but
-  // the Worker says how much is billed.
+  // the Worker says how much is billed. An order whose audit is still running is not
+  // decided by this; it waits for the conclusion.
   SETTLEMENT_REVIEW_SOURCE_V1_EXPIRED = 3;
   // A penalty of the Worker is being executed.
   SETTLEMENT_REVIEW_SOURCE_V1_PENALTY = 4;
@@ -377,7 +384,9 @@ message SettlementReviewCaseState {
   uint64 open_audits = 18;
   // Orders decided and not carried out.
   uint64 unexecuted_orders = 19;
-  // Decision on every order that was open at the time, and what made it.
+  // A decision on every undecided order, while it is carried out; unset before and
+  // after. It leaves out orders with not_in_rest. No further decision is taken
+  // meanwhile, and the time limit waits for its end.
   SettlementReviewDecisionV1 rest_decision = 20;
   SettlementReviewSourceV1 rest_source = 21;
   SettlementSweepCursorV1 cursor = 22 [(gogoproto.nullable) = false];
@@ -402,6 +411,9 @@ message SettlementReviewOrderState {
   SettlementReviewSourceV1 source = 8;
   uint64 decided_height = 9;
   bool executed = 10;
+  // The billing check came while a decision on the rest was carried out that left the
+  // order out for the want of it.
+  bool not_in_rest = 11;
 }
 
 // ConvictionReviewDecisionV1 is the decision of a CONVICTION case.
@@ -440,6 +452,9 @@ message FreezeGenesisState {
   repeated SettlementReviewCaseState review_cases = 12 [(gogoproto.nullable) = false];
   repeated SettlementReviewOrderState review_orders = 13 [(gogoproto.nullable) = false];
   repeated WorkerWatchedOrdersState watched_orders = 14 [(gogoproto.nullable) = false];
+  // The Worker whose orders the sweeps handled last; they go on after it, in the order
+  // of the addresses. Empty before the first one.
+  string last_swept_worker = 15 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
 // EventWorkerFrozen is emitted when the pay of a Worker is held.
@@ -497,7 +512,8 @@ message EventFreezeExpired {
 }
 
 // EventOrderPayChanged is emitted on every change of the pay status of an order under
-// freeze_rule 1, except the payment of a whole batch.
+// freeze_rule 1, with one exception: EventWorkerBatchSettled stands for the change from
+// BATCH_DUE to PAID of every order of the batch that is BATCH_DUE then.
 message EventOrderPayChanged {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
@@ -542,7 +558,8 @@ message EventSettlementReviewWarning {
   uint64 height = 4;
   // From 1.
   uint32 warning = 5;
-  // The time is over: the open orders are paid, those of open_unproven refunded.
+  // The time is over: the open orders are paid, those of open_unproven refunded, and
+  // those of open_audits wait for their conclusion.
   bool expired = 6;
   // Time left on the freeze clock.
   uint64 remaining_ms = 7;

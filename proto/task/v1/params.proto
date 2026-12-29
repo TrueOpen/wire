@@ -504,8 +504,13 @@ message VerificationParamsV1 {
   // hold then ends with the penalty withdrawn; one that a brake froze or that
   // failed to execute then holds only its own amount. 0: no limit, and the slash
   // is computed at execution as before.
+  // Under freeze_rule 1: how long a manual hold lasts. Governance can extend it once.
+  // The penalty is then withdrawn.
   uint64 withdraw_hold_max_blocks = 236;
   // Longest time a penalty of the whole bond holds it. Positive exactly when 236 is.
+  // Under freeze_rule 1, and then at least twice 236: how long a brake or failed tries
+  // to execute hold a penalty back. It cannot be extended. The penalty is then
+  // withdrawn; when its execution had begun, the rest of the slash is given up instead.
   uint64 penalty_lock_max_blocks = 237;
 
   // A receipt the Worker submitted after the Task Builders' window waits this
@@ -614,7 +619,8 @@ message VerificationParamsV1 {
   // Confirmed cheats that tombstone a Worker, 1..3.
   uint32 cheat_tombstone_at = 261;
   // Time for a review. What nobody decided is then paid to the Worker, or refunded when
-  // nobody but the Worker says how much is billed.
+  // nobody but the Worker says how much is billed. An order whose audit is still
+  // running waits for its conclusion.
   uint64 settlement_review_seconds = 262;
   // Times after the start of a review at which it is reported as undecided; ascending,
   // at most 8, each below settlement_review_seconds.
