@@ -257,12 +257,14 @@ Lifecycle checks read the Session's fixed parameter version.
 `worker_claim_window_blocks` (34) and `max_worker_claims_per_window` (35) are read
 from the current parameters, not from the Session's version. A record refused at or
 above the first height because of its winner's own unbonding leaves a winner-ineligible
-marker with reason UNBONDING. That is: the winner has a pause for an outstanding
-unbonding, or its bond is below the tier floor or the order value multiple and would
-meet it together with the amount it is unbonding. That marker is not a fault. From
-the same height on, a record past its deadline leaves no marker of any reason and no
-fault, and the ticket keeps its claim. Where such a record would have left a marker, it
-is refused with RECORD_LATE. Any other refusal that comes before the check of the
+marker with reason UNBONDING. That is: the winner is unbonding its whole bond, has a
+pause for an outstanding unbonding, or its bond is below the minimum stake, the task
+liability, the tier floor or the order value multiple and would meet it together with
+the amount it is unbonding. That marker is not a fault. A tombstoned winner keeps the
+reason TOMBSTONED. From the same height on, a record past its deadline, or past the
+expiry of its accept, leaves no marker of any reason and no fault, and the ticket keeps
+its claim. Where such a record would have left a marker, it is refused with
+RECORD_LATE. Any other refusal that comes before the check of the
 deadline keeps its own code, also for a record past its deadline: for example
 WINNER_NOT_ELIGIBLE for a winner without an active service key. The pair limits how many claims one Worker
 registers in any run of consecutive blocks of that length, whatever became of them,
