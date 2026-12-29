@@ -385,7 +385,7 @@ message MsgCustodySetIssuanceParamsResponse {
 }
 
 // MsgCustodyPauseIssuance stops every mint and remint at once. It is no proposal: one
-// member is enough. Burns go on.
+// member of the issuer's account is enough, and no other account can. Burns go on.
 message MsgCustodyPauseIssuance {
   option (cosmos.msg.v1.signer) = "member_address";
   option (amino.name) = "trueopen/x/custody/MsgCustodyPauseIssuance";

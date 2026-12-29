@@ -16,15 +16,17 @@ message IssuanceParamsV1 {
 
   // Parameter body schema version; 1 for this contract.
   uint32 schema_version = 1;
-  // The largest amount one mint may create. A larger one is refused, also when it
-  // waited. Zero allows no mint. A remint has the amount of its burn whatever this says.
+  // The largest amount one mint may create. A larger one is refused.
+  // Zero allows no mint. A remint has the amount of its burn whatever this says.
   shared.v1.Amount mint_limit = 2 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];
-  // The most that is created on one UTC day without waiting. A mint or remint that
-  // would go above it waits for CustodyLimits.delay_seconds, at least 48 hours, after it
-  // is approved. What waited counts on the day it is created. Zero makes every one wait.
+  // The most that is created on one UTC day without waiting, mints and remints together.
+  // A mint that would go above it is refused: when it is proposed, at its last approval
+  // and when it is executed. A remint that would go above it waits for
+  // CustodyLimits.delay_seconds, at least 48 hours, after it is approved, and counts on
+  // the day it is created. Zero allows no mint and makes every remint wait.
   shared.v1.Amount daily_mint_limit = 3 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true

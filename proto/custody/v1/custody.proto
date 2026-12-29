@@ -43,10 +43,10 @@ enum CustodyActionKind {
   // Refuse an emergency upgrade as the timelock's canceller. It has no delay.
   CUSTODY_ACTION_KIND_VETO_EMERGENCY = 15;
   // Create coins of the business denom against a deposit; for the issuer's account.
-  // It has a delay above IssuanceParamsV1.daily_mint_limit of issuance.v1.
+  // It has no delay. Above IssuanceParamsV1.daily_mint_limit of issuance.v1 it is refused.
   CUSTODY_ACTION_KIND_MINT = 16;
-  // Create the amount of one burn again for its burner, because the payout failed. The
-  // delay is that of MINT.
+  // Create the amount of one burn again for its burner, because the payout failed. It
+  // has a delay above IssuanceParamsV1.daily_mint_limit.
   CUSTODY_ACTION_KIND_REMINT = 17;
   // Allow mints again after a member stopped them. It has no delay.
   CUSTODY_ACTION_KIND_RESUME_ISSUANCE = 18;
