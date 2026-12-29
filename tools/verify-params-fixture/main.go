@@ -97,6 +97,7 @@ func fieldRange(first, last int) []int {
 var framedWhenSet = map[string][]frameGroup{
 	".task.v1.DispatchParamsV1": {
 		{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 35)},
+		{fields: fieldRange(36, 37)},
 	},
 	".task.v1.VerificationParamsV1": {
 		{fields: fieldRange(193, 198)},
