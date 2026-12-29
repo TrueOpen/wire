@@ -131,6 +131,9 @@ message UnreportedOrderState {
   uint32 failed_attempts = 6;
   // Block time of the first attempt, in Unix seconds. The attempts end some time after it.
   uint64 first_failed_time = 7;
+  // The task whose Worker the order kept, or empty. Its renewal group stays while the
+  // order waits.
+  bytes anchor_task_id = 8 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // UnreportedCheckerFeeV1 is what one Checker was paid.
