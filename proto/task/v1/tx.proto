@@ -12,6 +12,7 @@ import "task/v1/deadline.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/msg_challenge.proto";
 import "task/v1/msg_dispatch.proto";
+import "task/v1/msg_freeze.proto";
 import "task/v1/msg_session.proto";
 import "task/v1/msg_settlement.proto";
 import "task/v1/msg_verification.proto";
@@ -202,4 +203,12 @@ service Msg {
   rpc ClaimGatewayFaultPay(MsgClaimGatewayFaultPay) returns (MsgClaimGatewayFaultPayResponse);
   // DecideQuotaRefunds decides refunds the chain could not; signed by governance.
   rpc DecideQuotaRefunds(MsgDecideQuotaRefunds) returns (MsgDecideQuotaRefundsResponse);
+  // ResolveSettlementReview decides where the money of reviewed orders goes.
+  rpc ResolveSettlementReview(MsgResolveSettlementReview) returns (MsgResolveSettlementReviewResponse);
+  // ResolveConvictionReview decides whether sporadic hits are a confirmed cheat.
+  rpc ResolveConvictionReview(MsgResolveConvictionReview) returns (MsgResolveConvictionReviewResponse);
+  // DismissFreezeCause closes a cause of a freeze as a mistake.
+  rpc DismissFreezeCause(MsgDismissFreezeCause) returns (MsgDismissFreezeCauseResponse);
+  // SetWorkerServicePause lets a Worker stop or resume taking orders.
+  rpc SetWorkerServicePause(MsgSetWorkerServicePause) returns (MsgSetWorkerServicePauseResponse);
 }

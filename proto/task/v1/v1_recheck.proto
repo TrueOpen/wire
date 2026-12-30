@@ -140,6 +140,11 @@ message RecheckTriggerState {
   uint64 seed_height = 20;
   // Orders this recheck started to audit, ended ones included.
   uint32 audited_orders = 21;
+  // Written only under freeze_rule 1. Of held_orders, those whose audit ended, also
+  // when another recheck started it, and those of them that ended in a hard reject or
+  // without their material.
+  uint32 ended_orders = 22;
+  uint32 failed_orders = 23;
 }
 
 // RecheckHoldState says that a recheck holds an order, and as which of its

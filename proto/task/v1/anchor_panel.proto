@@ -9,6 +9,7 @@ import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/anchor.proto";
+import "task/v1/v1_freeze.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -110,6 +111,24 @@ message WorkerBatchState {
   // Rechecks that still pick orders of this batch; while non-zero the batch is
   // not paid.
   uint32 recheck_selecting_count = 22;
+  // Fields 23-30 are written only under freeze_rule 1 (v1_freeze.proto). What is paid
+  // apart from the batch, what a review case holds, what was refunded other than by a
+  // recheck, and what was paid apart from the batch.
+  shared.v1.Amount late_due_amount = 23;
+  shared.v1.Amount review_held_amount = 24;
+  shared.v1.Amount other_refunded_amount = 25;
+  shared.v1.Amount direct_paid_amount = 26;
+  // worker_net of all settled members. worker_due (paid_amount once paid), the four
+  // amounts above, recheck_held_amount, recheck_refunded_amount and forfeited_amount
+  // add up to it.
+  shared.v1.Amount member_net_total = 27;
+  // The last freeze that sorted its orders at its limit, or zero. A later freeze sorts
+  // them again: more orders can have been settled since.
+  uint64 sorted_freeze_id = 28;
+  // The freeze clock when the batch was created.
+  FreezeClockReadingV1 created = 29;
+  // batch_publication_window_blocks when the batch was created.
+  uint64 publication_window_blocks = 30;
 }
 
 // WorkerBatchTaskState records that one task belongs to one Worker batch and
@@ -122,6 +141,13 @@ message WorkerBatchTaskState {
   bool final = 4;
   // The Worker net credited for the task once final PASS.
   shared.v1.Amount worker_net = 5 [(gogoproto.nullable) = false];
+  // Written only under freeze_rule 1 (v1_freeze.proto). An order that a review case
+  // took before it was settled has left the batch: it stays OPEN_IN_REVIEW here, with
+  // worker_net zero, and no sum of the batch counts it. What became of it is in its
+  // SettlementReviewOrderState and HeldOrderPayState.
+  OrderPayStatusV1 pay_status = 6;
+  // A review decided that it is paid. It is not reviewed again.
+  bool review_paid = 7;
 }
 
 // WorkerTimeoutLedgerState records the settlement periods in which a Worker

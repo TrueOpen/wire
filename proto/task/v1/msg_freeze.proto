@@ -1,0 +1,97 @@
+syntax = "proto3";
+package task.v1;
+
+import "amino/amino.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/common.proto";
+import "shared/v1/rest_encoding.proto";
+import "task/v1/v1_freeze.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// MsgResolveSettlementReview decides orders of an open SETTLEMENT case. The signer is
+// settlement_review_authority. A decision is final. It is rejected when the time of
+// the case is over or a penalty took the case over.
+message MsgResolveSettlementReview {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgResolveSettlementReview";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 case_id = 2;
+  SettlementReviewDecisionV1 decision = 3;
+  // At most 64, ascending, all undecided. PAY and FORFEIT are rejected for an order
+  // with billing_unproven. Empty: every order that is still undecided; PAY and
+  // FORFEIT then leave the orders with billing_unproven open.
+  repeated bytes task_ids = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reason = 5;
+}
+
+// MsgResolveSettlementReviewResponse reports what was decided.
+message MsgResolveSettlementReviewResponse {
+  uint64 decided_orders = 1;
+  shared.v1.Amount decided_amount = 2 [(gogoproto.nullable) = false];
+  // Undecided orders that are left.
+  uint64 open_orders = 3;
+}
+
+// MsgResolveConvictionReview decides an open CONVICTION case. The signer is
+// cheat_review_authority.
+message MsgResolveConvictionReview {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgResolveConvictionReview";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 case_id = 2;
+  ConvictionReviewDecisionV1 decision = 3;
+  string reason = 4;
+}
+
+// MsgResolveConvictionReviewResponse returns the pending penalty of a CONVICT.
+message MsgResolveConvictionReviewResponse {
+  uint64 effect_id = 1;
+}
+
+// MsgDismissFreezeCause closes a cause of a freeze as a mistake, with the escalation,
+// the recheck and the material pause it brought. The signer is
+// cheat_review_authority. It says nothing about where money goes. A cause of the kind
+// PENDING_PENALTY is rejected: MsgResolvePendingCheatEffect cancels the penalty.
+message MsgDismissFreezeCause {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "trueopen/x/task/MsgDismissFreezeCause";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Of the present freeze, so that a late decision does not reach the next one.
+  uint64 freeze_id = 3;
+  FreezeCauseKindV1 kind = 4;
+  bytes task_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string reason = 6;
+}
+
+// MsgDismissFreezeCauseResponse reports what is left of the freeze.
+message MsgDismissFreezeCauseResponse {
+  uint32 open_causes = 1;
+  bool unfrozen = 2;
+}
+
+// MsgSetWorkerServicePause lets a Worker stop taking orders, and take them again. The
+// signer is the operator or its current service address. Stopping is rejected during a
+// freeze, an escalation and a review. Orders accepted before are finished as usual.
+message MsgSetWorkerServicePause {
+  option (cosmos.msg.v1.signer) = "sender_address";
+  option (amino.name) = "trueopen/x/task/MsgSetWorkerServicePause";
+
+  string sender_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool paused = 3;
+}
+
+// MsgSetWorkerServicePauseResponse reports whether anything changed.
+message MsgSetWorkerServicePauseResponse {
+  shared.v1.MutationStatusV1 status = 1;
+  // ServiceBondState.pause_reasons after the message.
+  uint32 pause_reasons = 2;
+}

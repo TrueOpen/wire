@@ -1,0 +1,148 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/amount.proto";
+import "shared/v1/rest_encoding.proto";
+import "task/v1/fault_pause.proto";
+import "task/v1/penalty.proto";
+import "task/v1/v1_consequence.proto";
+import "task/v1/v1_freeze.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// QueryWorkerFreezeRequest selects one Worker.
+message QueryWorkerFreezeRequest {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryWorkerFreezeResponse returns whether and why the pay of a Worker is held. A
+// field without a row is unset.
+message QueryWorkerFreezeResponse {
+  WorkerFreezeState freeze = 1;
+  // How long the freeze lasts by its clock, without the outage that is credited.
+  uint64 frozen_ms = 2;
+  WorkerForfeitState forfeit = 3;
+  // Zero when nothing was ever forfeited.
+  uint64 forfeited_through_height = 4;
+  // Open orders that count towards freeze_inflight_cap.
+  uint32 watched_orders = 5;
+  // Cases that are not closed, ascending.
+  repeated uint64 review_case_ids = 6;
+}
+
+// QueryOperatorPausesRequest selects one operator.
+message QueryOperatorPausesRequest {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryOperatorPausesResponse returns why an operator gets no new work.
+message QueryOperatorPausesResponse {
+  // ServiceBondState.pause_reasons; zero without a bond row.
+  uint32 pause_reasons = 1;
+  // Rows of every kind, running or not, ascending by kind.
+  repeated FaultPauseState fault_pauses = 2 [(gogoproto.nullable) = false];
+  MaterialPauseState material_pause = 3;
+}
+
+// QuerySettlementReviewRequest selects one case.
+message QuerySettlementReviewRequest {
+  uint64 case_id = 1;
+}
+
+// QuerySettlementReviewResponse returns the case.
+message QuerySettlementReviewResponse {
+  SettlementReviewCaseState review = 1 [(gogoproto.nullable) = false];
+  // Time left on the freeze clock; zero while BUILDING and after the limit.
+  uint64 remaining_ms = 2;
+  // CONVICTION: the hits it is about, with the orders they come from.
+  repeated SporadicHitEntryV1 hits = 3 [(gogoproto.nullable) = false];
+}
+
+// QuerySettlementReviewsRequest selects cases.
+message QuerySettlementReviewsRequest {
+  // UNSPECIFIED: every status.
+  SettlementReviewStatusV1 status = 1;
+  // Empty: every Worker.
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Last case of the previous page; zero for the first page.
+  uint64 start_after = 3;
+  uint32 limit = 4;
+}
+
+// QuerySettlementReviewsResponse returns the cases, ascending.
+message QuerySettlementReviewsResponse {
+  repeated SettlementReviewCaseState reviews = 1 [(gogoproto.nullable) = false];
+  // Pass as start_after for the next page; zero on the last one.
+  uint64 next = 2;
+}
+
+// QuerySettlementReviewOrdersRequest selects the orders of one case.
+message QuerySettlementReviewOrdersRequest {
+  uint64 case_id = 1;
+  // Only those that nobody decided yet.
+  bool undecided_only = 2;
+  // Last order of the previous page; empty for the first page.
+  bytes start_after = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint32 limit = 4;
+}
+
+// QuerySettlementReviewOrdersResponse returns the orders, ascending by task_id.
+message QuerySettlementReviewOrdersResponse {
+  repeated SettlementReviewOrderState orders = 1 [(gogoproto.nullable) = false];
+  // Pass as start_after for the next page; empty on the last one.
+  bytes next = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryOrderPayRequest selects one order.
+message QueryOrderPayRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryOrderPayResponse returns where the money of the order is.
+message QueryOrderPayResponse {
+  string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 period = 2;
+  OrderPayStatusV1 status = 3;
+  // What the session reserves while the order is not settled, then the Worker's net.
+  shared.v1.Amount amount = 4 [(gogoproto.nullable) = false];
+  // The payment is held by a freeze or by a pending penalty.
+  bool frozen = 5;
+  bool penalty_pending = 6;
+  // The review case it is in, or zero.
+  uint64 review_case_id = 7;
+  // Set while a decided refund is not paid out.
+  RefundOwedState refund_owed = 8;
+}
+
+// EvidenceUseV1 is a reason to keep the evidence of an order.
+enum EvidenceUseV1 {
+  // Never returned.
+  EVIDENCE_USE_V1_UNSPECIFIED = 0;
+  // Its batch, or its own pay, is not finished.
+  EVIDENCE_USE_V1_UNPAID = 1;
+  // A recheck.
+  EVIDENCE_USE_V1_RECHECK = 2;
+  // An open cause of a freeze.
+  EVIDENCE_USE_V1_FREEZE_CAUSE = 3;
+  // A review case.
+  EVIDENCE_USE_V1_REVIEW = 4;
+  // A pending penalty, a sporadic hit that still counts, or a gray review or watch
+  // that counts the order as a bad probe.
+  EVIDENCE_USE_V1_PENALTY = 5;
+  // Nothing uses it any more, and the retention time that follows is not over.
+  EVIDENCE_USE_V1_RETENTION = 6;
+}
+
+// QueryEvidenceUseRequest selects one order.
+message QueryEvidenceUseRequest {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
+// QueryEvidenceUseResponse says whether the evidence of an order kept off the chain is
+// still needed. A holder deletes nothing when the query fails.
+message QueryEvidenceUseResponse {
+  // Ascending; empty when it can be deleted.
+  repeated EvidenceUseV1 uses = 1;
+}

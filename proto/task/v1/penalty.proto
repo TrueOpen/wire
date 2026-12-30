@@ -10,6 +10,7 @@ import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
 import "task/v1/dispatch_state.proto";
+import "task/v1/fault_pause.proto";
 import "task/v1/fee_rule_5.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
@@ -125,6 +126,13 @@ message MaterialPauseState {
   uint64 last_pause_blocks = 3;
   // A further stop that begins at or below this height is longer than the last.
   uint64 repeat_until_height = 4;
+  // The order the last stop came from, the height it began at, and the two fields
+  // above as they were before it. When the order turns out to be no fault, the stop
+  // is undone with them. An earlier stop is not undone once a later one has begun.
+  bytes task_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 paused_height = 6;
+  uint64 previous_pause_blocks = 7;
+  uint64 previous_repeat_until_height = 8;
 }
 
 // QuotaOverchargeStatusV1 is where the refund of an over-quota fee stands.
@@ -314,6 +322,16 @@ message EventMaterialPaused {
   uint64 paused_until_height = 4;
   // false: the material came in the late window.
   bool undelivered = 5;
+}
+
+// EventMaterialPauseEnded is emitted when such a stop ends. The Worker can still be
+// stopped for another reason.
+message EventMaterialPauseEnded {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The order the stop came from.
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 height = 3;
+  FaultPauseEndV1 end = 4;
 }
 
 // EventQuotaOvercharge is emitted on every change of a QuotaOverchargeState.

@@ -37,6 +37,32 @@
   late. The receipt leaves the ticket out of dispatch compensation. It is not a fault and
   not a performance count.
 
+### Pauses, frozen pay and reviews of a Worker (`task.v1`, `hub.v1`)
+
+- `VerificationParamsV1.fault_pause_rules` (252): a pause that grows with every
+  repetition, one rule per kind: orders without a result, missed verifications,
+  unrevealed results (two kinds) and refused probes. It takes no money. State:
+  `FaultPauseState`, `GenesisState.fault_pauses` (131).
+- `VerificationParamsV1.freeze_rule` (253) with 254-264: while a fault of a Worker is
+  looked into, all of its unpaid orders are held, for a limited time. What is left
+  undecided goes to a review by people; what they do not decide in time is paid, or
+  refunded when nobody but the Worker says how much is billed. An executed penalty
+  forfeits the unpaid orders. State in `v1_freeze.proto`, `GenesisState.freeze` (132),
+  and new fields of the batch, audit, escalation, sporadic hit, pending effect and
+  recheck rows.
+- Both groups are framed in the params hash only when set, so no earlier body changes
+  its commitment; the vectors are `verification_groups_fault_pause`,
+  `verification_groups_freeze` and `verification_groups_all_with_freeze`.
+- `MsgResolveSettlementReview`, `MsgResolveConvictionReview`, `MsgDismissFreezeCause`
+  and `MsgSetWorkerServicePause`; the queries `WorkerFreeze`, `OperatorPauses`,
+  `SettlementReview`, `SettlementReviews`, `SettlementReviewOrders`, `OrderPay` and
+  `EvidenceUse`.
+- `DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT` (49), with
+  `DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT` (7), refuses a record above
+  `freeze_inflight_cap`.
+- `MaterialPauseState` keeps what a stop replaced (5-8), so that it can be undone.
+- `ServiceBondState.pause_reasons` documents the bit 8 and gets 16, 32 and 64.
+
 ### Mint and burn of the business denom (`issuance.v1`, `custody.v1`)
 
 - New package `issuance.v1`: `MsgBurn` for any holder, and the state of a module that

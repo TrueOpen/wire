@@ -8,6 +8,7 @@ import "task/v1/anchor_panel.proto";
 import "task/v1/fee_rule_5.proto";
 import "task/v1/penalty.proto";
 import "task/v1/query_dispatch.proto";
+import "task/v1/query_freeze.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
 import "task/v1/query_task.proto";
@@ -317,6 +318,35 @@ service Query {
   // recorded, by settlement period in ascending order.
   rpc WorkerRefusedReceipts(QueryWorkerRefusedReceiptsRequest) returns (QueryWorkerRefusedReceiptsResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/worker_refused_receipts/{worker}";
+  }
+  // WorkerFreeze returns whether and why the pay of a Worker is held.
+  rpc WorkerFreeze(QueryWorkerFreezeRequest) returns (QueryWorkerFreezeResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/worker_freeze/{worker}";
+  }
+  // OperatorPauses returns why an operator gets no new work.
+  rpc OperatorPauses(QueryOperatorPausesRequest) returns (QueryOperatorPausesResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/operator_pauses/{operator_address}";
+  }
+  // SettlementReview returns one review case.
+  rpc SettlementReview(QuerySettlementReviewRequest) returns (QuerySettlementReviewResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/settlement_review/{case_id}";
+  }
+  // SettlementReviews returns the review cases of a status or a Worker.
+  rpc SettlementReviews(QuerySettlementReviewsRequest) returns (QuerySettlementReviewsResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/settlement_reviews";
+  }
+  // SettlementReviewOrders returns the orders of one review case.
+  rpc SettlementReviewOrders(QuerySettlementReviewOrdersRequest) returns (QuerySettlementReviewOrdersResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/settlement_review/{case_id}/orders";
+  }
+  // OrderPay returns where the money of one order is. NotFound when the chain keeps
+  // nothing of the order.
+  rpc OrderPay(QueryOrderPayRequest) returns (QueryOrderPayResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/pay";
+  }
+  // EvidenceUse says whether the evidence of an order is still needed.
+  rpc EvidenceUse(QueryEvidenceUseRequest) returns (QueryEvidenceUseResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/task/{task_id}/evidence_use";
   }
 }
 
