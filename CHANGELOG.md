@@ -18,6 +18,13 @@
   existed is owed to a Verifier. `EventVerifierArrearsRecorded.kind` (6).
 - `EventVerificationFeeRefunded`, once per order when the coins move.
 
+### A winner whose dispatch is paused (`task.v1`)
+
+- `DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED` (6): the record is refused because the
+  chain has stopped new orders for the winner, for example because its audit material was
+  late. The receipt leaves the ticket out of dispatch compensation. It is not a fault and
+  not a performance count.
+
 ### Mint and burn of the business denom (`issuance.v1`, `custody.v1`)
 
 - New package `issuance.v1`: `MsgBurn` for any holder, and the state of a module that
