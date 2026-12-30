@@ -435,16 +435,18 @@ enum V1PanelUnresolvedReasonV1 {
   V1_PANEL_UNRESOLVED_REASON_V1_NO_MAJORITY = 2;
 }
 
-// EventV1PanelUnresolved is emitted when a task ends UNVERIFIED_TIMEOUT because its
-// panel had no seats, or no two matching votes. The Worker is paid as for an order
-// that was not drawn, and its user is not charged the verification fee.
-// EventV1PanelConcluded is emitted as well.
+// EventV1PanelUnresolved is emitted when a task ends because its panel had no seats, or
+// no two matching votes. It does not say how the task settles: that follows the
+// conclusion of the EventV1PanelConcluded that is emitted as well.
+//   - UNVERIFIED_TIMEOUT: the Worker is paid as for an order that was not drawn, and the
+//     user is not charged the verification fee.
+//   - MATERIAL_UNAVAILABLE: the user is refunded in full and the Worker is paid nothing.
 message EventV1PanelUnresolved {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string env_class_id = 4;
-  // Votes that were revealed, at most three.
+  // Votes that were revealed, at most four: three seats and one substitute.
   uint32 valid_votes = 5;
   V1PanelUnresolvedReasonV1 reason = 6;
 }
