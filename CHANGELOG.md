@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### A winner whose dispatch is paused (`task.v1`)
+
+- `DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED` (6): the record is refused because the
+  chain has stopped new orders for the winner, for example because its audit material was
+  late. The receipt leaves the ticket out of dispatch compensation. It is not a fault and
+  not a performance count.
+
 ### Pauses, frozen pay and reviews of a Worker (`task.v1`, `hub.v1`)
 
 - `VerificationParamsV1.fault_pause_rules` (252): a pause that grows with every
@@ -23,7 +30,7 @@
   `SettlementReview`, `SettlementReviews`, `SettlementReviewOrders`, `OrderPay` and
   `EvidenceUse`.
 - `DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT` (49), with
-  `DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT` (6), refuses a record above
+  `DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT` (7), refuses a record above
   `freeze_inflight_cap`.
 - `MaterialPauseState` keeps what a stop replaced (5-8), so that it can be undone.
 - `ServiceBondState.pause_reasons` documents the bit 8 and gets 16, 32 and 64.
