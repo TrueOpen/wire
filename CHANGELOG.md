@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### A panel without a result (`task.v1`)
+
+- `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no
+  seats were free for it or its panel had no two matching votes. Its conclusion is
+  `UNVERIFIED_TIMEOUT` (the Worker is paid) or `MATERIAL_UNAVAILABLE` (the user is
+  refunded in full, the Worker is paid nothing); read it from `EventV1PanelConcluded`.
+  `valid_votes` is at most 4. New event only; no message, state or parameter changes.
+
 ### Verification fees the user does not pay, or gets back (`task.v1`)
 
 - `SettlementPlanV1.waived_verify_share` (44) and
