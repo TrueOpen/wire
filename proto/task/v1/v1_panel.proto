@@ -425,6 +425,30 @@ message EventV1PanelConcluded {
   string reference_operator = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 }
 
+// V1PanelUnresolvedReasonV1 is why a panel ended without two matching votes.
+enum V1PanelUnresolvedReasonV1 {
+  // Never emitted.
+  V1_PANEL_UNRESOLVED_REASON_V1_UNSPECIFIED = 0;
+  // Three seats did not become free while the task waited for them.
+  V1_PANEL_UNRESOLVED_REASON_V1_NO_SEATS = 1;
+  // The seats and the substitutes that were left could not give two matching votes.
+  V1_PANEL_UNRESOLVED_REASON_V1_NO_MAJORITY = 2;
+}
+
+// EventV1PanelUnresolved is emitted when a task ends UNVERIFIED_TIMEOUT because its
+// panel had no seats, or no two matching votes. The Worker is paid as for an order
+// that was not drawn, and its user is not charged the verification fee.
+// EventV1PanelConcluded is emitted as well.
+message EventV1PanelUnresolved {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes model_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 4;
+  // Votes that were revealed, at most three.
+  uint32 valid_votes = 5;
+  V1PanelUnresolvedReasonV1 reason = 6;
+}
+
 // EventV1VerifierFault is emitted for every Verifier fault.
 message EventV1VerifierFault {
   string verifier = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
