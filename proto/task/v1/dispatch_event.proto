@@ -131,6 +131,13 @@ message EventBuilderDispatchFaultRecorded {
   // Actual victim compensation, paid first and counted in total_paid. Equals
   // the Hub DispatchFaultState.compensated_amount; zero when no Worker is paid.
   shared.v1.Amount compensated_amount = 8 [(gogoproto.nullable) = false];
+  // The penalty was lowered, to zero if need be, by
+  // DispatchParamsV1.max_omission_penalties_per_order. unfilled_amount then leaves out
+  // the part above the limit.
+  bool penalty_capped = 9;
+  // The compensation that was due was lowered, to zero if need be, by
+  // DispatchParamsV1.max_omission_compensations_per_order.
+  bool compensation_capped = 10;
 }
 // EventSessionDeposited records the committed transition; exact replay emits nothing.
 message EventSessionDeposited {

@@ -875,6 +875,19 @@ message DispatchParamsV1 {
   // chain reads the current values.
   uint64 worker_claim_window_blocks = 34;
   uint32 max_worker_claims_per_window = 35;
+
+  // Limits of what upheld OMISSION challenges against one order cost its Task
+  // Builder, however many members and rounds they are about. The penalties of the
+  // order add up to at most max_omission_penalties_per_order times the OMISSION
+  // amount of dispatch_fault_penalty_by_kind, and the compensations to at most
+  // max_omission_compensations_per_order times the most one Worker can earn from the
+  // order. What was in fact taken and paid counts, first come first served. A
+  // challenge beyond a limit is still upheld and recorded, with the amount that is
+  // left or zero. Zero: no limit. As with the penalty amounts, the values frozen for
+  // the task apply. Fields 36 and 37 are framed together in the params hash, only
+  // when at least one of them is set.
+  uint32 max_omission_penalties_per_order = 36;
+  uint32 max_omission_compensations_per_order = 37;
 }
 
 // InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.

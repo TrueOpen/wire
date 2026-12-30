@@ -257,12 +257,14 @@ Lifecycle checks read the Session's fixed parameter version.
 `worker_claim_window_blocks` (34) and `max_worker_claims_per_window` (35) are read
 from the current parameters, not from the Session's version. A record refused at or
 above the first height because of its winner's own unbonding leaves a winner-ineligible
-marker with reason UNBONDING. That is: the winner has a pause for an outstanding
-unbonding, or its bond is below the tier floor or the order value multiple and would
-meet it together with the amount it is unbonding. That marker is not a fault. From
-the same height on, a record past its deadline leaves no marker of any reason and no
-fault, and the ticket keeps its claim. Where such a record would have left a marker, it
-is refused with RECORD_LATE. Any other refusal that comes before the check of the
+marker with reason UNBONDING. That is: the winner is unbonding its whole bond, has a
+pause for an outstanding unbonding, or its bond is below the minimum stake, the task
+liability, the tier floor or the order value multiple and would meet it together with
+the amount it is unbonding. That marker is not a fault. A tombstoned winner keeps the
+reason TOMBSTONED. From the same height on, a record past its deadline, or past the
+expiry of its accept, leaves no marker of any reason and no fault, and the ticket keeps
+its claim. Where such a record would have left a marker, it is refused with
+RECORD_LATE. Any other refusal that comes before the check of the
 deadline keeps its own code, also for a record past its deadline: for example
 WINNER_NOT_ELIGIBLE for a winner without an active service key. The pair limits how many claims one Worker
 registers in any run of consecutive blocks of that length, whatever became of them,
@@ -491,6 +493,20 @@ and actual penalty in total_penalized. Fault compensated_amount and penalty_amou
 record those actual payments; fault unfilled_amount is only the penalty shortfall.
 Task event 137 (EventBuilderDispatchFaultRecorded) carries the same three amounts,
 so a Builder or Worker can account for the fault without querying its state.
+
+`DispatchParamsV1.max_omission_penalties_per_order` (36) and
+`max_omission_compensations_per_order` (37) limit what the upheld OMISSION challenges
+against one order add up to, over all its members and rounds. Zero is no limit. The
+penalty of a challenge is at most the first limit times the OMISSION penalty, less the
+penalties already taken for the order; its compensation is at most the second limit
+times worker_max, less the compensations already paid for the order. The amounts in
+fact paid count, so what the account could not cover for one Worker is left for the
+next. The two limits do not affect each other: a challenge without an entitled victim
+uses none of the compensation. Challenges are served in the order the chain executes
+them. One that finds nothing left is upheld and recorded like any other, with zero
+amounts, and is no fault of the challenger. unfilled_amount leaves out the part above
+the limit, and event 137 sets penalty_capped or compensation_capped. The parameters
+are those frozen for the task, like the penalty itself.
 
 An omission proof using a newer signed handraise_root must also supply
 bound_handraise_root, the signed preimage of the round's committed root. Verify
