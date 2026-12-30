@@ -84,6 +84,17 @@ enum RecheckCountReasonV1 {
   RECHECK_COUNT_REASON_V1_RECHECK_FAILED = 3;
 }
 
+// VerificationFeeRefundStatusV1 is what became of the verification fee of a
+// rechecked order. It is decided once, when the audit of the order ends.
+enum VerificationFeeRefundStatusV1 {
+  // Not decided yet, or the order keeps its fee.
+  VERIFICATION_FEE_REFUND_STATUS_V1_UNSPECIFIED = 0;
+  // Paid back to the user, or there was no fee to pay back.
+  VERIFICATION_FEE_REFUND_STATUS_V1_PAID = 1;
+  // Recorded as arrears, which the audit pool pays later.
+  VERIFICATION_FEE_REFUND_STATUS_V1_OWED = 2;
+}
+
 // RecheckPeriodV1 is one settlement period whose orders are candidates.
 message RecheckPeriodV1 {
   uint64 period = 1;
@@ -167,6 +178,13 @@ message RecheckOrderState {
   uint64 queued_height = 10;
   // It takes a place under must_audit_network_max_open.
   bool holds_place = 11;
+  VerificationFeeRefundStatusV1 verification_fee_refund_status = 12;
+  // The verification fee the settlement of the order collected and the user gets
+  // back. Unset while the status is unset.
+  shared.v1.Amount verification_fee_refund = 13;
+  // Sequence of the arrears row of a refund that was not paid at once; it stays
+  // when the row is paid.
+  uint64 verification_fee_arrears_seq = 14;
 }
 
 // WorkerMustAuditState is a Worker's forced audits under must_audit_orders.
@@ -242,6 +260,12 @@ message EventRecheckOrderEnded {
   RecheckOrderStatusV1 status = 4;
   bool audited = 5;
   shared.v1.Amount amount = 6 [(gogoproto.nullable) = false];
+  // The verification fee the user gets back, apart from amount. It is paid or
+  // recorded when the audit ends, which can be before this event.
+  shared.v1.Amount verification_fee_refund = 7 [(gogoproto.nullable) = false];
+  // The part of verification_fee_refund that was recorded as arrears: all of it or
+  // nothing. EventVerificationFeeRefunded reports the payment.
+  shared.v1.Amount verification_fee_refund_arrears = 8 [(gogoproto.nullable) = false];
 }
 
 // EventRecheckOriginClosed is emitted when the audit that started a recheck

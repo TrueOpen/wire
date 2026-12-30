@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Verification fees the user does not pay, or gets back (`task.v1`)
+
+- `SettlementPlanV1.waived_verify_share` (44) and
+  `TaskSettlementState.waived_verify_share` (57): the verify share of a task whose
+  audit ended `UNVERIFIED_TIMEOUT`, left with the user as part of the refund. The plan
+  frames it only when it is not zero, so no existing settlement_plan_hash changes.
+  The preimages of `TRUEOPEN_SETTLEMENT_PLAN_V2` and `TRUEOPEN_SETTLEMENT_PLAN_V3`
+  are extended in place; `TRUEOPEN_SETTLEMENT_PLAN_V1` refuses the field.
+  Vectors `settlement_plan_v2_waived`, `settlement_plan_v3_waived` and, with the hash
+  of the plan without the field, `settlement_plan_v2_waived_zero` and
+  `settlement_plan_v3_waived_zero`, and
+  `settlement_plan_v3_waived_gateway_fee_to_security_fund` for fields 43 and 44
+  together.
+- `RecheckOrderState` 12-14 and `EventRecheckOrderEnded` 7-8: the verification fee the
+  user of a rechecked order gets back, and whether it was paid or recorded as arrears.
+- `VerifierArrearsState.kind` (12) and `refund_target` (13): a row can be owed to a
+  user. The rows of both kinds share one queue; every row written before the fields
+  existed is owed to a Verifier. `EventVerifierArrearsRecorded.kind` (6).
+- `EventVerificationFeeRefunded`, once per order when the coins move.
+
 ### A winner whose dispatch is paused (`task.v1`)
 
 - `DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED` (6): the record is refused because the
