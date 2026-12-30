@@ -200,7 +200,8 @@ message MsgCustodyResolveSettlementReview {
   uint64 case_id = 3;
   CustodySettlementDecision decision = 4;
   // At most 64, each 64 lowercase hex digits, ascending without duplicates. Empty
-  // decides every order of the case that is undecided at execution.
+  // decides every order of the case that is undecided at execution; PAY and FORFEIT
+  // then leave the orders with billing_unproven open, and fail when one is listed.
   repeated string task_ids = 5;
   // Public reason, 1-256 bytes.
   string reason = 6;
