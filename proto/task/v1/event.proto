@@ -592,7 +592,8 @@ message EventVerifierFeePaid {
 enum VerificationFeeRefundSourceV1 {
   // Never emitted.
   VERIFICATION_FEE_REFUND_SOURCE_V1_UNSPECIFIED = 0;
-  // The audit pool owed no arrears and covered the refund.
+  // The audit pool: it owed no arrears and covered the refund, or it paid the refund
+  // later out of its arrears queue. arrears_seq tells the two apart.
   VERIFICATION_FEE_REFUND_SOURCE_V1_AUDIT_POOL = 1;
   // The audit pool owed arrears or did not cover the refund.
   VERIFICATION_FEE_REFUND_SOURCE_V1_SECURITY_FUND = 2;
