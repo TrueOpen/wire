@@ -33,6 +33,10 @@
   `DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT` (7), refuses a record above
   `freeze_inflight_cap`.
 - `MaterialPauseState` keeps what a stop replaced (5-8), so that it can be undone.
+- `custody.v1`: `MsgCustodyResolveSettlementReview`, `MsgCustodyResolveConvictionReview`
+  and `MsgCustodyDismissFreezeCause` (action kinds 20-22) let the custody accounts that
+  are the review authorities of `task.v1` decide. They have no delay. The domain
+  `TRUEOPEN_CUSTODY_ACTION_V1` has a variant and a vector of each.
 - `ServiceBondState.pause_reasons` documents the bit 8 and gets 16, 32 and 64.
 
 ### Mint and burn of the business denom (`issuance.v1`, `custody.v1`)

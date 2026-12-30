@@ -1085,6 +1085,237 @@
       ],
       "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000010000000000000008000000000000000b00000000000000080000000000000001000000000000000400000013000000000000000800000000000000030000000000000013000000000000000b35303030303030303030300000000000000014000000000000000c323030303030303030303030000000000000000f000000000000000731303030303030",
       "action_hash": "aff1b0cacaf2f46b041cb16bed7135784bbeceb9663a14443b9ab24fb1d15791"
+    },
+    {
+      "name": "resolve_settlement_review",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 20
+        },
+        {
+          "name": "case_id",
+          "type": "uint64",
+          "value": 3
+        },
+        {
+          "name": "decision",
+          "type": "enum",
+          "value": 1
+        },
+        {
+          "name": "task_ids",
+          "type": "frame",
+          "fields": [
+            {
+              "name": "element_count",
+              "type": "uint32",
+              "value": 2
+            },
+            {
+              "name": "0",
+              "type": "string",
+              "utf8": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "name": "1",
+              "type": "string",
+              "utf8": "2222222222222222222222222222222222222222222222222222222222222222"
+            }
+          ]
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "outputs verified"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000001400000000000000080000000000000003000000000000000400000001000000000000009c00000000000000040000000200000000000000403131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313100000000000000403232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323200000000000000106f757470757473207665726966696564",
+      "action_hash": "f6ef911d7c428588a83397f0351eb85c5b605f7db3f0dc827a0b90fa66d9b013"
+    },
+    {
+      "name": "resolve_settlement_review_all",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 20
+        },
+        {
+          "name": "case_id",
+          "type": "uint64",
+          "value": 3
+        },
+        {
+          "name": "decision",
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "name": "task_ids",
+          "type": "frame",
+          "fields": [
+            {
+              "name": "element_count",
+              "type": "uint32",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "no usable output"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b0000000000000008000000000000000100000000000000040000001400000000000000080000000000000003000000000000000400000002000000000000000c00000000000000040000000000000000000000106e6f20757361626c65206f7574707574",
+      "action_hash": "ea0a19e4bd6dc3b7fe855cd1ca1ec699d90b6773df743a46b7ca01d95478a9d6"
+    },
+    {
+      "name": "resolve_conviction_review",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 21
+        },
+        {
+          "name": "case_id",
+          "type": "uint64",
+          "value": 4
+        },
+        {
+          "name": "decision",
+          "type": "enum",
+          "value": 2
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "faulty checker release"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000150000000000000008000000000000000400000000000000040000000200000000000000166661756c747920636865636b65722072656c65617365",
+      "action_hash": "f8625d4709e5999ff49d4af36e7216f73ca6cab31d9fe4de29bf019adff85b98"
+    },
+    {
+      "name": "dismiss_freeze_cause",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "name": "custody_id",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64",
+          "value": 11
+        },
+        {
+          "name": "member_version",
+          "type": "uint64",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "value": 22
+        },
+        {
+          "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+          "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+          "name": "worker_address",
+          "type": "address"
+        },
+        {
+          "name": "freeze_id",
+          "type": "uint64",
+          "value": 6
+        },
+        {
+          "name": "cause",
+          "type": "enum",
+          "value": 4
+        },
+        {
+          "name": "task_id",
+          "type": "string",
+          "utf8": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "utf8": "storage outage"
+        }
+      ],
+      "preimage_hex": "000000000000001a545255454f50454e5f435553544f44595f414354494f4e5f56310000000000000011747275656f70656e2d676f6c64656e2d31000000000000000800000000000000020000000000000008000000000000000b000000000000000800000000000000010000000000000004000000160000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000000006000000000000000400000004000000000000004031313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131000000000000000e73746f72616765206f7574616765",
+      "action_hash": "cd30a8e6a2f44b69efb928f69aa5cdfdb2a0b9400614a22766012e3d8261ad53"
     }
   ]
 }

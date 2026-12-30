@@ -1243,6 +1243,192 @@
       "sha256": "46ad54803cf5d7a64f528fed9d492c44871b2d80d312bec736fda1e2556e7b32",
       "signature_65": "725a278eca49010fca7676ee62fbff8cdbacc2865d49f4ffd5640b4fb3be17c11cf5bb9935a09e46929c70cf335edb852be37830a921e7ea9ab037f3167da9351c",
       "signing_digest": "634a7220ef85094cedcc3d4e1414251a15ea23937c02782e0761be95a6f489d4"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyResolveSettlementReview\",\"value\":{\"case_id\":\"3\",\"custody_id\":\"2\",\"decision\":1,\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"reason\":\"outputs verified\",\"task_ids\":[\"1111111111111111111111111111111111111111111111111111111111111111\",\"2222222222222222222222222222222222222222222222222222222222222222\"]}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyResolveSettlementReview msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyResolveSettlementReview(TypeValue value,string type)TypeValue(string[] task_ids,string reason,string member_address,int64 decision,string custody_id,string case_id)",
+      "hash_struct": "8103659c826b045d9565282999ee25d889f8ae50b0563696536130168c81896c",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "sequence": "9",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyResolveSettlementReview",
+          "value": {
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "custody_id": "2",
+            "case_id": "3",
+            "decision": 1,
+            "task_ids": [
+              "1111111111111111111111111111111111111111111111111111111111111111",
+              "2222222222222222222222222222222222222222222222222222222222222222"
+            ],
+            "reason": "outputs verified"
+          }
+        }
+      },
+      "message_type": "/custody.v1.MsgCustodyResolveSettlementReview",
+      "name": "resolve_settlement_review",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "d46b68b9e1eaf4bf1bc17d69664012c6ac48395b8ee581379d9dfc075ee0ee67",
+      "signature_65": "9b6966e37719cec1b0b979c54efece706db94d87c73ec81e26d12b6d8be1a69377dc36507b79ff692f8a7968074df4ad9ed85658dd37f6044333776f0cf27aa01c",
+      "signing_digest": "3abe1c16ff455815654e0b923f26a75969f205974076eb9bbc1d3813e20e172a"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyResolveSettlementReview\",\"value\":{\"case_id\":\"3\",\"custody_id\":\"2\",\"decision\":2,\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"reason\":\"no usable output\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyResolveSettlementReview msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyResolveSettlementReview(TypeValue value,string type)TypeValue(string reason,string member_address,int64 decision,string custody_id,string case_id)",
+      "hash_struct": "40ed94a174eae806d1d4263060c7ef57f0a33652b7de39c27b3b62097cfe58bc",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "sequence": "9",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyResolveSettlementReview",
+          "value": {
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "custody_id": "2",
+            "case_id": "3",
+            "decision": 2,
+            "reason": "no usable output"
+          }
+        }
+      },
+      "message_type": "/custody.v1.MsgCustodyResolveSettlementReview",
+      "name": "resolve_settlement_review_all",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "07f59755da4e4435c8865131058786a39519d768b7525e49ee2a2de79b5e7941",
+      "signature_65": "2dd890d2e6469a7aa16bb033d969b97ec5631c9d6c3198ca8ff23f939dc060d75c3c2740b6254ab8fa6db2d6d2167d376f2bd816b10cd036e804afda9ad019ce1b",
+      "signing_digest": "4651151050c47021ebdf91665e3ba5e68b798b3408b41eaa85acdfb1dd3878fe"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyResolveConvictionReview\",\"value\":{\"case_id\":\"4\",\"custody_id\":\"2\",\"decision\":2,\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"reason\":\"faulty checker release\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyResolveConvictionReview msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyResolveConvictionReview(TypeValue value,string type)TypeValue(string reason,string member_address,int64 decision,string custody_id,string case_id)",
+      "hash_struct": "146b60e660eb502509afb1c21b47524f912b47cd8c80e43e5289f5cc36458842",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "sequence": "9",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyResolveConvictionReview",
+          "value": {
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "custody_id": "2",
+            "case_id": "4",
+            "decision": 2,
+            "reason": "faulty checker release"
+          }
+        }
+      },
+      "message_type": "/custody.v1.MsgCustodyResolveConvictionReview",
+      "name": "resolve_conviction_review",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "80f67b17287412e562f3a029e11300aba9aed6516ee40c6115b384b5a28c5d87",
+      "signature_65": "0362a116f141ef6734ac15dcf6d541ba6f16406b9407139f81e22a7ad33dc5bb13803e2f5744a48ab13ca6b87f5475dbc197cac11e12b8d89cdbb2ea34ead5d81c",
+      "signing_digest": "1cb4c167d43c259506eafd36b4166c51dd6203f3c9795af3272f7dc2eb70363a"
+    },
+    {
+      "canonical_amino_json": "{\"account_number\":\"7\",\"chain_id\":\"trueopen-golden-1\",\"fee\":{\"amount\":[{\"amount\":\"12345\",\"denom\":\"uto1\"}],\"gas\":\"200000\"},\"memo\":\"\",\"msgs\":[{\"type\":\"trueopen/x/custody/MsgCustodyDismissFreezeCause\",\"value\":{\"cause\":4,\"custody_id\":\"2\",\"freeze_id\":\"6\",\"member_address\":\"trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz\",\"reason\":\"storage outage\",\"task_id\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"worker_address\":\"trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe\"}}],\"sequence\":\"9\"}",
+      "domain": {
+        "chain_id": "424242",
+        "name": "Cosmos Web3",
+        "salt": "0",
+        "verifying_contract": "cosmos",
+        "version": "1.0.0"
+      },
+      "domain_separator": "9dda411ee733964ed5bf9c8f8ed7405d65711cf9ab24f0c73fedf4112d4d3d45",
+      "encode_type": "Tx(string account_number,string chain_id,Fee fee,string memo,string sequence,TypeMsgCustodyDismissFreezeCause msg0)Coin(string denom,string amount)Fee(Coin[] amount,string gas)TypeMsgCustodyDismissFreezeCause(TypeValue value,string type)TypeValue(string worker_address,string task_id,string reason,string member_address,string freeze_id,string custody_id,int64 cause)",
+      "hash_struct": "67827a836fab58bb169e9688e72fc7df18993758be4b286d9dd67015875bdb83",
+      "message": {
+        "account_number": "7",
+        "chain_id": "trueopen-golden-1",
+        "fee": {
+          "amount": [
+            {
+              "amount": "12345",
+              "denom": "uto1"
+            }
+          ],
+          "gas": "200000"
+        },
+        "memo": "",
+        "sequence": "9",
+        "msg0": {
+          "type": "trueopen/x/custody/MsgCustodyDismissFreezeCause",
+          "value": {
+            "member_address": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+            "custody_id": "2",
+            "worker_address": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+            "freeze_id": "6",
+            "cause": 4,
+            "task_id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "reason": "storage outage"
+          }
+        }
+      },
+      "message_type": "/custody.v1.MsgCustodyDismissFreezeCause",
+      "name": "dismiss_freeze_cause",
+      "primary_type": "Tx",
+      "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+      "sha256": "772ca28386abe9778a98fd33b7b424e72b6296a124cb659564a92994e6186a03",
+      "signature_65": "32ad06dcad4b06dbf78dbf46cc4393969f2d0c956ef59ddc5440fe4d74c0624737b2a32f5cce4380ec3c71be7ac633ca8d07763da42fd7befd17950d979673a81c",
+      "signing_digest": "2f033eb140e8903f511328e6d184e3b0185f364fc71036a251f9d96ad2c08c9f"
     }
   ],
   "notes": [
