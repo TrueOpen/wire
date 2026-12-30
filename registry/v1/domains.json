@@ -829,6 +829,33 @@
           ]
         },
         {
+          "key": "kind=20",
+          "fields": [
+            "case_id",
+            "decision",
+            "task_ids",
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=21",
+          "fields": [
+            "case_id",
+            "decision",
+            "reason"
+          ]
+        },
+        {
+          "key": "kind=22",
+          "fields": [
+            "worker_address",
+            "freeze_id",
+            "cause",
+            "task_id",
+            "reason"
+          ]
+        },
+        {
           "key": "kind=3",
           "fields": [
             "address",

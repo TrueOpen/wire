@@ -186,6 +186,81 @@ message MsgCustodyReviewPenaltiesResponse {
   CustodyProposalStatus status = 2;
 }
 
+// MsgCustodyResolveSettlementReview proposes to pay, refund or forfeit held orders of one
+// settlement review case, see task.v1.MsgResolveSettlementReview. The approval that
+// reaches the threshold does it in the same block, because a case that runs out decides
+// itself. It fails as a whole when an order is not open in the case, or unless the
+// account is the task module's verification.settlement_review_authority.
+message MsgCustodyResolveSettlementReview {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyResolveSettlementReview";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 case_id = 3;
+  CustodySettlementDecision decision = 4;
+  // At most 64, each 64 lowercase hex digits, ascending without duplicates. Empty
+  // decides every order of the case that is undecided at execution; PAY and FORFEIT
+  // then leave the orders with billing_unproven open, and fail when one is listed.
+  repeated string task_ids = 5;
+  // Public reason, 1-256 bytes.
+  string reason = 6;
+}
+
+// MsgCustodyResolveSettlementReviewResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyResolveSettlementReviewResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyResolveConvictionReview proposes the decision of one conviction review case,
+// see task.v1.MsgResolveConvictionReview. It executes like
+// MsgCustodyResolveSettlementReview, by the account that is the task module's
+// verification.cheat_review_authority.
+message MsgCustodyResolveConvictionReview {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyResolveConvictionReview";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  uint64 case_id = 3;
+  CustodyConvictionDecision decision = 4;
+  // Public reason, 1-256 bytes.
+  string reason = 5;
+}
+
+// MsgCustodyResolveConvictionReviewResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyResolveConvictionReviewResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
+// MsgCustodyDismissFreezeCause proposes to take back one cause of a Worker's freeze, see
+// task.v1.MsgDismissFreezeCause. It executes like MsgCustodyResolveConvictionReview.
+message MsgCustodyDismissFreezeCause {
+  option (cosmos.msg.v1.signer) = "member_address";
+  option (amino.name) = "trueopen/x/custody/MsgCustodyDismissFreezeCause";
+
+  string member_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 custody_id = 2;
+  string worker_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 freeze_id = 4;
+  CustodyFreezeCause cause = 5;
+  // The order of the cause, 64 lowercase hex digits.
+  string task_id = 6;
+  // Public reason, 1-256 bytes.
+  string reason = 7;
+}
+
+// MsgCustodyDismissFreezeCauseResponse returns the proposal. status is EXECUTED when
+// this approval was the last one needed.
+message MsgCustodyDismissFreezeCauseResponse {
+  uint64 proposal_id = 1;
+  CustodyProposalStatus status = 2;
+}
+
 // MsgCustodyExpediteUpgrade proposes to let one operation in the timelock run
 // without the rest of its wait. The approval that reaches the threshold makes it
 // due in the same block. It fails unless the operation is still queued and

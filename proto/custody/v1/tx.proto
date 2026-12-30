@@ -50,6 +50,12 @@ service Msg {
   rpc CustodySetIssuanceParams(MsgCustodySetIssuanceParams) returns (MsgCustodySetIssuanceParamsResponse);
   // CustodyPauseIssuance stops every mint at once.
   rpc CustodyPauseIssuance(MsgCustodyPauseIssuance) returns (MsgCustodyPauseIssuanceResponse);
+  // CustodyResolveSettlementReview proposes to decide the held orders of a settlement review case.
+  rpc CustodyResolveSettlementReview(MsgCustodyResolveSettlementReview) returns (MsgCustodyResolveSettlementReviewResponse);
+  // CustodyResolveConvictionReview proposes to decide a conviction review case.
+  rpc CustodyResolveConvictionReview(MsgCustodyResolveConvictionReview) returns (MsgCustodyResolveConvictionReviewResponse);
+  // CustodyDismissFreezeCause proposes to take back a cause of a Worker's freeze.
+  rpc CustodyDismissFreezeCause(MsgCustodyDismissFreezeCause) returns (MsgCustodyDismissFreezeCauseResponse);
   // CustodySetMembers proposes new members and a new threshold.
   rpc CustodySetMembers(MsgCustodySetMembers) returns (MsgCustodySetMembersResponse);
   // CustodySetLimits proposes new limits.
