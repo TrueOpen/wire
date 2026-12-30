@@ -5,6 +5,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "shared/v1/amount.proto";
 import "shared/v1/rest_encoding.proto";
+import "task/v1/session.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
 
@@ -226,8 +227,20 @@ message AuditPoolLedgerState {
   shared.v1.Amount quarantined_total = 5 [(gogoproto.nullable) = false];
 }
 
-// VerifierArrearsState is one verification fee the pool could not pay when it
-// fell due. net_due goes to the beneficiary, maint_due to the Treasury.
+// ArrearsKindV1 is what an arrears row is owed for.
+enum ArrearsKindV1 {
+  // A verification fee owed to a Verifier, as in every row written before the
+  // field existed.
+  ARREARS_KIND_V1_UNSPECIFIED = 0;
+  // The verification fee of a rechecked order, owed back to the user.
+  ARREARS_KIND_V1_USER_REFUND = 1;
+}
+
+// VerifierArrearsState is one amount the pool could not pay when it fell due. For
+// a verification fee net_due goes to the beneficiary and maint_due to the
+// Treasury. For a user refund verifier and beneficiary are empty, maint_due is zero
+// and net_due goes to the balance of session_id while that session is open, and to
+// refund_target otherwise. Rows of both kinds share one queue.
 message VerifierArrearsState {
   uint64 seq = 1;
   bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
@@ -245,6 +258,12 @@ message VerifierArrearsState {
   uint32 quarantine_count = 10;
   // Height the quarantined row is next retried at; zero while it is queued.
   uint64 quarantine_retry_height = 11;
+  ArrearsKindV1 kind = 12;
+  // Set exactly for a user refund: where the session refunds once it is closed,
+  // copied when the row is recorded, so that the row can be paid after the task and
+  // the session are cleaned up. A session without a target of its own refunds to
+  // its owner's account.
+  SessionRefundTargetV1 refund_target = 13;
 }
 
 // TaskAuditMetaState is the per-task audit record. window_start_paused_clock

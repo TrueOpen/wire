@@ -2120,6 +2120,11 @@
           "change": "SettlementPlanV1.model_revenue (field 28) set to 1 on this fee_rule_version 2 plan; fields 20-28 must be zero or empty under fee rule 2",
           "expect": "reject",
           "name": "reject.fee_rule_2.model_revenue_set"
+        },
+        {
+          "change": "SettlementPlanV1.waived_verify_share (field 44) set to 1 on this fee_rule_version 2 plan; the field must be zero or empty under fee rule 2",
+          "expect": "reject",
+          "name": "reject.fee_rule_2.waived_verify_share_set"
         }
       ],
       "name": "settlement_plan_v1",
@@ -4448,6 +4453,1959 @@
           "reason": "the same fee rule 5 fields under the fee rule 3 domain are a different commitment"
         }
       ]
+    },
+    {
+      "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",
+      "digest_hex": "5f0fe6e89249dc1508f51d689600dadddcc4154b2a07aa9c4882a7e21c406b36",
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V2",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "settlement_id",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+              "name": "task_id",
+              "type": "bytes"
+            },
+            {
+              "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "name": "settlement_id",
+              "type": "bytes"
+            },
+            {
+              "name": "fee_rule_version",
+              "type": "uint64",
+              "value": 3
+            },
+            {
+              "name": "effective_verify_round",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "generated_token_count",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "name": "work_unit",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "120000"
+                }
+              ],
+              "name": "worker_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "600"
+                }
+              ],
+              "name": "worker_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "119400"
+                }
+              ],
+              "name": "worker_net",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verifier_slot_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "verifier_payouts",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "name": "task_id",
+                      "type": "bytes"
+                    },
+                    {
+                      "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "name": "tx_hash",
+                      "type": "bytes"
+                    },
+                    {
+                      "name": "item_index",
+                      "type": "uint32",
+                      "value": 0
+                    },
+                    {
+                      "enum": "TASK_REIMBURSEMENT_KIND_V1_VERIFY_RESULT",
+                      "name": "reimbursement_kind",
+                      "type": "enum",
+                      "value": 6
+                    },
+                    {
+                      "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                      "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                      "name": "fee_payer",
+                      "type": "address"
+                    },
+                    {
+                      "name": "gas_basis",
+                      "type": "uint64",
+                      "value": 21000
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "30"
+                        }
+                      ],
+                      "name": "actual_fee_paid",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "necessary_fee",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "reimbursed_amount",
+                      "type": "frame"
+                    },
+                    {
+                      "name": "fee_policy_version",
+                      "type": "uint64",
+                      "value": 1
+                    },
+                    {
+                      "name": "accepted_height",
+                      "type": "uint64",
+                      "value": 1200
+                    }
+                  ],
+                  "name": "item_0",
+                  "type": "frame"
+                }
+              ],
+              "name": "gas_reimbursements",
+              "type": "frame"
+            },
+            {
+              "hex": "2b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3",
+              "name": "gas_reimbursements_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "600"
+                }
+              ],
+              "name": "maintenance_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "34680"
+                }
+              ],
+              "name": "refund_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "160000"
+                }
+              ],
+              "name": "original_reserved_amount",
+              "type": "frame"
+            },
+            {
+              "hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "name": "settlement_facts_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+              "name": "task_round_summary_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "abababababababababababababababababababababababababababababababab",
+              "name": "settlement_bill_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "20000"
+                }
+              ],
+              "name": "worker_verify_share_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "100"
+                }
+              ],
+              "name": "worker_verify_share_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "unpaid_seat_total",
+              "type": "frame"
+            },
+            {
+              "name": "routing_fee_bps",
+              "type": "uint32",
+              "value": 30
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "routing_fee_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "300"
+                }
+              ],
+              "name": "routing_fee",
+              "type": "frame"
+            },
+            {
+              "name": "model_revenue_bps",
+              "type": "uint32",
+              "value": 500
+            },
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "model_revenue_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "5000"
+                }
+              ],
+              "name": "model_revenue",
+              "type": "frame"
+            }
+          ],
+          "name": "settlement_plan",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "mutations": [],
+      "name": "settlement_plan_v2_waived_zero",
+      "note": "The plan of settlement_plan_v2 with waived_verify_share present as 0. A zero amount is not framed, so fields, preimage and digest are those of settlement_plan_v2: no plan without a waived share changes its hash.",
+      "preimage_hex": "000000000000001b545255454f50454e5f534554544c454d454e545f504c414e5f56320000000000000011747275656f70656e2d676f6c64656e2d310000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0000000000000384000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000080000000000000003000000000000000400000001000000000000000800000000000003e8000000000000000800000000000003e8000000000000000e0000000000000006313230303030000000000000000b0000000000000003363030000000000000000e00000000000000063131393430300000000000000009000000000000000130000000000000000c00000000000000040000000000000000000000fe00000000000000040000000100000000000000ea000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000004000000000000000000000004000000060000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000005208000000000000000a00000000000000023330000000000000000a00000000000000023230000000000000000a0000000000000002323000000000000000080000000000000001000000000000000800000000000004b000000000000000202b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3000000000000000b0000000000000003363030000000000000000d00000000000000053334363830000000000000000e00000000000000063136303030300000000000000020dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000020cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000020abababababababababababababababababababababababababababababababab000000000000000d00000000000000053230303030000000000000000b0000000000000003313030000000000000000900000000000000013000000000000000040000001e00000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000b00000000000000033330300000000000000004000001f40000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3000000000000000c000000000000000435303030",
+      "producer": "SettlementPlanHash",
+      "waived_verify_share": "0"
+    },
+    {
+      "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",
+      "digest_hex": "1869fdf56bd1f9423692f6fddecc742236f764a82a7182c703354a054eeff484",
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V2",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "settlement_id",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+              "name": "task_id",
+              "type": "bytes"
+            },
+            {
+              "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "name": "settlement_id",
+              "type": "bytes"
+            },
+            {
+              "name": "fee_rule_version",
+              "type": "uint64",
+              "value": 3
+            },
+            {
+              "name": "effective_verify_round",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "generated_token_count",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "name": "work_unit",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "100000"
+                }
+              ],
+              "name": "worker_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "500"
+                }
+              ],
+              "name": "worker_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "99500"
+                }
+              ],
+              "name": "worker_net",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verifier_slot_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "verifier_payouts",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "name": "task_id",
+                      "type": "bytes"
+                    },
+                    {
+                      "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "name": "tx_hash",
+                      "type": "bytes"
+                    },
+                    {
+                      "name": "item_index",
+                      "type": "uint32",
+                      "value": 0
+                    },
+                    {
+                      "enum": "TASK_REIMBURSEMENT_KIND_V1_VERIFY_RESULT",
+                      "name": "reimbursement_kind",
+                      "type": "enum",
+                      "value": 6
+                    },
+                    {
+                      "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                      "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                      "name": "fee_payer",
+                      "type": "address"
+                    },
+                    {
+                      "name": "gas_basis",
+                      "type": "uint64",
+                      "value": 21000
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "30"
+                        }
+                      ],
+                      "name": "actual_fee_paid",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "necessary_fee",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "reimbursed_amount",
+                      "type": "frame"
+                    },
+                    {
+                      "name": "fee_policy_version",
+                      "type": "uint64",
+                      "value": 1
+                    },
+                    {
+                      "name": "accepted_height",
+                      "type": "uint64",
+                      "value": 1200
+                    }
+                  ],
+                  "name": "item_0",
+                  "type": "frame"
+                }
+              ],
+              "name": "gas_reimbursements",
+              "type": "frame"
+            },
+            {
+              "hex": "2b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3",
+              "name": "gas_reimbursements_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "500"
+                }
+              ],
+              "name": "maintenance_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "54680"
+                }
+              ],
+              "name": "refund_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "160000"
+                }
+              ],
+              "name": "original_reserved_amount",
+              "type": "frame"
+            },
+            {
+              "hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "name": "settlement_facts_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+              "name": "task_round_summary_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "abababababababababababababababababababababababababababababababab",
+              "name": "settlement_bill_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "worker_verify_share_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "worker_verify_share_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "unpaid_seat_total",
+              "type": "frame"
+            },
+            {
+              "name": "routing_fee_bps",
+              "type": "uint32",
+              "value": 30
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "routing_fee_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "300"
+                }
+              ],
+              "name": "routing_fee",
+              "type": "frame"
+            },
+            {
+              "name": "model_revenue_bps",
+              "type": "uint32",
+              "value": 500
+            },
+            {
+              "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+              "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+              "name": "model_revenue_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "5000"
+                }
+              ],
+              "name": "model_revenue",
+              "type": "frame"
+            },
+            {
+              "name": "waived_verify_share_number",
+              "type": "uint32",
+              "value": 44
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "20000"
+                }
+              ],
+              "name": "waived_verify_share",
+              "type": "frame"
+            }
+          ],
+          "name": "settlement_plan",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "mutations": [
+        {
+          "change": "waived_verify_share one unit higher",
+          "digest_hex": "302e90581c16534b0aabc2b012da87bc1f3a048f208e35d670c183bdc0ae842d",
+          "edit": {
+            "field": {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "20001"
+            },
+            "op": "replace",
+            "path": "settlement_plan.waived_verify_share.atomic_units"
+          },
+          "expect": "digest_changes",
+          "name": "field.settlement_plan.waived_verify_share.atomic_units"
+        },
+        {
+          "change": "the share is framed under field number 43",
+          "digest_hex": "809c02e9a3cb7f60571cbbec3ac7167210dee5585a72b5a4b82f0d92b68267fa",
+          "edit": {
+            "field": {
+              "name": "waived_verify_share_number",
+              "type": "uint32",
+              "value": 43
+            },
+            "op": "replace",
+            "path": "settlement_plan.waived_verify_share_number"
+          },
+          "expect": "digest_changes",
+          "name": "field_number.43"
+        }
+      ],
+      "name": "settlement_plan_v2_waived",
+      "note": "A fee_rule_version 3 plan whose verify share is left with the user. u32_be(44) and Amount(waived_verify_share) follow the last field of settlement_plan_v2; the amount is part of refund_amount.",
+      "preimage_hex": "000000000000001b545255454f50454e5f534554544c454d454e545f504c414e5f56320000000000000011747275656f70656e2d676f6c64656e2d310000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000039e000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000080000000000000003000000000000000400000001000000000000000800000000000003e8000000000000000800000000000003e8000000000000000e0000000000000006313030303030000000000000000b0000000000000003353030000000000000000d000000000000000539393530300000000000000009000000000000000130000000000000000c00000000000000040000000000000000000000fe00000000000000040000000100000000000000ea000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000004000000000000000000000004000000060000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000005208000000000000000a00000000000000023330000000000000000a00000000000000023230000000000000000a0000000000000002323000000000000000080000000000000001000000000000000800000000000004b000000000000000202b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3000000000000000b0000000000000003353030000000000000000d00000000000000053534363830000000000000000e00000000000000063136303030300000000000000020dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000020cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000020abababababababababababababababababababababababababababababababab00000000000000090000000000000001300000000000000009000000000000000130000000000000000900000000000000013000000000000000040000001e00000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000b00000000000000033330300000000000000004000001f40000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3000000000000000c00000000000000043530303000000000000000040000002c000000000000000d00000000000000053230303030",
+      "producer": "SettlementPlanHash",
+      "waived_verify_share": "20000"
+    },
+    {
+      "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",
+      "digest_hex": "357b1de68ac08140ad60815404d536b3b168bc90f72b7b124341c57b58786b26",
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V3",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "settlement_id",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+              "name": "task_id",
+              "type": "bytes"
+            },
+            {
+              "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "name": "settlement_id",
+              "type": "bytes"
+            },
+            {
+              "name": "fee_rule_version",
+              "type": "uint64",
+              "value": 5
+            },
+            {
+              "name": "effective_verify_round",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "generated_token_count",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "name": "work_unit",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "worker_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_net",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verifier_slot_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "verifier_payouts",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "name": "task_id",
+                      "type": "bytes"
+                    },
+                    {
+                      "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "name": "tx_hash",
+                      "type": "bytes"
+                    },
+                    {
+                      "name": "item_index",
+                      "type": "uint32",
+                      "value": 0
+                    },
+                    {
+                      "enum": "TASK_REIMBURSEMENT_KIND_V1_VERIFY_RESULT",
+                      "name": "reimbursement_kind",
+                      "type": "enum",
+                      "value": 6
+                    },
+                    {
+                      "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                      "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                      "name": "fee_payer",
+                      "type": "address"
+                    },
+                    {
+                      "name": "gas_basis",
+                      "type": "uint64",
+                      "value": 21000
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "30"
+                        }
+                      ],
+                      "name": "actual_fee_paid",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "necessary_fee",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "reimbursed_amount",
+                      "type": "frame"
+                    },
+                    {
+                      "name": "fee_policy_version",
+                      "type": "uint64",
+                      "value": 1
+                    },
+                    {
+                      "name": "accepted_height",
+                      "type": "uint64",
+                      "value": 1200
+                    }
+                  ],
+                  "name": "item_0",
+                  "type": "frame"
+                }
+              ],
+              "name": "gas_reimbursements",
+              "type": "frame"
+            },
+            {
+              "hex": "2b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3",
+              "name": "gas_reimbursements_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "maintenance_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "18199980"
+                }
+              ],
+              "name": "refund_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "133200000"
+                }
+              ],
+              "name": "original_reserved_amount",
+              "type": "frame"
+            },
+            {
+              "hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "name": "settlement_facts_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+              "name": "task_round_summary_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "abababababababababababababababababababababababababababababababab",
+              "name": "settlement_bill_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "100000000"
+                }
+              ],
+              "name": "compute_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "40000000"
+                }
+              ],
+              "name": "in_quota_amount",
+              "type": "frame"
+            },
+            {
+              "name": "fee_in_quota_bps",
+              "type": "uint32",
+              "value": 600
+            },
+            {
+              "name": "fee_over_quota_bps",
+              "type": "uint32",
+              "value": 2100
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "15000000"
+                }
+              ],
+              "name": "protocol_fee",
+              "type": "frame"
+            },
+            {
+              "name": "gateway_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "gateway_fee_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "gateway_fee",
+              "type": "frame"
+            },
+            {
+              "name": "validator_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "validator_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "14500000"
+                }
+              ],
+              "name": "treasury_fee",
+              "type": "frame"
+            },
+            {
+              "name": "verify_share_bps",
+              "type": "uint32",
+              "value": 200
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "2000000"
+                }
+              ],
+              "name": "verify_pool_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                  "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                  "name": "channel_address",
+                  "type": "address"
+                }
+              ],
+              "name": "channel_address",
+              "present": true,
+              "type": "optional"
+            }
+          ],
+          "name": "settlement_plan",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "mutations": [],
+      "name": "settlement_plan_v3_waived_zero",
+      "note": "The plan of settlement_plan_v3 with waived_verify_share present as 0. A zero amount is not framed, so fields, preimage and digest are those of settlement_plan_v3: no plan without a waived share changes its hash.",
+      "preimage_hex": "000000000000001b545255454f50454e5f534554544c454d454e545f504c414e5f56330000000000000011747275656f70656e2d676f6c64656e2d310000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000003fb000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000080000000000000005000000000000000400000001000000000000000800000000000003e8000000000000000800000000000003e800000000000000100000000000000008393830303030303000000000000000090000000000000001300000000000000010000000000000000839383030303030300000000000000009000000000000000130000000000000000c00000000000000040000000000000000000000fe00000000000000040000000100000000000000ea000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000004000000000000000000000004000000060000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000005208000000000000000a00000000000000023330000000000000000a00000000000000023230000000000000000a0000000000000002323000000000000000080000000000000001000000000000000800000000000004b000000000000000202b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e30000000000000009000000000000000130000000000000001000000000000000083138313939393830000000000000001100000000000000093133333230303030300000000000000020dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000020cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000020abababababababababababababababababababababababababababababababab0000000000000011000000000000000931303030303030303000000000000000100000000000000008343030303030303000000000000000040000025800000000000000040000083400000000000000100000000000000008313530303030303000000000000000040000001900000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000e0000000000000006323530303030000000000000000400000019000000000000000e00000000000000063235303030300000000000000010000000000000000831343530303030300000000000000004000000c8000000000000000f000000000000000732303030303030000000000000001d010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+      "producer": "SettlementPlanHash",
+      "waived_verify_share": "0"
+    },
+    {
+      "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",
+      "digest_hex": "715aa7c90eea26885c872ab9f00056d2452d82dfc7a6f0fd54ea92be4caed08e",
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V3",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "settlement_id",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+              "name": "task_id",
+              "type": "bytes"
+            },
+            {
+              "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "name": "settlement_id",
+              "type": "bytes"
+            },
+            {
+              "name": "fee_rule_version",
+              "type": "uint64",
+              "value": 5
+            },
+            {
+              "name": "effective_verify_round",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "generated_token_count",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "name": "work_unit",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "worker_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_net",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verifier_slot_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "verifier_payouts",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "name": "task_id",
+                      "type": "bytes"
+                    },
+                    {
+                      "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "name": "tx_hash",
+                      "type": "bytes"
+                    },
+                    {
+                      "name": "item_index",
+                      "type": "uint32",
+                      "value": 0
+                    },
+                    {
+                      "enum": "TASK_REIMBURSEMENT_KIND_V1_VERIFY_RESULT",
+                      "name": "reimbursement_kind",
+                      "type": "enum",
+                      "value": 6
+                    },
+                    {
+                      "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                      "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                      "name": "fee_payer",
+                      "type": "address"
+                    },
+                    {
+                      "name": "gas_basis",
+                      "type": "uint64",
+                      "value": 21000
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "30"
+                        }
+                      ],
+                      "name": "actual_fee_paid",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "necessary_fee",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "reimbursed_amount",
+                      "type": "frame"
+                    },
+                    {
+                      "name": "fee_policy_version",
+                      "type": "uint64",
+                      "value": 1
+                    },
+                    {
+                      "name": "accepted_height",
+                      "type": "uint64",
+                      "value": 1200
+                    }
+                  ],
+                  "name": "item_0",
+                  "type": "frame"
+                }
+              ],
+              "name": "gas_reimbursements",
+              "type": "frame"
+            },
+            {
+              "hex": "2b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3",
+              "name": "gas_reimbursements_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "maintenance_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "20199980"
+                }
+              ],
+              "name": "refund_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "133200000"
+                }
+              ],
+              "name": "original_reserved_amount",
+              "type": "frame"
+            },
+            {
+              "hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "name": "settlement_facts_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+              "name": "task_round_summary_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "abababababababababababababababababababababababababababababababab",
+              "name": "settlement_bill_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "100000000"
+                }
+              ],
+              "name": "compute_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "40000000"
+                }
+              ],
+              "name": "in_quota_amount",
+              "type": "frame"
+            },
+            {
+              "name": "fee_in_quota_bps",
+              "type": "uint32",
+              "value": 600
+            },
+            {
+              "name": "fee_over_quota_bps",
+              "type": "uint32",
+              "value": 2100
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "15000000"
+                }
+              ],
+              "name": "protocol_fee",
+              "type": "frame"
+            },
+            {
+              "name": "gateway_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "gateway_fee_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "gateway_fee",
+              "type": "frame"
+            },
+            {
+              "name": "validator_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "validator_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "14500000"
+                }
+              ],
+              "name": "treasury_fee",
+              "type": "frame"
+            },
+            {
+              "name": "verify_share_bps",
+              "type": "uint32",
+              "value": 200
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verify_pool_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                  "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                  "name": "channel_address",
+                  "type": "address"
+                }
+              ],
+              "name": "channel_address",
+              "present": true,
+              "type": "optional"
+            },
+            {
+              "name": "waived_verify_share_number",
+              "type": "uint32",
+              "value": 44
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "2000000"
+                }
+              ],
+              "name": "waived_verify_share",
+              "type": "frame"
+            }
+          ],
+          "name": "settlement_plan",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "mutations": [
+        {
+          "change": "waived_verify_share one unit higher",
+          "digest_hex": "ecb0e3753f8480e932d90797a35189cd968f82ddbc4d8fcbad33d4f6b1797bda",
+          "edit": {
+            "field": {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "2000001"
+            },
+            "op": "replace",
+            "path": "settlement_plan.waived_verify_share.atomic_units"
+          },
+          "expect": "digest_changes",
+          "name": "field.settlement_plan.waived_verify_share.atomic_units"
+        },
+        {
+          "change": "the share is framed under field number 43",
+          "digest_hex": "b7974356997c2d751bf2c1fc055c2abc23b2370ceccfc47ca704a2e019280987",
+          "edit": {
+            "field": {
+              "name": "waived_verify_share_number",
+              "type": "uint32",
+              "value": 43
+            },
+            "op": "replace",
+            "path": "settlement_plan.waived_verify_share_number"
+          },
+          "expect": "digest_changes",
+          "name": "field_number.43"
+        }
+      ],
+      "name": "settlement_plan_v3_waived",
+      "note": "A fee_rule_version 5 plan whose verify share is left with the user. u32_be(44) and Amount(waived_verify_share) follow the last field of settlement_plan_v3; the amount is part of refund_amount.",
+      "preimage_hex": "000000000000001b545255454f50454e5f534554544c454d454e545f504c414e5f56330000000000000011747275656f70656e2d676f6c64656e2d310000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0000000000000418000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000080000000000000005000000000000000400000001000000000000000800000000000003e8000000000000000800000000000003e800000000000000100000000000000008393830303030303000000000000000090000000000000001300000000000000010000000000000000839383030303030300000000000000009000000000000000130000000000000000c00000000000000040000000000000000000000fe00000000000000040000000100000000000000ea000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000004000000000000000000000004000000060000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000005208000000000000000a00000000000000023330000000000000000a00000000000000023230000000000000000a0000000000000002323000000000000000080000000000000001000000000000000800000000000004b000000000000000202b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e30000000000000009000000000000000130000000000000001000000000000000083230313939393830000000000000001100000000000000093133333230303030300000000000000020dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000020cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000020abababababababababababababababababababababababababababababababab0000000000000011000000000000000931303030303030303000000000000000100000000000000008343030303030303000000000000000040000025800000000000000040000083400000000000000100000000000000008313530303030303000000000000000040000001900000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000e0000000000000006323530303030000000000000000400000019000000000000000e00000000000000063235303030300000000000000010000000000000000831343530303030300000000000000004000000c80000000000000009000000000000000130000000000000001d010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000040000002c000000000000000f000000000000000732303030303030",
+      "producer": "SettlementPlanHash",
+      "waived_verify_share": "2000000"
+    },
+    {
+      "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",
+      "digest_hex": "d1803b4fc3373705e832f0e139b6e80eb49a99e27071124a9c1eec76577773c0",
+      "domain": "TRUEOPEN_SETTLEMENT_PLAN_V3",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "settlement_id",
+          "type": "bytes"
+        },
+        {
+          "fields": [
+            {
+              "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+              "name": "task_id",
+              "type": "bytes"
+            },
+            {
+              "hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "name": "settlement_id",
+              "type": "bytes"
+            },
+            {
+              "name": "fee_rule_version",
+              "type": "uint64",
+              "value": 5
+            },
+            {
+              "name": "effective_verify_round",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "generated_token_count",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "name": "work_unit",
+              "type": "uint64",
+              "value": 1000
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "worker_maintenance",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "98000000"
+                }
+              ],
+              "name": "worker_net",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verifier_slot_gross",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 0
+                }
+              ],
+              "name": "verifier_payouts",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "element_count",
+                  "type": "uint32",
+                  "value": 1
+                },
+                {
+                  "fields": [
+                    {
+                      "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "name": "task_id",
+                      "type": "bytes"
+                    },
+                    {
+                      "hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "name": "tx_hash",
+                      "type": "bytes"
+                    },
+                    {
+                      "name": "item_index",
+                      "type": "uint32",
+                      "value": 0
+                    },
+                    {
+                      "enum": "TASK_REIMBURSEMENT_KIND_V1_VERIFY_RESULT",
+                      "name": "reimbursement_kind",
+                      "type": "enum",
+                      "value": 6
+                    },
+                    {
+                      "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                      "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                      "name": "fee_payer",
+                      "type": "address"
+                    },
+                    {
+                      "name": "gas_basis",
+                      "type": "uint64",
+                      "value": 21000
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "30"
+                        }
+                      ],
+                      "name": "actual_fee_paid",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "necessary_fee",
+                      "type": "frame"
+                    },
+                    {
+                      "fields": [
+                        {
+                          "name": "atomic_units",
+                          "type": "string",
+                          "utf8": "20"
+                        }
+                      ],
+                      "name": "reimbursed_amount",
+                      "type": "frame"
+                    },
+                    {
+                      "name": "fee_policy_version",
+                      "type": "uint64",
+                      "value": 1
+                    },
+                    {
+                      "name": "accepted_height",
+                      "type": "uint64",
+                      "value": 1200
+                    }
+                  ],
+                  "name": "item_0",
+                  "type": "frame"
+                }
+              ],
+              "name": "gas_reimbursements",
+              "type": "frame"
+            },
+            {
+              "hex": "2b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e3",
+              "name": "gas_reimbursements_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "maintenance_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "20199980"
+                }
+              ],
+              "name": "refund_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "133200000"
+                }
+              ],
+              "name": "original_reserved_amount",
+              "type": "frame"
+            },
+            {
+              "hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "name": "settlement_facts_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+              "name": "task_round_summary_hash",
+              "type": "bytes"
+            },
+            {
+              "hex": "abababababababababababababababababababababababababababababababab",
+              "name": "settlement_bill_hash",
+              "type": "bytes"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "100000000"
+                }
+              ],
+              "name": "compute_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "40000000"
+                }
+              ],
+              "name": "in_quota_amount",
+              "type": "frame"
+            },
+            {
+              "name": "fee_in_quota_bps",
+              "type": "uint32",
+              "value": 600
+            },
+            {
+              "name": "fee_over_quota_bps",
+              "type": "uint32",
+              "value": 2100
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "15000000"
+                }
+              ],
+              "name": "protocol_fee",
+              "type": "frame"
+            },
+            {
+              "name": "gateway_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+              "hex": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+              "name": "gateway_fee_payee",
+              "type": "address"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "gateway_fee",
+              "type": "frame"
+            },
+            {
+              "name": "validator_fee_bps",
+              "type": "uint32",
+              "value": 25
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "250000"
+                }
+              ],
+              "name": "validator_fee",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "14500000"
+                }
+              ],
+              "name": "treasury_fee",
+              "type": "frame"
+            },
+            {
+              "name": "verify_share_bps",
+              "type": "uint32",
+              "value": 200
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "0"
+                }
+              ],
+              "name": "verify_pool_amount",
+              "type": "frame"
+            },
+            {
+              "fields": [
+                {
+                  "bech32": "trueopen1crqu9s7ychrv0jxfet9uenwwelgdr5knutsmxe",
+                  "hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3",
+                  "name": "channel_address",
+                  "type": "address"
+                }
+              ],
+              "name": "channel_address",
+              "present": true,
+              "type": "optional"
+            },
+            {
+              "name": "gateway_fee_to_security_fund_number",
+              "type": "uint32",
+              "value": 43
+            },
+            {
+              "name": "gateway_fee_to_security_fund",
+              "type": "uint32",
+              "value": 1
+            },
+            {
+              "name": "waived_verify_share_number",
+              "type": "uint32",
+              "value": 44
+            },
+            {
+              "fields": [
+                {
+                  "name": "atomic_units",
+                  "type": "string",
+                  "utf8": "2000000"
+                }
+              ],
+              "name": "waived_verify_share",
+              "type": "frame"
+            }
+          ],
+          "name": "settlement_plan",
+          "type": "frame"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "mutations": [
+        {
+          "change": "waived_verify_share one unit higher",
+          "digest_hex": "2c8b17367274747df5a1449ee0a576809a4f0bc77b49d244273e7121cef3eea1",
+          "edit": {
+            "field": {
+              "name": "atomic_units",
+              "type": "string",
+              "utf8": "2000001"
+            },
+            "op": "replace",
+            "path": "settlement_plan.waived_verify_share.atomic_units"
+          },
+          "expect": "digest_changes",
+          "name": "field.settlement_plan.waived_verify_share.atomic_units"
+        }
+      ],
+      "name": "settlement_plan_v3_waived_gateway_fee_to_security_fund",
+      "note": "The plan of settlement_plan_v3_waived with gateway_fee_to_security_fund set. u32_be(43) and u32_be(1) come first, then u32_be(44) and Amount(waived_verify_share).",
+      "preimage_hex": "000000000000001b545255454f50454e5f534554544c454d454e545f504c414e5f56330000000000000011747275656f70656e2d676f6c64656e2d310000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0000000000000430000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000080000000000000005000000000000000400000001000000000000000800000000000003e8000000000000000800000000000003e800000000000000100000000000000008393830303030303000000000000000090000000000000001300000000000000010000000000000000839383030303030300000000000000009000000000000000130000000000000000c00000000000000040000000000000000000000fe00000000000000040000000100000000000000ea000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000020cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc0000000000000004000000000000000000000004000000060000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000080000000000005208000000000000000a00000000000000023330000000000000000a00000000000000023230000000000000000a0000000000000002323000000000000000080000000000000001000000000000000800000000000004b000000000000000202b0307c665550120236cb703ef2acc083eb30573d886fed71eba267e00f5b1e30000000000000009000000000000000130000000000000001000000000000000083230313939393830000000000000001100000000000000093133333230303030300000000000000020dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000020cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd0000000000000020abababababababababababababababababababababababababababababababab0000000000000011000000000000000931303030303030303000000000000000100000000000000008343030303030303000000000000000040000025800000000000000040000083400000000000000100000000000000008313530303030303000000000000000040000001900000000000000141a642f0e3c3af545e7acbd38b07251b3990914f1000000000000000e0000000000000006323530303030000000000000000400000019000000000000000e00000000000000063235303030300000000000000010000000000000000831343530303030300000000000000004000000c80000000000000009000000000000000130000000000000001d010000000000000014c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d300000000000000040000002b00000000000000040000000100000000000000040000002c000000000000000f000000000000000732303030303030",
+      "producer": "SettlementPlanHash",
+      "waived_verify_share": "2000000"
     },
     {
       "contract_section": "Public wire fixture testdata/v1/task/round_settlement_v1.json",

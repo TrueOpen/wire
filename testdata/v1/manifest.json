@@ -278,8 +278,8 @@
       "path": "task/round_settlement_v1.json",
       "origin": "wire",
       "contract_section": "Public wire conformance vectors for task/round_settlement_v1.json",
-      "bytes": 190111,
-      "sha256": "86697c25da6013c1229397f2572e0d43e99ce25150323aaa969ff887a71a8d1d"
+      "bytes": 261788,
+      "sha256": "c4d9e85664f8507b09ffec7d3cf262071062904b57cd0240720ab2f81c5db5a4"
     },
     {
       "path": "task/revenue_split_v1.json",
