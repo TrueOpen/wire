@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### A winner whose dispatch is paused (`task.v1`)
+
+- `DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED` (6): the record is refused because the
+  chain has stopped new orders for the winner, for example because its audit material was
+  late. The receipt leaves the ticket out of dispatch compensation. It is not a fault and
+  not a performance count.
+
 ### Service without a bond, and the admission check (`hub.v1`, `task.v1`)
 
 - `HubParamsV2.no_bond` (21), `NoBondParamsV1`: a credit that admits GPU nodes without

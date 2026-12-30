@@ -124,6 +124,10 @@ enum DispatchWinnerIneligibleReasonV1 {
   // UNSTAKED_INFLIGHT_FULL means a winner with no bond is already at the
   // in-flight duty cap and cannot take another duty.
   DISPATCH_WINNER_INELIGIBLE_REASON_V1_UNSTAKED_INFLIGHT_FULL = 5;
+  // PAUSED means the chain has stopped new orders for the winner, for example because
+  // its audit material was late. The ticket carries no compensation. It is not a fault
+  // and not a performance count.
+  DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED = 6;
 }
 // DispatchRejectCodeV1 is the closed DispatchRejectCodeV1 registry.
 enum DispatchRejectCodeV1 {
