@@ -193,7 +193,8 @@ message TaskGasReimbursementV1 {
 // A fee rule 2 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V1 over fields 1-19,
 // and fields 20-28 must be zero or empty. A fee rule 3 plan commits under
 // TRUEOPEN_SETTLEMENT_PLAN_V2 over fields 1-19 followed by fields 20-28, and
-// both payees must be present. Fields 29-43 must be zero or empty in both.
+// both payees must be present. Fields 29-43 must be zero or empty in both, and
+// field 44 in a fee rule 2 plan.
 //
 // A fee rule 5 plan commits under TRUEOPEN_SETTLEMENT_PLAN_V3 over fields 1-19
 // followed by fields 29-43, and fields 20-28 must be zero or empty. There,
@@ -208,9 +209,10 @@ message TaskGasReimbursementV1 {
 //                             protocol_fee - validator_fee)
 //   treasury_fee        = protocol_fee - gateway_fee - validator_fee
 //   verify_pool_amount  = V - the gross of every verifier payout
+//                         - waived_verify_share
 // worker_maintenance, maintenance_fee and every payout maintenance are zero, and
-// G + protocol_fee + the reimbursed gas + refund_amount equals
-// original_reserved_amount. A task that is refunded in full has G = 0 and pays
+// G - waived_verify_share + protocol_fee + the reimbursed gas + refund_amount
+// equals original_reserved_amount. A task that is refunded in full has G = 0 and pays
 // no protocol fee. With gateway_fee_to_security_fund the gateway fee is the same
 // amount but goes to the security fund; the field is framed after field 42, and
 // only when it is true.
@@ -280,6 +282,12 @@ message SettlementPlanV1 {
   // TaskAuditMetaState.gateway_share_rule whatever the amount is, also when the
   // task is refunded and gateway_fee is zero. Always false under another fee rule.
   bool gateway_fee_to_security_fund = 43;
+  // The verify share the user does not pay because the audit of the task ended
+  // UNVERIFIED_TIMEOUT: it is part of refund_amount, and of neither
+  // unpaid_seat_total nor verify_pool_amount. Fee rules 3 and 5 only. It is framed
+  // last, and only when it is not zero. compute_amount and the fees charged on it
+  // do not change.
+  shared.v1.Amount waived_verify_share = 44 [(gogoproto.nullable) = false];
 }
 
 // SettlementItemKindV1 names where one amount of a settled task went. Items
@@ -439,6 +447,9 @@ message TaskSettlementState {
   uint64 emission_day = 55;
   // Copy of SettlementPlanV1.gateway_fee_to_security_fund.
   bool gateway_fee_to_security_fund = 56;
+  // Copy of SettlementPlanV1.waived_verify_share; empty in rows written before the
+  // field existed.
+  shared.v1.Amount waived_verify_share = 57 [(gogoproto.nullable) = false];
 }
 
 // SettlementFactsRetainedState keeps the fixed audit inputs needed after

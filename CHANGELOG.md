@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Verification fees the user does not pay, or gets back (`task.v1`)
+
+- `SettlementPlanV1.waived_verify_share` (44) and
+  `TaskSettlementState.waived_verify_share` (57): the verify share of a task whose
+  audit ended `UNVERIFIED_TIMEOUT`, left with the user as part of the refund. The plan
+  frames it only when it is not zero, so no existing settlement_plan_hash changes.
+- `RecheckOrderState` 12-14 and `EventRecheckOrderEnded` 7-8: the verification fee the
+  user of a rechecked order gets back, and whether it was paid or recorded as arrears.
+- `VerifierArrearsState.kind` (12) and `refund_target` (13): a row can be owed to a
+  user. The rows of both kinds share one queue; every row written before the fields
+  existed is owed to a Verifier. `EventVerifierArrearsRecorded.kind` (6).
+- `EventVerificationFeeRefunded`, once per order when the coins move.
+
 ### Service without a bond, and the admission check (`hub.v1`, `task.v1`)
 
 - `HubParamsV2.no_bond` (21), `NoBondParamsV1`: a credit that admits GPU nodes without
