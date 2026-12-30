@@ -178,7 +178,7 @@ func TestActionHash(t *testing.T) {
 			Hash     string      `json:"action_hash"`
 		} `json:"cases"`
 	}
-	decode(filepath.Join(fixtureDir, "action_hash_v1.json"), &doc)
+	decode(filepath.Join(checkedPackages[0].fixtures, "action_hash_v1.json"), &doc)
 	covered, hashes := map[string]bool{}, map[string]string{}
 	for _, row := range doc.Cases {
 		parts, names := [][]byte{[]byte(doc.Domain)}, []string{}
@@ -201,7 +201,7 @@ func TestActionHash(t *testing.T) {
 	if doc.Domain != actionDomain || len(covered) != len(variants) {
 		t.Errorf("vectors of %s cover %v", doc.Domain, covered)
 	}
-	for _, row := range loadVectors(t) {
+	for _, row := range loadVectors(t, checkedPackages[0].fixtures) {
 		if row.Name == "approve" {
 			value := row.Message["msg0"].(map[string]any)["value"].(map[string]any)
 			if value["action_hash"] != hashes["transfer"] {

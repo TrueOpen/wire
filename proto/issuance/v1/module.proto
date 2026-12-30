@@ -1,0 +1,11 @@
+syntax = "proto3";
+package issuance.v1;
+
+import "cosmos/app/v1alpha1/module.proto";
+
+option go_package = "github.com/TrueOpen/node/x/issuance/types";
+
+// Module is the config object for the issuance module.
+message Module {
+  option (cosmos.app.v1alpha1.module) = {go_import: "github.com/TrueOpen/node/x/issuance/module"};
+}
