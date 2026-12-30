@@ -587,13 +587,44 @@ message EventVerifierFeePaid {
   uint64 arrears_seq = 6;
 }
 
-// EventVerifierArrearsRecorded is emitted when the audit pool cannot pay a fee that fell due.
+// VerificationFeeRefundSourceV1 is where the coins of a refunded verification fee
+// came from. One refund is paid from one source.
+enum VerificationFeeRefundSourceV1 {
+  // Never emitted.
+  VERIFICATION_FEE_REFUND_SOURCE_V1_UNSPECIFIED = 0;
+  // The audit pool: it owed no arrears and covered the refund, or it paid the refund
+  // later out of its arrears queue. arrears_seq tells the two apart.
+  VERIFICATION_FEE_REFUND_SOURCE_V1_AUDIT_POOL = 1;
+  // The audit pool owed arrears or did not cover the refund.
+  VERIFICATION_FEE_REFUND_SOURCE_V1_SECURITY_FUND = 2;
+}
+
+// EventVerificationFeeRefunded is emitted once for every order whose verification
+// fee is paid back to its user after a recheck, when the coins move: with the end of
+// the audit, or later out of the arrears. An order without a fee has no event.
+message EventVerificationFeeRefunded {
+  bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  bytes session_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  shared.v1.Amount amount = 3 [(gogoproto.nullable) = false];
+  VerificationFeeRefundSourceV1 source = 4;
+  // Zero when paid at once; the arrears sequence when paid late.
+  uint64 arrears_seq = 5;
+  // True when it went to the balance of the session, false when the session was
+  // closed and it went to the session's refund target.
+  bool to_session_balance = 6;
+}
+
+// EventVerifierArrearsRecorded is emitted when the audit pool cannot pay a fee that
+// fell due, or the verification fee of a rechecked order cannot be paid back to its
+// user at once.
 message EventVerifierArrearsRecorded {
   uint64 seq = 1;
   bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   string verifier = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   shared.v1.Amount net_due = 4 [(gogoproto.nullable) = false];
   shared.v1.Amount maint_due = 5 [(gogoproto.nullable) = false];
+  // For a user refund verifier is empty and maint_due is zero.
+  ArrearsKindV1 kind = 6;
 }
 
 // EventBillingHoldExpiredRefunded is emitted when a settlement held for a
