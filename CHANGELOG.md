@@ -10,6 +10,14 @@
   refunded in full, the Worker is paid nothing); read it from `EventV1PanelConcluded`.
   `valid_votes` is at most 4. New event only; no message, state or parameter changes.
 
+### Penalties that wait to be carried out (`task.v1`)
+
+- `Query.PendingPenalty` and `Query.PendingPenalties`, with `PendingPenaltyKindV1` and
+  `PendingPenaltyV1`: what a pending penalty of a GPU node or a Verifier is for, by its
+  id, and the list of them. The members of the account that reviews penalties decide by
+  id. New messages in `query_pending_penalty.proto`; no state, message or parameter
+  changes.
+
 ### Verification fees the user does not pay, or gets back (`task.v1`)
 
 - `SettlementPlanV1.waived_verify_share` (44) and
