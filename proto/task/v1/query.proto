@@ -9,6 +9,7 @@ import "task/v1/fee_rule_5.proto";
 import "task/v1/penalty.proto";
 import "task/v1/query_dispatch.proto";
 import "task/v1/query_freeze.proto";
+import "task/v1/query_pending_penalty.proto";
 import "task/v1/query_session.proto";
 import "task/v1/query_settlement_build.proto";
 import "task/v1/query_task.proto";
@@ -295,6 +296,16 @@ service Query {
   // not be read.
   rpc QuotaOvercharge(QueryQuotaOverchargeRequest) returns (QueryQuotaOverchargeResponse) {
     option (google.api.http).get = "/TrueOpen/task/v1/quota_overcharge/{task_id}";
+  }
+  // PendingPenalty returns one penalty that is not carried out yet. NotFound after it was
+  // carried out or withdrawn; the events say which.
+  rpc PendingPenalty(QueryPendingPenaltyRequest) returns (QueryPendingPenaltyResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/pending_penalty/{kind}/{penalty_id}";
+  }
+  // PendingPenalties returns the penalties that are not carried out yet, of a kind or an
+  // operator.
+  rpc PendingPenalties(QueryPendingPenaltiesRequest) returns (QueryPendingPenaltiesResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/pending_penalties";
   }
   // PenaltyHoldCount returns how many holds of an account ran out undecided.
   rpc PenaltyHoldCount(QueryPenaltyHoldCountRequest) returns (QueryPenaltyHoldCountResponse) {

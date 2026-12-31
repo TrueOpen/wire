@@ -1,0 +1,72 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "task/v1/v1_consequence.proto";
+import "task/v1/v1_panel.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// PendingPenaltyKindV1 says whose penalty it is. The numbers are those of
+// custody.v1.CustodyPenaltyKind.
+enum PendingPenaltyKindV1 {
+  // In a list: both kinds.
+  PENDING_PENALTY_KIND_V1_UNSPECIFIED = 0;
+  // A GPU node: MsgResolvePendingCheatEffect.
+  PENDING_PENALTY_KIND_V1_WORKER = 1;
+  // A Verifier: MsgResolveVerifierPenalty.
+  PENDING_PENALTY_KIND_V1_VERIFIER = 2;
+}
+
+// PendingPenaltyV1 is a penalty that is not carried out yet, also one that is held.
+message PendingPenaltyV1 {
+  PendingPenaltyKindV1 kind = 1;
+  // Unique within the kind only: effect_id or penalty_id.
+  uint64 penalty_id = 2;
+  string operator_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The one of the kind is set.
+  PendingCheatEffectState worker = 4;
+  V1VerifierPendingPenaltyState verifier = 5;
+  // Height a hold, or the time to carry the penalty out, ends at. Zero while neither
+  // runs, or without a limit. It has passed while the chain still tries. With
+  // worker.executing nobody can decide on it any more.
+  uint64 wait_end_height = 6;
+  // WORKER: the sporadic hits of worker.incident_ids, with the orders they come from.
+  // Only PendingPenalty fills it in.
+  repeated SporadicHitEntryV1 hits = 7 [(gogoproto.nullable) = false];
+}
+
+// QueryPendingPenaltyRequest selects one penalty.
+message QueryPendingPenaltyRequest {
+  // Not UNSPECIFIED.
+  PendingPenaltyKindV1 kind = 1;
+  uint64 penalty_id = 2;
+}
+
+// QueryPendingPenaltyResponse returns the penalty.
+message QueryPendingPenaltyResponse {
+  PendingPenaltyV1 penalty = 1 [(gogoproto.nullable) = false];
+}
+
+// QueryPendingPenaltiesRequest selects penalties.
+message QueryPendingPenaltiesRequest {
+  // A REST query string takes it by its number.
+  PendingPenaltyKindV1 kind = 1;
+  // Empty: every operator.
+  string operator_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // Last penalty of the previous page; both unset for the first page.
+  uint32 start_after_kind = 3;
+  uint64 start_after_id = 4;
+  uint32 limit = 5;
+}
+
+// QueryPendingPenaltiesResponse returns the penalties, ascending by kind and
+// penalty_id.
+message QueryPendingPenaltiesResponse {
+  repeated PendingPenaltyV1 penalties = 1 [(gogoproto.nullable) = false];
+  // Pass as start_after_kind and start_after_id for the next page; unset on the last one.
+  // The kind is the number of a PendingPenaltyKindV1, which every encoding takes back.
+  uint32 next_kind = 2;
+  uint64 next_id = 3;
+}
