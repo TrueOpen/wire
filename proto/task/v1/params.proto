@@ -576,6 +576,14 @@ message VerificationParamsV1 {
   // after every other optional group, led by the uint32 251, only when it is set;
   // frozen per task. 0: nothing is recorded, as before. At most 1000.
   uint32 max_refused_receipt_records_per_period = 251;
+
+  // New dispatch of a (model, environment class) also pauses while the task that has
+  // waited longest for free seats has waited this many blocks. It starts again once
+  // that wait is at most half of this and the backlog is at most half of its line
+  // (min_ref_backlog_pause_floor). Below reference_window_blocks. Framed in the params
+  // hash after every other optional group, led by the uint32 265, only when it is set.
+  // 0: only the number of tasks held up pauses, as before.
+  uint64 pause_after_seat_wait_blocks = 265;
 }
 
 // EvidenceLimitParamsV1 bounds evidence payloads and supported version catalogs.
