@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### A dispatch pause by waiting time (`task.v1`)
+
+- `VerificationParamsV1.pause_after_seat_wait_blocks` (265) and
+  `resume_at_seat_wait_blocks` (266): new dispatch of a (model, environment class) also
+  pauses once its longest waiting task has waited the first number of blocks for free
+  seats, and starts again when that wait is at most the second. 0 keeps the earlier
+  rule. They are framed in the params hash only when set, so no earlier body changes its
+  commitment.
+- `testdata/v1/task/params_groups_v1.json` has vectors with these two fields; the earlier
+  ones do not change.
+
 ### A panel without a result (`task.v1`)
 
 - `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no
