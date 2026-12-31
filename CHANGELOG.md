@@ -4,10 +4,11 @@
 
 ### A dispatch pause by waiting time (`task.v1`)
 
-- `VerificationParamsV1.pause_after_seat_wait_blocks` (265): new dispatch of a (model,
-  environment class) also pauses while its longest waiting task has waited this many
-  blocks for free seats, and starts again at half of that. 0 keeps the earlier rule.
-  It is framed in the params hash only when set, so no earlier body changes its
+- `VerificationParamsV1.pause_after_seat_wait_blocks` (265) and
+  `resume_at_seat_wait_blocks` (266): new dispatch of a (model, environment class) also
+  pauses once its longest waiting task has waited the first number of blocks for free
+  seats, and starts again when that wait is at most the second. 0 keeps the earlier
+  rule. They are framed in the params hash only when set, so no earlier body changes its
   commitment.
 
 ### A panel without a result (`task.v1`)
