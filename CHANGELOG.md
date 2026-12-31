@@ -10,6 +10,8 @@
   seats, and starts again when that wait is at most the second. 0 keeps the earlier
   rule. They are framed in the params hash only when set, so no earlier body changes its
   commitment.
+- `testdata/v1/task/params_groups_v1.json` has vectors with these two fields; the earlier
+  ones do not change.
 
 ### A panel without a result (`task.v1`)
 
