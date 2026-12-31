@@ -69,10 +69,11 @@ enum PendingCheatResolutionActionV1 {
   // Freeze the automatic execution until governance decides. Governance or
   // the cheat review authority.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_HOLD = 2;
-  // Lift the freeze and execute now. Governance only.
+  // Lift the freeze and execute now. Governance only. Under freeze_rule 1 never before
+  // execute_at_height.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_APPLY = 3;
   // Give a hold or a lock that is about to end one more period. Governance only,
-  // once per effect.
+  // once per effect. Under freeze_rule 1 only a manual hold (params 236) has it.
   PENDING_CHEAT_RESOLUTION_ACTION_V1_EXTEND = 4;
 }
 
@@ -213,6 +214,19 @@ message MinerEscalationState {
   bytes model_id = 14 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // material_lock_rule 1: times the supplement phase was extended.
   uint32 extensions = 15;
+  // Fields 16-21 are written only under freeze_rule 1 (v1_freeze.proto).
+  // It stands still while a penalty of the Worker is pending; blocks its phase had
+  // left then.
+  bool suspended = 16;
+  uint64 suspended_phase_blocks = 17;
+  // Orders and extensions ran out before target_orders was reached. It ends with the
+  // freeze.
+  bool incomplete = 18;
+  // escalation_window_blocks, escalation_supplement_blocks and
+  // escalation_extensions_max when it started.
+  uint64 window_blocks = 19;
+  uint64 supplement_blocks = 20;
+  uint32 extensions_max = 21;
 }
 
 // SporadicHitEntryV1 is one sporadic hit of a Worker.
@@ -223,12 +237,21 @@ message SporadicHitEntryV1 {
   uint64 height = 4;
   bytes model_id = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   // The hit already confirmed a cheat: it is kept, inside its window, only so
-  // that its incident is never counted again.
+  // that its incident is never counted again. Under freeze_rule 1 also a hit that a
+  // CONVICTION case was opened for, whatever becomes of the case.
   bool consumed = 6;
+  // Fields 7-9 are written only under freeze_rule 1 (v1_freeze.proto).
+  // A hard reject or two signed outputs are among what it stands for.
+  bool hard_evidence = 7;
+  // The CONVICTION case that is about it, or zero.
+  uint64 review_case_id = 8;
+  // The probe orders it was counted from, ascending; their evidence is kept.
+  repeated bytes probe_task_ids = 9 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MinerSporadicHitState is a Worker's sporadic hits inside the rolling window
-// (key worker). It outlives the Worker's bond exit.
+// (key worker). It outlives the Worker's bond exit. Under freeze_rule 1 a hit also stays
+// while a CONVICTION case or a pending penalty names it.
 message MinerSporadicHitState {
   string worker = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   repeated SporadicHitEntryV1 hits = 2 [(gogoproto.nullable) = false];
@@ -318,6 +341,9 @@ message MinerGrayReviewState {
   // Bad probes already covered by a declaration; the passes a declaration
   // states are its total less the bad probes revealed since the last one.
   uint32 declared_bad_probes = 15;
+  // Written only under freeze_rule 1 (v1_freeze.proto): the probes that bad_probes counts,
+  // ascending. The next hit takes them over; their evidence is kept.
+  repeated bytes bad_probe_task_ids = 16 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // MinerGrayWatchState is the gray watch of one Worker and model (key
@@ -332,6 +358,9 @@ message MinerGrayWatchState {
   uint32 watch_bad_count = 7;
   uint32 forced_pass_unclaimed = 8;
   uint64 batch_start_height = 9;
+  // Written only under freeze_rule 1 (v1_freeze.proto): the probes that watch_bad_count counts,
+  // ascending. The next hit takes them over; their evidence is kept.
+  repeated bytes bad_probe_task_ids = 10 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // PendingCheatEffectState is a confirmed cheat or an undelivered material
@@ -369,7 +398,7 @@ message PendingCheatEffectState {
   // effect: the brake no longer freezes it.
   bool brake_released = 22;
   // Executing the effect failed; it is frozen until governance applies or
-  // cancels it.
+  // cancels it. Unset under freeze_rule 1, see execution_failures.
   bool execution_failed = 23;
   // Executing the effect leaves the trigger batch alone: it is neither held nor
   // forfeited (MATERIAL_EXPIRED under late_unsubmitted_rule 1 only).
@@ -394,6 +423,18 @@ message PendingCheatEffectState {
   // step belong to the same offence when the act of the later one is not later than
   // the confirmation of the earlier one. The bond pays for an offence once.
   uint64 act_height = 34;
+  // Fields 35-38 are written only under freeze_rule 1 (v1_freeze.proto). Under it
+  // nothing that was paid is taken back, and fixed_amount, lock_reduced and
+  // lock_released stay unset: the bond is slashed by slash_bps when it is executed, and
+  // the penalty holds the whole bond until then. A failed execution is tried again
+  // without governance, until params 237 is over.
+  // WorkerForfeitState carries it out. It cannot be cancelled, held, applied or
+  // extended any more.
+  bool executing = 35;
+  uint32 execution_failures = 36;
+  uint64 next_attempt_height = 37;
+  // The sporadic hits that confirmed the cheat, ascending.
+  repeated uint64 incident_ids = 38;
 }
 
 // V1PenaltySummaryPruneState schedules the removal of one Hub V1 penalty
@@ -407,10 +448,14 @@ message V1PenaltySummaryPruneState {
 // (kind, item key)); the item is retried with the C1 quarantine backoff.
 message V1DeadlineRetryState {
   // 1 material window, 2 audit life cap, 3 escalation, 4 gray review,
-  // 5 gray watch.
+  // 5 gray watch, 6 review and watch gate. Under freeze_rule 1 also 7 a freeze, 8 an
+  // executed penalty, 9 a review case, 10 the payment of a Worker.
   uint32 kind = 1;
   bytes item_key = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
   uint32 failures = 3;
+  // Height of the next try, zero when it does not wait at the moment. Written for the
+  // kinds 7-10 only.
+  uint64 retry_height = 4;
 }
 
 // MinerV1GateState bounds how long a gray review or gray watch of one Worker
@@ -698,7 +743,8 @@ message EventV1DeadlineItemDeferred {
 }
 
 // EventPendingCheatExecutionFailed is emitted when executing a pending effect
-// failed; the effect stays frozen until governance applies or cancels it.
+// failed; the effect stays frozen until governance applies or cancels it. Under
+// freeze_rule 1 it is tried again at next_attempt_height instead.
 message EventPendingCheatExecutionFailed {
   uint64 effect_id = 1;
   string worker = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];

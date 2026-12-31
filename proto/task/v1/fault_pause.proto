@@ -1,0 +1,133 @@
+syntax = "proto3";
+package task.v1;
+
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// Pauses after faults of being late or silent. They only stop new work: the
+// balance, the bond, the batches, the cheat count and the dispatch weight stay as
+// they are. Every kind is counted on its own. Every row stays absent while
+// VerificationParamsV1.fault_pause_rules is empty. The pause after late audit
+// material is a MaterialPauseState.
+
+// FaultPauseKindV1 is a fault that pauses an operator when it is repeated.
+enum FaultPauseKindV1 {
+  // Never written; rejected in a rule.
+  FAULT_PAUSE_KIND_V1_UNSPECIFIED = 0;
+  // A Worker did not finish an accepted order. The orders counted have to come from
+  // at least two gateways.
+  FAULT_PAUSE_KIND_V1_INFER_TIMEOUT = 1;
+  // A drawn Verifier did not commit.
+  FAULT_PAUSE_KIND_V1_MISSED_VERIFICATION = 2;
+  // A Verifier committed and did not reveal.
+  FAULT_PAUSE_KIND_V1_UNREVEALED = 3;
+  // As 3, while the other Verifiers of the order did not agree. It is counted here
+  // and not as 3.
+  FAULT_PAUSE_KIND_V1_UNREVEALED_DISPUTED = 4;
+  // A Worker refused a valid order as invalid while its orders are audited more
+  // closely.
+  FAULT_PAUSE_KIND_V1_PROBE_REFUSAL = 5;
+}
+
+// FaultPauseRuleV1 is the rule of one kind. More than free_count faults inside
+// window_blocks pause the operator for base_blocks, and the count starts again. A
+// fault during the pause is not counted. When the count is exceeded again within
+// window_blocks of the end of a pause, the next pause is twice as long, up to
+// max_blocks; otherwise it is base_blocks again.
+message FaultPauseRuleV1 {
+  option (gogoproto.equal) = true;
+
+  FaultPauseKindV1 kind = 1;
+  // At most 64.
+  uint32 free_count = 2;
+  // Positive.
+  uint64 window_blocks = 3;
+  // Positive.
+  uint64 base_blocks = 4;
+  // Not below base_blocks.
+  uint64 max_blocks = 5;
+}
+
+// FaultPauseEntryV1 is one counted fault.
+message FaultPauseEntryV1 {
+  uint64 height = 1;
+  bytes task_id = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Gateway of the order; INFER_TIMEOUT only.
+  string gateway_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// FaultPauseState is the count and the pause of one operator and kind (key
+// (operator_address, kind)). The row goes when entries is empty and
+// repeat_until_height has passed.
+message FaultPauseState {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  FaultPauseKindV1 kind = 2;
+  // Ascending by height, inside the window; empty while the pause lasts.
+  repeated FaultPauseEntryV1 entries = 3 [(gogoproto.nullable) = false];
+  // Zero while there is no pause.
+  uint64 paused_until_height = 4;
+  // Height the last pause began at, and its length.
+  uint64 paused_height = 5;
+  uint64 last_pause_blocks = 6;
+  // A further pause that begins at or below this height is longer than the last.
+  uint64 repeat_until_height = 7;
+  // What the last pause was counted from, and the two fields above as they were
+  // before it. An outage that is declared afterwards takes its faults out again;
+  // when those left do not exceed the count, the pause is undone with these.
+  repeated FaultPauseEntryV1 paused_by = 8 [(gogoproto.nullable) = false];
+  uint64 previous_pause_blocks = 9;
+  uint64 previous_repeat_until_height = 10;
+}
+
+// FaultPauseGenesisState is every primary row of this file. The due index is
+// rebuilt.
+message FaultPauseGenesisState {
+  // Ascending by (operator_address, kind).
+  repeated FaultPauseState pauses = 1 [(gogoproto.nullable) = false];
+}
+
+// EventFaultPaused is emitted when an operator is paused.
+message EventFaultPaused {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  FaultPauseKindV1 kind = 2;
+  uint64 height = 3;
+  uint64 paused_until_height = 4;
+  repeated FaultPauseEntryV1 faults = 5 [(gogoproto.nullable) = false];
+}
+
+// FaultPauseEndV1 is how a pause ended.
+enum FaultPauseEndV1 {
+  // Never emitted.
+  FAULT_PAUSE_END_V1_UNSPECIFIED = 0;
+  // paused_until_height was reached.
+  FAULT_PAUSE_END_V1_EXPIRED = 1;
+  // An outage that was declared afterwards covers its faults.
+  FAULT_PAUSE_END_V1_OUTAGE = 2;
+  // The order turned out to be no fault; after late audit material only.
+  FAULT_PAUSE_END_V1_WITHDRAWN = 3;
+}
+
+// EventFaultPauseEnded is emitted when a pause ends. The operator can still be
+// stopped for another reason.
+message EventFaultPauseEnded {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  FaultPauseKindV1 kind = 2;
+  uint64 height = 3;
+  FaultPauseEndV1 end = 4;
+}
+
+// EventFaultPauseWaived is emitted when a Verifier is not paused because too few
+// would be left for a model and environment class. Its faults are counted from the
+// start again.
+message EventFaultPauseWaived {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  FaultPauseKindV1 kind = 2;
+  uint64 height = 3;
+  bytes model_id = 4 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string environment_class = 5;
+  uint32 in_service = 6;
+  uint32 required = 7;
+}

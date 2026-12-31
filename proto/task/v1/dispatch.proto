@@ -128,6 +128,9 @@ enum DispatchWinnerIneligibleReasonV1 {
   // its audit material was late. The ticket carries no compensation. It is not a fault
   // and not a performance count.
   DISPATCH_WINNER_INELIGIBLE_REASON_V1_PAUSED = 6;
+  // FREEZE_LIMIT means the winner had freeze_inflight_cap open orders of a freeze or a
+  // review. No fault of anybody.
+  DISPATCH_WINNER_INELIGIBLE_REASON_V1_FREEZE_LIMIT = 7;
 }
 // DispatchRejectCodeV1 is the closed DispatchRejectCodeV1 registry.
 enum DispatchRejectCodeV1 {
@@ -241,6 +244,10 @@ enum DispatchRejectCodeV1 {
   // the last worker_claim_window_blocks. The claim may be sent again later within
   // its claim window.
   DISPATCH_REJECT_CODE_V1_COMPENSATION_CLAIM_LIMIT = 48;
+  // The winner has freeze_inflight_cap open orders that were dispatched during a freeze
+  // or a review of it. No fault of anybody: the ticket carries no compensation, and the
+  // order can be dispatched again.
+  DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT = 49;
 }
 // DispatchProfileV1 defines the canonical DispatchProfileV1 fields.
 message DispatchProfileV1 {

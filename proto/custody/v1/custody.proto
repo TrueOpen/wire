@@ -52,6 +52,12 @@ enum CustodyActionKind {
   CUSTODY_ACTION_KIND_RESUME_ISSUANCE = 18;
   // Replace the limits of issuance.v1.IssuanceParamsV1. It always has the delay.
   CUSTODY_ACTION_KIND_SET_ISSUANCE_PARAMS = 19;
+  // Decide the held orders of a settlement review case of x/task. It has no delay.
+  CUSTODY_ACTION_KIND_RESOLVE_SETTLEMENT_REVIEW = 20;
+  // Decide a conviction review case of x/task. It has no delay.
+  CUSTODY_ACTION_KIND_RESOLVE_CONVICTION_REVIEW = 21;
+  // Take back one cause of a Worker's freeze in x/task. It has no delay.
+  CUSTODY_ACTION_KIND_DISMISS_FREEZE_CAUSE = 22;
 }
 
 // CustodyProposalStatus is the lifecycle of one proposal.
@@ -241,6 +247,77 @@ message CustodyReviewPenalties {
   string reason = 4;
 }
 
+// CustodySettlementDecision is what the members decide about held orders. The numeric
+// values are those of task.v1.SettlementReviewDecisionV1; this package does not import
+// that one.
+enum CustodySettlementDecision {
+  // Rejected.
+  CUSTODY_SETTLEMENT_DECISION_UNSPECIFIED = 0;
+  // Pay the Worker.
+  CUSTODY_SETTLEMENT_DECISION_PAY = 1;
+  // Refund the user.
+  CUSTODY_SETTLEMENT_DECISION_REFUND = 2;
+  // The Worker's net to the audit pool and the security fund.
+  CUSTODY_SETTLEMENT_DECISION_FORFEIT = 3;
+}
+
+// CustodyResolveSettlementReview is the content of a RESOLVE_SETTLEMENT_REVIEW proposal.
+message CustodyResolveSettlementReview {
+  uint64 case_id = 1;
+  CustodySettlementDecision decision = 2;
+  // At most 64, each 64 lowercase hex digits, ascending without duplicates. Empty
+  // decides every order of the case that is undecided at execution; PAY and FORFEIT
+  // then leave the orders with billing_unproven open, and fail when one is listed.
+  repeated string task_ids = 3;
+  string reason = 4;
+}
+
+// CustodyConvictionDecision is what the members decide about sporadic hits. The numeric
+// values are those of task.v1.ConvictionReviewDecisionV1; this package does not import
+// that one.
+enum CustodyConvictionDecision {
+  // Rejected.
+  CUSTODY_CONVICTION_DECISION_UNSPECIFIED = 0;
+  // The hits are a confirmed cheat.
+  CUSTODY_CONVICTION_DECISION_CONVICT = 1;
+  // They are not, and they are not counted again.
+  CUSTODY_CONVICTION_DECISION_DISMISS = 2;
+}
+
+// CustodyResolveConvictionReview is the content of a RESOLVE_CONVICTION_REVIEW proposal.
+message CustodyResolveConvictionReview {
+  uint64 case_id = 1;
+  CustodyConvictionDecision decision = 2;
+  string reason = 3;
+}
+
+// CustodyFreezeCause names a cause of a freeze. The numeric values are those of
+// task.v1.FreezeCauseKindV1; this package does not import that one. A pending penalty is
+// a cause as well, which REVIEW_PENALTIES cancels.
+enum CustodyFreezeCause {
+  // Rejected.
+  CUSTODY_FREEZE_CAUSE_UNSPECIFIED = 0;
+  // An audit that ended in a hard reject.
+  CUSTODY_FREEZE_CAUSE_HARD_REJECT = 1;
+  // Two signed outputs of one task.
+  CUSTODY_FREEZE_CAUSE_OUTPUT_EQUIVOCATION = 2;
+  // One ticket both accepted and rejected.
+  CUSTODY_FREEZE_CAUSE_DISPATCH_CONTRADICTION = 3;
+  // Audit material that came late or cannot be had.
+  CUSTODY_FREEZE_CAUSE_MATERIAL = 4;
+}
+
+// CustodyDismissFreezeCause is the content of a DISMISS_FREEZE_CAUSE proposal.
+message CustodyDismissFreezeCause {
+  string worker_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // The freeze it belongs to. A later freeze has another id.
+  uint64 freeze_id = 2;
+  CustodyFreezeCause cause = 3;
+  // The order of the cause, 64 lowercase hex digits.
+  string task_id = 4;
+  string reason = 5;
+}
+
 // CustodyExpediteUpgrade is the content of an EXPEDITE_UPGRADE proposal.
 message CustodyExpediteUpgrade {
   uint64 operation_id = 1;
@@ -331,6 +408,9 @@ message CustodyAction {
     CustodyRemint remint = 17;
     CustodyResumeIssuance resume_issuance = 18;
     CustodySetIssuanceParams set_issuance_params = 19;
+    CustodyResolveSettlementReview resolve_settlement_review = 20;
+    CustodyResolveConvictionReview resolve_conviction_review = 21;
+    CustodyDismissFreezeCause dismiss_freeze_cause = 22;
   }
 }
 

@@ -8,6 +8,7 @@ import "shared/v1/amount.proto";
 import "shared/v1/common.proto";
 import "shared/v1/rest_encoding.proto";
 import "task/v1/dispatch.proto";
+import "task/v1/fault_pause.proto";
 import "task/v1/session.proto";
 
 option go_package = "github.com/TrueOpen/node/x/task/types";
@@ -503,8 +504,13 @@ message VerificationParamsV1 {
   // hold then ends with the penalty withdrawn; one that a brake froze or that
   // failed to execute then holds only its own amount. 0: no limit, and the slash
   // is computed at execution as before.
+  // Under freeze_rule 1: how long a manual hold lasts. Governance can extend it once.
+  // The penalty is then withdrawn.
   uint64 withdraw_hold_max_blocks = 236;
   // Longest time a penalty of the whole bond holds it. Positive exactly when 236 is.
+  // Under freeze_rule 1, and then at least twice 236: how long a brake or failed tries
+  // to execute hold a penalty back. It cannot be extended. The penalty is then
+  // withdrawn; when its execution had begun, the rest of the slash is given up instead.
   uint64 penalty_lock_max_blocks = 237;
 
   // A receipt the Worker submitted after the Task Builders' window waits this
@@ -556,7 +562,7 @@ message VerificationParamsV1 {
   // the dispatch weight. It needs late_unsubmitted_rule 1 with every consequence
   // zero. The bits 2 and 4 of objective_fault_ladder_kinds and fields 233-235 have to
   // be 0 with it: they charge or stop for the same faults. It cannot be set back
-  // to 0.
+  // to 0. The pauses of fault_pause_rules apply on top of it.
   uint32 timeout_fault_rule = 246;
   // Under rule 1: how long a Worker gets no new orders after audit material that
   // came late or not at all. A further one within material_pause_window_blocks
@@ -576,6 +582,51 @@ message VerificationParamsV1 {
   // after every other optional group, led by the uint32 251, only when it is set;
   // frozen per task. 0: nothing is recorded, as before. At most 1000.
   uint32 max_refused_receipt_records_per_period = 251;
+
+  // Pauses after repeated faults of being late or silent, one rule per kind,
+  // ascending by kind. A kind without a rule pauses nobody. Not empty only with
+  // timeout_fault_rule 1. Framed in the params hash after every other optional group,
+  // led by the uint32 252, only when it is not empty. A fault is counted under the
+  // rule of the block it is found in.
+  repeated FaultPauseRuleV1 fault_pause_rules = 252;
+
+  // Holding all unpaid orders of a Worker while a fault of it is looked into, and the
+  // review by people of what is left (v1_freeze.proto). Fields 253-264 are framed in
+  // the params hash after every other optional group, led by the uint32 253, only when
+  // at least one of them is set. They are all unset with freeze_rule 0.
+  // 0: as before. 1: the rules of v1_freeze.proto. It is fixed by the genesis and needs
+  // the V1 protocol with batch settlement, material_lock_rule 1, must_audit_orders,
+  // recheck_unpaid_orders, timeout_fault_rule 1, withdraw_hold_max_blocks and
+  // penalty_lock_max_blocks, and objective_fault_ladder_kinds 0.
+  uint32 freeze_rule = 253;
+  // Shortest freeze when a cause was looked into. Times are measured with
+  // FreezeClockState.
+  uint64 freeze_min_seconds = 254;
+  // Longest freeze.
+  uint64 freeze_max_seconds = 255;
+  // New orders stop this long before freeze_max_seconds. Together with
+  // freeze_min_seconds it is not more than freeze_max_seconds.
+  uint64 freeze_stop_dispatch_lead_seconds = 256;
+  // Open orders a Worker may have that were dispatched during its freeze or review.
+  uint32 freeze_inflight_cap = 257;
+  // A longer time between two blocks does not count. Fixed by the genesis.
+  uint64 freeze_block_gap_max_seconds = 258;
+  // The most time of a network outage that is taken off one freeze or one review.
+  uint64 freeze_outage_credit_max_seconds = 259;
+  // Orders that expired freezes, executed penalties and decided reviews handle per
+  // block together; one Worker takes at most a quarter of them. At least 4.
+  uint32 freeze_sweep_orders_per_block = 260;
+  // Confirmed cheats that tombstone a Worker, 1..3.
+  uint32 cheat_tombstone_at = 261;
+  // Time for a review. What nobody decided is then paid to the Worker, or refunded when
+  // nobody but the Worker says how much is billed. An order whose audit is still
+  // running waits for its conclusion.
+  uint64 settlement_review_seconds = 262;
+  // Times after the start of a review at which it is reported as undecided; ascending,
+  // at most 8, each below settlement_review_seconds.
+  repeated uint64 settlement_review_warning_seconds = 263;
+  // Signs MsgResolveSettlementReview.
+  string settlement_review_authority = 264 [(cosmos_proto.scalar) = "cosmos.AddressString"];
 
   // New dispatch of a (model, environment class) also pauses while the task that has
   // waited longest for free seats has waited this many blocks. It starts again once
