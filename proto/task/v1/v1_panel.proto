@@ -152,6 +152,22 @@ message V1PanelAssignmentState {
   // step_seed comes from the degraded (one beacon) or forced (no beacon)
   // height seed of the draw rule.
   bool step_seed_degraded = 33;
+  // How the panel of this task is drawn, fixed when the task is sampled and
+  // never changed: 0, in the block that samples it; 1, in rounds, once its
+  // material is locked (V1PanelDrawRoundState). A task sampled while
+  // verification.force_reference_majority is on has 0.
+  uint32 draw_rule = 34;
+  // draw_rule 1: height the task entered the draw queue, which is the height
+  // its material was locked; 0 while it is not queued. The queue is in the
+  // order of (queued_height, task_id).
+  uint64 queued_height = 35;
+  // draw_rule 1: how many rounds have drawn for this task. It enters the seed
+  // of each draw.
+  uint32 draw_count = 36;
+  // draw_rule 1: the earliest round anchor height that takes the task again
+  // after a draw that seated no panel; 0 before the first draw. It does not
+  // change the task's place in the queue.
+  uint64 retry_at_height = 37;
 }
 
 // V1JudgeSnapshotV1 is a model's judge configuration frozen on a panel when
@@ -333,6 +349,29 @@ message V1PoolSnapshotState {
   repeated V1PoolSnapshotEntryV1 entries = 4 [(gogoproto.nullable) = false];
 }
 
+// V1PanelDrawRoundState is the open draw round of a (model, environment
+// class): at most one per pair, and none while no task of the pair waits in
+// the draw queue. A round fixes its list of Verifiers at anchor_height, waits
+// for the block randomness of later heights, and then draws, in queue order,
+// for the tasks whose material was locked at or below anchor_height. The
+// candidates of a task are the entries of its own pool snapshot that are also
+// in the round's list. A task that gets no panel stays queued for a later
+// round, which has a new list and new randomness. A round whose randomness
+// does not arrive draws nothing and is replaced by a new one.
+message V1PanelDrawRoundState {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 2;
+  // Height the list was fixed.
+  uint64 anchor_height = 3;
+  // The eligible Verifiers with a free seat at anchor_height.
+  repeated V1PoolSnapshotEntryV1 entries = 4 [(gogoproto.nullable) = false];
+  // Queue position, (queued_height, task_id), of the last task the previous
+  // round of the pair drew for; this round starts behind it and wraps. Zero
+  // and empty when the pair had no round before.
+  uint64 resume_after_queued_height = 5;
+  bytes resume_after_task_id = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
+
 // ReferenceVerifierState is one registered reference Verifier of the
 // operator (key operator_address).
 message ReferenceVerifierState {
@@ -378,6 +417,9 @@ message V1PanelGenesisState {
   repeated OperatorEnvClassState operator_env_classes = 9 [(gogoproto.nullable) = false];
   repeated V1TaskEnvClassState task_env_classes = 10 [(gogoproto.nullable) = false];
   repeated V1PoolSnapshotState pool_snapshots = 11 [(gogoproto.nullable) = false];
+  // The open draw rounds. The draw queue and the index of sampled tasks
+  // without a panel are rebuilt from panels.
+  repeated V1PanelDrawRoundState draw_rounds = 12 [(gogoproto.nullable) = false];
 }
 
 
@@ -392,6 +434,28 @@ message EventV1PanelAssigned {
   repeated string primary_verifiers = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
   bool is_reference_majority = 5;
   bool reference_only = 6;
+  // draw_rule 1: the task's draw_count after this draw, and the anchor height
+  // of the round that drew. Both 0 under draw_rule 0.
+  uint32 draw_count = 7;
+  uint64 round_anchor_height = 8;
+}
+
+// V1PanelDrawVoidReasonV1 says why a draw round drew nothing.
+enum V1PanelDrawVoidReasonV1 {
+  // Never written.
+  V1_PANEL_DRAW_VOID_REASON_V1_UNSPECIFIED = 0;
+  // The block randomness of the round did not arrive within
+  // max_vrf_wait_blocks.
+  V1_PANEL_DRAW_VOID_REASON_V1_RANDOMNESS_UNAVAILABLE = 1;
+}
+
+// EventV1PanelDrawRoundVoid is emitted when a draw round ends without a draw.
+// Its tasks stay queued for the next round.
+message EventV1PanelDrawRoundVoid {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 2;
+  uint64 anchor_height = 3;
+  V1PanelDrawVoidReasonV1 reason = 4;
 }
 
 // EventV1PanelRevealOpened is emitted when every seat has committed.

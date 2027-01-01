@@ -145,6 +145,21 @@ message QueryV1DispatchPausesResponse {
   bool truncated = 3;
 }
 
+// QueryV1PanelDrawRoundRequest names a (model, environment class).
+message QueryV1PanelDrawRoundRequest {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string env_class_id = 2;
+}
+
+// QueryV1PanelDrawRoundResponse returns the open draw round of the pair.
+message QueryV1PanelDrawRoundResponse {
+  // False when the pair has no open round; round is then empty.
+  bool found = 1;
+  V1PanelDrawRoundState round = 2 [(gogoproto.nullable) = false];
+  // Height of the state the answer was read at.
+  uint64 height = 3;
+}
+
 // QueryV1VerifierCoverRequest names a model and a Worker. The environment
 // class is the one the Worker declared.
 message QueryV1VerifierCoverRequest {

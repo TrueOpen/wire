@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Panels drawn in rounds, once the material is locked (`task.v1`)
+
+- `V1PanelAssignmentState.draw_rule` (34), fixed when a task is sampled: 0 draws the
+  panel in the block that samples the task, as before; 1 draws it in rounds, once the
+  task's material is locked. A chain with `verification.force_reference_majority` on
+  writes 0 only, and none of the fields below.
+- `V1PanelAssignmentState.queued_height` (35), `draw_count` (36) and `retry_at_height`
+  (37); `V1PanelDrawRoundState`, the open round of a (model, environment class), in
+  `V1PanelGenesisState.draw_rounds` (12) and in the query `V1PanelDrawRound`.
+- `EventV1PanelAssigned.draw_count` (7) and `round_anchor_height` (8);
+  `EventV1PanelDrawRoundVoid` for a round that drew nothing.
+- State, events and a query only: no transaction, digest or parameter changes.
+
 ### A panel of independent Verifiers (`task.v1`)
 
 - `DispatchRejectCodeV1.DISPATCH_REJECT_CODE_V1_WORKER_VERIFIERS_LINKED` (50): a
