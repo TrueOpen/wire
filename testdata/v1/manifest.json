@@ -216,7 +216,7 @@
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
       "bytes": 10739,
-      "sha256": "d6c46c3fb7b426da1496907c1adc2ce711b6ce78af59cbf7469902211976d705"
+      "sha256": "69bdb343d94304abb2e7fd2d792aee54408bfc089cf134bd375e738de717f2d0"
     },
     {
       "path": "task/metric_leaf_v3.json",
