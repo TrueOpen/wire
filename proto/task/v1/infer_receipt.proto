@@ -19,7 +19,11 @@ option go_package = "github.com/TrueOpen/node/x/task/types";
 //       generation_params_digest, output_hash, output_size_bytes,
 //       evidence_commitments_hash, expiry_height, generated_token_count,
 //       output_leaf_count, output_key_commitment, worker_token_key_commitment,
-//       worker_value_key_commitment, ciphertext_output_root)
+//       worker_value_key_commitment, ciphertext_output_root, dispatch_ticket_hash
+//       [, output_voucher_hash])
+//
+// output_voucher_hash (field 20) is framed only when it is not empty, so a receipt
+// without it keeps the digest it had before the field existed.
 //
 // Note that service_signature (field 12) is excluded and that
 // evidence_commitments_hash is NOT a wire field: it is derived by the Keeper from
@@ -72,6 +76,10 @@ message InferReceiptV3 {
   bytes ciphertext_output_root = 18 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 
   bytes dispatch_ticket_hash = 19 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+
+  // voucher_digest of the OutputVoucherV1 that is submitted with this receipt.
+  // Empty when there is none; otherwise exactly 32 bytes.
+  bytes output_voucher_hash = 20 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // evidence_commitments_hash is the Keeper-derived commitment over

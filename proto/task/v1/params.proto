@@ -888,6 +888,16 @@ message DispatchParamsV1 {
   // when at least one of them is set.
   uint32 max_omission_penalties_per_order = 36;
   uint32 max_omission_compensations_per_order = 37;
+
+  // From which height a receipt of a text order may or must carry an
+  // OutputVoucherV1. Rows are in strictly increasing order of effective_height. The
+  // row of an order is the last one at or below max(earliest_submit_height,
+  // bound_change_height); an order before the first row is under mode 0. The chain,
+  // Task Builders and Workers read the current list, never the one a Session froze.
+  // Outside genesis rows are only appended, with notice; see docs/PHASE1_CONTRACT.md.
+  // The list is framed in the params hash only when it is not empty, after every
+  // other field and led by uint32_be(38).
+  repeated OutputVoucherRowV1 output_voucher_schedule = 38;
 }
 
 // InputAttestationRowV1 is one row of DispatchParamsV1.input_attestation_schedule.
@@ -907,6 +917,21 @@ message InputAttestationRowV1 {
   // How far before the winner ticket's issue_height the dispatch of an order may
   // have begun.
   uint64 dispatch_walk_max_blocks = 5;
+}
+
+// OutputVoucherRowV1 is one row of DispatchParamsV1.output_voucher_schedule.
+message OutputVoucherRowV1 {
+  option (gogoproto.equal) = true;
+
+  uint64 effective_height = 1;
+  // 0: receipts carry no voucher. 1: a receipt may carry one; without it the order
+  // is settled as under mode 0. 2: a receipt without one is settled as if its
+  // voucher had cumulative_tokens 0.
+  uint32 mode = 2;
+  // Output tokens beyond cumulative_tokens that are still paid for, whether the
+  // voucher is final or not. A Worker sends at most this many beyond the last
+  // voucher it holds.
+  uint64 grace_tokens = 3;
 }
 
 // PrefillCompensationV1 defines the canonical PrefillCompensationV1 fields.

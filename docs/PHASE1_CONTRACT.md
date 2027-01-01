@@ -923,6 +923,74 @@ unset; otherwise `attestation_rule_height` is always written.
 The new fields follow the others in the signing projection and only when set; an
 encoded zero or false is rejected.
 
+### Output vouchers
+
+`DispatchParamsV1.output_voucher_schedule` lets the user of a text order sign, while
+the output arrives, how many output tokens it accepts so far. The list is empty by
+default: then no receipt carries a voucher and every message and digest is what it
+was.
+
+Voucher. `OutputVoucherV1` names the order (`chain_id`, `session_id`,
+`order_sequence`, `task_hash`), the attempt (`dispatch_ticket_hash`) and
+`cumulative_tokens`, the count from the first output token on, counted as
+`generated_token_count` is. It carries no amount: the price is in the order. Of
+several vouchers of one order and ticket the one with the largest count stands for
+all of them. `final` tells that the user signs no further voucher for the order; it
+changes no amount. A voucher of another ticket says nothing about this one.
+
+Digest and signature. `voucher_digest` is
+`H_FIELDS_V1("TRUEOPEN_OUTPUT_VOUCHER_V1", schema_version, chain_id, session_id,
+order_sequence, task_hash, dispatch_ticket_hash, cumulative_tokens, final)`: the two
+counts as `u64_be`, the three hashes as raw 32 bytes and `final` as one byte, `00` or
+`01` (`dispatch.OutputVoucher.Digest`). The signature fields are not in it. The user
+signs EIP-712 typed data with the key that signed the order, its own or the session
+key:
+
+| | |
+|---|---|
+| domain | name `TrueOpen Output Voucher`, version `1`, chainId = `signature_chain_id`; no verifyingContract, no salt |
+| type | `OutputVoucher(string chainId,bytes32 sessionId,uint64 orderSequence,bytes32 taskHash,bytes32 dispatchTicketHash,uint64 cumulativeTokens,bool isFinal,bytes32 voucherDigest)` |
+
+`chainId` of the message is the `chain_id` field, `isFinal` is `final` and
+`voucherDigest` is the digest above. `signature_scheme` is `eip712`.
+`signature_chain_id` is the voucher's own, in 1..MaxInt64, and need not be the value
+the order was signed with. The signature is 65 bytes `R || S || V` with `V` 27 or 28
+and low `S`. A verifier recomputes the digest from the fields, recovers the address
+and compares it with the signer of the order.
+
+Receipt. A receipt that goes with a voucher carries its digest in
+`InferReceiptV3.output_voucher_hash` (20), which the Worker signs: the field is
+framed after `dispatch_ticket_hash`, as raw 32 bytes, only when it is not empty. It
+is empty or exactly 32 bytes. The voucher itself travels beside the receipt, in
+`MsgSubmitInferReceipt.output_voucher` or `BatchReceiptEntryV1.output_voucher`, and
+is set exactly when the hash is.
+
+Row of an order. Each `OutputVoucherRowV1` starts at `effective_height`. The row of
+an order is the last one at or below `max(earliest_submit_height,
+bound_change_height)` (`dispatch.OutputVoucherRuleHeight`, `OutputVoucherRowAt`), as
+for the input attestation above, and all parties read the current list. An order
+before the first row is under mode 0.
+
+| `mode` | Receipts |
+|---|---|
+| 0 | carry no voucher |
+| 1 | may carry one; without it the order is settled as under mode 0 |
+| 2 | one without a voucher is settled as if its voucher had `cumulative_tokens` 0 |
+
+`grace_tokens` is how many output tokens beyond `cumulative_tokens` are still paid
+for, whether the voucher is final or not. A voucher only lowers what an order can be
+billed; it is never a fault of the Worker.
+
+Changing the list. Rows are in strictly increasing order of `effective_height`.
+Outside genesis a row is only appended, with notice, and a published row is never
+changed or removed. A mode rises by one at a time and may return to 0 at any row.
+The chain is upgraded first, then every Task Builder, then the Workers, and a row
+above mode 0 is appended last.
+
+Vectors: `testdata/v1/task/output_voucher_v1.json`, `output_voucher_eip712_v1.json`,
+`infer_receipt_v3_output_voucher` in `infer_receipt_v3.json` and
+`task_params_v1_output_voucher` in `shared/params_v1.json`.
+
 ## Event routing and gap recovery
 
 `EventTarget` is routing metadata, not permission to sign or read evidence. The

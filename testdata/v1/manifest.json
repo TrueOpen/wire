@@ -118,8 +118,8 @@
       "path": "shared/params_v1.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 594155,
-      "sha256": "764e0b6d1c3451a6e0e96bfef82027c6207e19498949359ec885f6c4b5240701"
+      "bytes": 637067,
+      "sha256": "9c142c90280aea9f3a6221d62682386be76322a5848fd32c585963762c4597e9"
     },
     {
       "path": "shared/query_page_v1.json",
@@ -215,8 +215,8 @@
       "path": "task/infer_receipt_v3.json",
       "origin": "wire",
       "contract_section": "Phase 1 public contract: canonical bytes, authorization and fresh-genesis dispatch; see docs/PHASE1_CONTRACT.md",
-      "bytes": 10739,
-      "sha256": "69bdb343d94304abb2e7fd2d792aee54408bfc089cf134bd375e738de717f2d0"
+      "bytes": 15599,
+      "sha256": "5e87499e91fb704f2bc02c54f316cb8180d4c63150822894d6bfa02a6e79e825"
     },
     {
       "path": "task/metric_leaf_v3.json",
@@ -405,6 +405,20 @@
       "contract_section": "Order input token count EIP-712 signing and replay boundaries",
       "bytes": 2995,
       "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
+    },
+    {
+      "path": "task/output_voucher_v1.json",
+      "origin": "wire",
+      "contract_section": "Output voucher: the user's cumulative count of accepted output tokens",
+      "bytes": 10384,
+      "sha256": "ec5c1397d1e6c032d3faabd584e41486065bda2291a24cd4e65fe820beb8f2bc"
+    },
+    {
+      "path": "task/output_voucher_eip712_v1.json",
+      "origin": "wire",
+      "contract_section": "Output voucher EIP-712 signing and replay boundaries",
+      "bytes": 9890,
+      "sha256": "a56c8bb4a8a6bb0f5e1a2c2896289bbee0df1dcee0f93921b35dbb97b8331764"
     },
     {
       "path": "task/anchor_diffusion_reference_v1.json",

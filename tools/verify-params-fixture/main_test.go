@@ -92,11 +92,18 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	for i, name := range charges {
 		message.Field = append(message.Field, protoimage.Field{Name: name, Number: 36 + i, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	}
+	const vouchers = "output_voucher_schedule"
+	message.Field = append(message.Field, protoimage.Field{Name: vouchers, Number: 38, Label: "LABEL_OPTIONAL", Type: "TYPE_UINT64"})
 	index := protoimage.NewIndex(&protoimage.Image{File: []protoimage.File{{Package: "task.v1", MessageType: []protoimage.Message{message}}}})
 	for _, tc := range []struct {
 		listed []string
 		valid  bool
 	}{
+		{[]string{names[0], groupLead, vouchers}, true},
+		{[]string{names[0], vouchers}, false},
+		{[]string{names[0], schedule, groupLead, vouchers}, true},
+		{[]string{names[0], groupLead, vouchers, schedule}, false},
+		{[]string{names[0], charges[0], charges[1], groupLead, vouchers}, true},
 		{[]string{names[0], charges[0]}, false},
 		{[]string{names[0], charges[1]}, false},
 		{[]string{names[0], charges[0], charges[1]}, true},
@@ -120,6 +127,10 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 	} {
 		var got []fixtureField
 		for _, name := range tc.listed {
+			if name == groupLead {
+				got = append(got, fixtureField{Name: name, Type: "uint32", Value: json.RawMessage("38")})
+				continue
+			}
 			got = append(got, fixtureField{Name: name, Type: "uint64", Value: json.RawMessage("1")})
 		}
 		var problems []string
@@ -134,9 +145,9 @@ func TestGroupIsFramedOnlyWhenSet(t *testing.T) {
 // one eight-byte field each do not.
 func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
 	const typeName = ".task.v1.DispatchParamsV1"
-	widths := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32", 36: "TYPE_UINT32", 37: "TYPE_UINT32"}
+	widths := map[int]string{24: "TYPE_UINT64", 25: "TYPE_UINT64", 31: "TYPE_UINT64", 32: "TYPE_MESSAGE", 33: "TYPE_UINT64", 34: "TYPE_UINT64", 35: "TYPE_UINT32", 36: "TYPE_UINT32", 37: "TYPE_UINT32", 38: "TYPE_MESSAGE"}
 	message := protoimage.Message{Name: "DispatchParamsV1"}
-	for number := 24; number <= 37; number++ {
+	for number := 24; number <= 38; number++ {
 		if kind, ok := widths[number]; ok {
 			label := "LABEL_OPTIONAL"
 			if kind == "TYPE_MESSAGE" {
@@ -153,7 +164,7 @@ func TestOptionalFramesHaveDistinctShapes(t *testing.T) {
 		same   int
 	}{
 		{published, 0},
-		{[]frameGroup{{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 33)}, {fields: fieldRange(34, 35)}, {fields: fieldRange(36, 37)}}, 12},
+		{[]frameGroup{{fields: fieldRange(24, 25)}, {fields: fieldRange(31, 31)}, {fields: fieldRange(32, 32)}, {fields: fieldRange(33, 33)}, {fields: fieldRange(34, 35)}, {fields: fieldRange(36, 37)}, {lead: 38, fields: fieldRange(38, 38)}}, 24},
 	} {
 		framedWhenSet[typeName] = tc.groups
 		var problems []string

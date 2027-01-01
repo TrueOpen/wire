@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Output vouchers of text orders (`task.v1`)
+
+- `OutputVoucherV1`, under the new domain `TRUEOPEN_OUTPUT_VOUCHER_V1`: the user's
+  signed, cumulative count of the output tokens of an order it accepts so far. It is
+  signed with the key that signed the order, as EIP-712 typed data of the domain
+  `TrueOpen Output Voucher`. Vectors `testdata/v1/task/output_voucher_v1.json` and,
+  with signatures and negative cases, `output_voucher_eip712_v1.json`. Constants and
+  the digest in `dispatch/output_voucher.go`.
+- `InferReceiptV3.output_voucher_hash` (20): the digest of the voucher that goes with
+  the receipt. It is framed in the receipt digest only when it is not empty, so a
+  receipt without it keeps its digest. New vector `infer_receipt_v3_output_voucher`.
+  `preimage_size_bytes` of the two earlier vectors of that file now states the length
+  of their `preimage_hex`; no preimage or digest changes.
+- `MsgSubmitInferReceipt.output_voucher` (5) and `BatchReceiptEntryV1.output_voucher`
+  (8) carry the voucher itself.
+- `DispatchParamsV1.output_voucher_schedule` (38), rows of `OutputVoucherRowV1`: from
+  which height a receipt may or must carry a voucher, and how many tokens beyond its
+  count are still paid for. The list is empty by default: then no receipt carries a
+  voucher and every message and digest is what it was. It is framed in the params
+  hash only when it is not empty, led by the number 38, so no existing params hash
+  changes. New vector `task_params_v1_output_voucher`.
+
 ### A panel without a result (`task.v1`)
 
 - `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no

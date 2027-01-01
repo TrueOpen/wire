@@ -14,6 +14,7 @@ import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/open_verify.proto";
+import "task/v1/output_voucher.proto";
 import "task/v1/result.proto";
 import "task/v1/v1_audit.proto";
 import "task/v1/v1_consequence.proto";
@@ -66,6 +67,9 @@ message MsgSubmitInferReceipt {
   // verifies, that Task Builder can no longer state OUTPUT_NOT_RECEIVED. One that
   // does not verify is ignored and does not make the receipt fail.
   OutputStorageConfirmationV1 output_confirmation = 4;
+  // Set exactly when receipt.output_voucher_hash is, and the voucher of that digest.
+  // Not needed when the same receipt is already on chain.
+  OutputVoucherV1 output_voucher = 5;
 }
 
 // OutputStorageConfirmationV1 carries what the chain does not know of a
@@ -114,6 +118,8 @@ message BatchReceiptEntryV1 {
   // Required when the receipt already waits on chain under
   // receipt_pending_blocks.
   ReceiptDeliveryCheckV1 delivery_check = 7;
+  // As MsgSubmitInferReceipt.output_voucher.
+  OutputVoucherV1 output_voucher = 8;
 }
 
 // MsgBatchSubmitInferReceipts is the only entry by which a Task Builder
