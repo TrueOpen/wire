@@ -154,8 +154,10 @@ message V1PanelAssignmentState {
   bool step_seed_degraded = 33;
   // How the panel of this task is drawn, fixed when the task is sampled and
   // never changed: 0, in the block that samples it; 1, in rounds, once its
-  // material is locked (V1PanelDrawRoundState). A task sampled while
-  // verification.force_reference_majority is on has 0.
+  // material is locked (V1PanelDrawRoundState). The parameters frozen for
+  // the task decide: 0 when verification.force_reference_majority is on in
+  // them, 1 when it is off. The parameters current when the task is sampled
+  // do not.
   uint32 draw_rule = 34;
   // draw_rule 1: height the task entered the draw queue, which is the height
   // its material was locked; 0 while it is not queued. The queue is in the
@@ -363,7 +365,9 @@ message V1PanelDrawRoundState {
   string env_class_id = 2;
   // Height the list was fixed.
   uint64 anchor_height = 3;
-  // The eligible Verifiers with a free seat at anchor_height.
+  // The eligible Verifiers with a free seat at anchor_height, each filled as
+  // in a pool snapshot: capacity is the Verifier's whole concurrency bound,
+  // not what is free of it, and idle is true.
   repeated V1PoolSnapshotEntryV1 entries = 4 [(gogoproto.nullable) = false];
   // Queue position, (queued_height, task_id), of the last task the previous
   // round of the pair drew for; this round starts behind it and wraps. Zero

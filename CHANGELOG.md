@@ -6,8 +6,9 @@
 
 - `V1PanelAssignmentState.draw_rule` (34), fixed when a task is sampled: 0 draws the
   panel in the block that samples the task, as before; 1 draws it in rounds, once the
-  task's material is locked. A chain with `verification.force_reference_majority` on
-  writes 0 only, and none of the fields below.
+  task's material is locked. The parameters frozen for the task decide: 0 when
+  `verification.force_reference_majority` is on in them, 1 when it is off. A task
+  under 0 has none of the fields below.
 - `V1PanelAssignmentState.queued_height` (35), `draw_count` (36) and `retry_at_height`
   (37); `V1PanelDrawRoundState`, the open round of a (model, environment class), in
   `V1PanelGenesisState.draw_rounds` (12) and in the query `V1PanelDrawRound`.
