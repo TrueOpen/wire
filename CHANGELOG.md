@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### A call that opens a text order and returns its output (`nexus.v1`)
+
+- `IngressAPI.OpenTaskStream`, with `OpenTaskStreamRequest` (the `OpenTaskHeader` and
+  the whole input in one message) and `OpenTaskStreamResponse` (`opened`, then
+  `output`). `OpenTask`, `SubscribeOutput` and `ResumeOutput` are unchanged.
+- No digest domain is new: the request is an `SDKRequestEnvelopeV2` with method
+  `OpenTaskStream` over the body of `OpenTask` (`TRUEOPEN_SDK_BODY_OPEN_TASK_V1`). The
+  registry row of the domain says so.
+- A Builder declares the call in the response header
+  `Trueopen-Open-Task-Stream-Max-Input-Bytes`; without it nothing changes. `dispatch`:
+  `MethodOpenTaskStream`, `EndpointOpenTaskStream`, `DomainSDKBodyOpenTaskV1`,
+  `OpenTaskStreamCapabilityHeader`, `RecommendedOpenTaskStreamMaxInputBytes`,
+  `ParseOpenTaskStreamCapability`, `FormatOpenTaskStreamCapability`,
+  `OpenTaskBodyDigest`.
+- PHASE1_CONTRACT "OpenTaskStream"; vectors `task/open_task_stream_v1.json`: a request
+  signed by the wallet and one signed by a session key.
+
 ### Input of a media order with the offer, and a notice of Sessions (`nexus.v1`)
 
 - `DispatchOfferV1.inline_input` may carry the input of an `IMAGE_GENERATION`,

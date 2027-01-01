@@ -191,6 +191,13 @@
       "sha256": "abce44bb1f9eb7819f780005650b88f37fc2344c1c16b579eb075222ecd6457f"
     },
     {
+      "path": "task/open_task_stream_v1.json",
+      "origin": "wire",
+      "contract_section": "OpenTaskStream: the response header values, two signed requests, and a body digest and task id; docs/PHASE1_CONTRACT.md",
+      "bytes": 8389,
+      "sha256": "087d810c256c05e117b2a63569d62267c5d7f4543c2f07a96f4ae4c1743d0892"
+    },
+    {
       "path": "task/dispatch_session_notice_v1.json",
       "origin": "wire",
       "contract_section": "Session notice: DispatchStreamFrameV1.session_notice frames, whether each decodes and whether its list is valid; docs/PHASE1_CONTRACT.md",

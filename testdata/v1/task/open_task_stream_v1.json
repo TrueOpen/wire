@@ -1,0 +1,138 @@
+{
+  "schema": "trueopen-open-task-stream-v1",
+  "contract_section": "docs/PHASE1_CONTRACT.md \"OpenTaskStream\"",
+  "notes": [
+    "IngressAPI.OpenTaskStream opens a text order and returns its output on the same call. Its request is authenticated like OpenTask: SDKRequestEnvelopeV2 with method OpenTaskStream, endpoint /nexus.v1.IngressAPI/OpenTaskStream and a body_digest under TRUEOPEN_SDK_BODY_OPEN_TASK_V1, the eight fields of an OpenTask body. No digest domain is new.",
+    "wallet_request and session_request are complete signed requests for the order of shared/account_signing_v1.json task_order; the keys are that file's account and session_key test keys.",
+    "other_method: the method and the endpoint are typed fields, so a signature made for OpenTask does not authorize OpenTaskStream and the reverse. The two digests are of messages equal in every other field.",
+    "example_body: a body digest and a task id computed from the values listed, for implementations to compare. input_hash is the SHA-256 of the five bytes of input_utf8; user_address_hex is the 20 address bytes that are framed."
+  ],
+  "method": "OpenTaskStream",
+  "endpoint": "/nexus.v1.IngressAPI/OpenTaskStream",
+  "body_domain": "TRUEOPEN_SDK_BODY_OPEN_TASK_V1",
+  "capability_header": "Trueopen-Open-Task-Stream-Max-Input-Bytes",
+  "header_values": [
+    {
+      "header": "262144",
+      "declared_bytes": 262144
+    },
+    {
+      "header": "1",
+      "declared_bytes": 1
+    },
+    {
+      "header": "524288",
+      "declared_bytes": 524288
+    },
+    {
+      "header": "524289",
+      "declared_bytes": 0
+    },
+    {
+      "header": "0",
+      "declared_bytes": 0
+    },
+    {
+      "header": "",
+      "declared_bytes": 0
+    },
+    {
+      "header": "256k",
+      "declared_bytes": 0
+    }
+  ],
+  "account": {
+    "private_key": "0101010101010101010101010101010101010101010101010101010101010101",
+    "address_bytes": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+    "account_bech32": "trueopen1rfjz7r3u8t65teavh5utquj3kwvsj983p3jclz",
+    "note": "The account test key of shared/account_signing_v1.json. Test material only."
+  },
+  "session_key": {
+    "private_key": "0303030303030303030303030303030303030303030303030303030303030303",
+    "address_bytes": "3325a78425f17a7e487eb5666b2bfd93abb06c70",
+    "note": "The session_key test key of shared/account_signing_v1.json. Test material only."
+  },
+  "wallet_request": {
+    "contract": "SDK request typed-data signing (SDKRequestEnvelopeV2), OpenTaskStream",
+    "body_digest_source": "task/sdk_request_body_v1.json vector sdk_body_open_task_v1, domain TRUEOPEN_SDK_BODY_OPEN_TASK_V1",
+    "domain": {
+      "chain_id": "424242",
+      "domain_separator": "94fee2e5657f013ddd184648fd2b056239a5468216aa0cea4a383adcbf18df27",
+      "encode_type": "EIP712Domain(string name,string version,uint256 chainId)",
+      "name": "TrueOpen SDK Request",
+      "type_hash": "c2f8787176b8ac6bf7215b4adcc1e069bf4ab82d9ab1df05a57a91d425935b6e",
+      "version": "1"
+    },
+    "encode_type": "SDKRequest(string chainId,string method,string endpoint,bytes32 sessionId,bytes32 taskId,bytes32 requestNonce,uint64 expiryHeightOrTime,bytes32 bodyDigest,bytes32 sessionGrantHash)",
+    "message": {
+      "bodyDigest": "8bfc9e506af5acd6aef1ffe4a55180f4f828c716eb3b9988bf79900becb02140",
+      "chainId": "trueopen-golden-1",
+      "endpoint": "/nexus.v1.IngressAPI/OpenTaskStream",
+      "expiryHeightOrTime": "1010",
+      "method": "OpenTaskStream",
+      "requestNonce": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+      "sessionGrantHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "77625100ba4faa1306ae6eaf5a872a661443aa94f87c5530c4b178614e3d62f7",
+      "taskId": "bce966ae829f212a35982bcd85aaea77d8893539afa04f32ea540c46ff8323b0"
+    },
+    "hash_struct": "1e6f6f22d4bc01a16ce2310b098d2f75f5204fedabcc8c43ab9ca3a90215c164",
+    "signing_digest": "eea8a25f6a297cbf437ea276e3c2a475d39962a66e63c58da57d1810c3f1aaca",
+    "signature_65": "61cc085a0d8ec6dea19fc1b4de08ce9145a8876b722305fcde3fb7835deb31771b95efefdb3780eed99aae34c9bf52e107f8db0ba527a2e2df5de18fe9378fbf1c",
+    "signature_chain_id": "424242",
+    "signer": "account",
+    "recovered_address": "1a642f0e3c3af545e7acbd38b07251b3990914f1",
+    "note": "Signed by the user wallet. The message is that of shared/account_signing_v1.json sdk_request with the method, the endpoint and a fresh request nonce: the same order, the same task and the same body digest."
+  },
+  "session_request": {
+    "contract": "SDK request typed-data signing (SDKRequestEnvelopeV2), OpenTaskStream",
+    "body_digest_source": "task/sdk_request_body_v1.json vector sdk_body_open_task_v1, domain TRUEOPEN_SDK_BODY_OPEN_TASK_V1",
+    "domain": {
+      "chain_id": "424242",
+      "domain_separator": "94fee2e5657f013ddd184648fd2b056239a5468216aa0cea4a383adcbf18df27",
+      "encode_type": "EIP712Domain(string name,string version,uint256 chainId)",
+      "name": "TrueOpen SDK Request",
+      "type_hash": "c2f8787176b8ac6bf7215b4adcc1e069bf4ab82d9ab1df05a57a91d425935b6e",
+      "version": "1"
+    },
+    "encode_type": "SDKRequest(string chainId,string method,string endpoint,bytes32 sessionId,bytes32 taskId,bytes32 requestNonce,uint64 expiryHeightOrTime,bytes32 bodyDigest,bytes32 sessionGrantHash)",
+    "message": {
+      "bodyDigest": "8bfc9e506af5acd6aef1ffe4a55180f4f828c716eb3b9988bf79900becb02140",
+      "chainId": "trueopen-golden-1",
+      "endpoint": "/nexus.v1.IngressAPI/OpenTaskStream",
+      "expiryHeightOrTime": "1110",
+      "method": "OpenTaskStream",
+      "requestNonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "sessionGrantHash": "86101b4118a0736de236e8f1c7b7ebdcbf7165b1dbeb0143e6125e8c2c3034bf",
+      "sessionId": "77625100ba4faa1306ae6eaf5a872a661443aa94f87c5530c4b178614e3d62f7",
+      "taskId": "bce966ae829f212a35982bcd85aaea77d8893539afa04f32ea540c46ff8323b0"
+    },
+    "hash_struct": "2b3b21597e2305af5c29db1e42bba47f24b4fa0fe45d625c8313e152ae8f2047",
+    "signing_digest": "8390f7ae16c3e6cf84a943c99ee6bf43aaffc87dc0301e936e2289786cea7865",
+    "signature_65": "6b090a6bbaa5d41b2fbeb58b69ffaf546f570536810ea171d9cf3a61a7afc6fe49b531d9e8b741eff09d8b385cf0caf76a9ae6dbfa3b5f38d0cc04a8f46265441b",
+    "signature_chain_id": "424242",
+    "signer": "session_key",
+    "recovered_address": "3325a78425f17a7e487eb5666b2bfd93abb06c70",
+    "note": "Signed by the session key under the grant of shared/account_signing_v1.json session_grant, as sdk_request_open_task_session is for OpenTask."
+  },
+  "other_method": {
+    "open_task_source": "shared/account_signing_v1.json sdk_request",
+    "open_task_signing_digest": "976cb36e5c4941908259c020607b9082bdca3fa66efbc240734616715990e2ff",
+    "open_task_signature_65": "364239bc1efc6fdb0da22116ab2ca4fdf26dd4dae69b8aa35e75134523be52882421d12aebae10b3e24e232f1875d5338d39fcb8986389a9663569c875beca7e1c",
+    "open_task_stream_signing_digest": "d00f0cba3354fbf056dff36532ae7c0b09643ef43a3b207e76950c3b3a6d9ca1",
+    "signer_address_bytes": "1a642f0e3c3af545e7acbd38b07251b3990914f1"
+  },
+  "example_body": {
+    "session_id_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "order_sequence": 42,
+    "task_hash_hex": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+    "user_address_hex": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+    "input_utf8": "hello",
+    "input_size_bytes": 5,
+    "input_hash_hex": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+    "input_media_type": "application/json",
+    "idempotency_key": "example-key-1",
+    "task_id_hex": "20d9052af2262b54a81027f9c72c2baaf8ee1dae7b9a213d4473e8271ff5ee41",
+    "body_preimage_hex": "000000000000001e545255454f50454e5f53444b5f424f44595f4f50454e5f5441534b5f56310000000000000020057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000008000000000000002a00000000000000146370ef2f4db3611d657b90667de398a2cc2a370c0000000000000008000000000000000500000000000000202cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b982400000000000000106170706c69636174696f6e2f6a736f6e000000000000000d6578616d706c652d6b65792d31",
+    "body_digest_hex": "b958b8c6851256eee5ebca3be0f70acedbdb0afa09981a18141d52ef1826e0a2"
+  }
+}
