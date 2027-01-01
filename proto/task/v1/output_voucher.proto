@@ -1,0 +1,52 @@
+syntax = "proto3";
+package task.v1;
+
+import "shared/v1/rest_encoding.proto";
+
+option go_package = "github.com/TrueOpen/node/x/task/types";
+
+// OutputVoucherV1 is the user's signed statement of how many output tokens of an
+// order it accepts so far. The count is cumulative from the first output token, so
+// of several vouchers of one order the one with the largest count stands for all of
+// them. It carries no amount: the price is in the order.
+//
+//   voucher_digest = H_FIELDS_V1("TRUEOPEN_OUTPUT_VOUCHER_V1", schema_version,
+//     chain_id, session_id, order_sequence, task_hash, dispatch_ticket_hash,
+//     cumulative_tokens, final)
+//
+// with schema_version as uint32_be, order_sequence and cumulative_tokens as
+// uint64_be, the hashes as raw32 and final as one byte, 00 or 01. Fields 9-11 are
+// not in it: two valid signatures over the same fields 1-8 are the same voucher.
+//
+// user_signature signs EIP-712 typed data. The domain is name "TrueOpen Output
+// Voucher", version "1" and chainId = signature_chain_id, with no verifyingContract
+// and no salt. The exact type is
+// OutputVoucher(string chainId,bytes32 sessionId,uint64 orderSequence,bytes32 taskHash,bytes32 dispatchTicketHash,uint64 cumulativeTokens,bool isFinal,bytes32 voucherDigest).
+// chainId is field 2, the TrueOpen chain's string identifier, isFinal is field 8 and
+// voucherDigest is the digest above. The signer is the signer of the order: the user,
+// or the session key that signed the order. Vectors:
+// testdata/v1/task/output_voucher_v1.json and output_voucher_eip712_v1.json.
+message OutputVoucherV1 {
+  // Always 1.
+  uint32 schema_version = 1;
+  string chain_id = 2;
+  bytes session_id = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  uint64 order_sequence = 4;
+  // TRUEOPEN_TASK_ORDER_V3 digest of the order.
+  bytes task_hash = 5 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Ticket of the Worker that generates the output, as InferReceiptV3 field 19.
+  bytes dispatch_ticket_hash = 6 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  // Output tokens from the first one on, counted as generated_token_count is. May
+  // be zero.
+  uint64 cumulative_tokens = 7;
+  // The user signs no further voucher for this order and asks the Worker to stop.
+  // It changes no amount.
+  bool final = 8;
+  // Must be "eip712".
+  string signature_scheme = 9;
+  // In 1..MaxInt64. It enters the signature through the EIP-712 domain only and need
+  // not be the value the order was signed with.
+  uint64 signature_chain_id = 10;
+  // A low-S 65-byte R || S || V signature with V 27 or 28.
+  bytes user_signature = 11 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
+}
