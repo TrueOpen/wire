@@ -3179,7 +3179,7 @@
         "input_media_type",
         "idempotency_key"
       ],
-      "producer": "User SDK, signed by the user wallet directly; a session key may never sign OpenTask",
+      "producer": "User SDK; the request is signed by the user wallet, or by a session key under a grant of that user or registered on the session. The order itself is authorized only by its SignedOrder signature",
       "consumers": "SDKRequestEnvelopeV2.body_digest, which is the bodyDigest of the EIP-712 SDKRequest, for OpenTask and for OpenTaskStream; recomputed by the Task Builder Ingress",
       "store": "not persisted on chain; bound only into the Builder replay record of the request",
       "event": "-",

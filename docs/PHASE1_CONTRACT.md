@@ -954,21 +954,28 @@ sets it.
   does not serve it answers `Unimplemented` before it reads the order or
   reserves its sequence, and input above its bound `ResourceExhausted`; the
   client then sends the same order, with the same sequence, to `OpenTask`,
-  signed again for that method.
+  signed again for that method. An order that is not `TEXT_GENERATION` or
+  `CHAT`, or a request of another shape, is `NEXUS_INGRESS_MALFORMED`.
 - Answer. The first `OpenTaskStreamResponse` is `opened`, once: the
   `OpenTaskResponse` of `OpenTask`. The Builder sends it as soon as the order
   is dispatched, without waiting for a Worker's accept. Every later message is
   `output`: what `SubscribeOutput` returns for the task, in the same order and
   under the same rules. Before `opened` the errors are those of `OpenTask`,
-  after it those of `SubscribeOutput`.
+  after it those of `SubscribeOutput`, and never `Unimplemented`. When
+  `opened.status` is `TAKEOVER_PENDING`, `opened` is the only message and the
+  call ends normally; the client follows the takeover as after `OpenTask`. The
+  call does not end by itself when no Worker accepts the order: a client reads
+  `GetTaskEvents` beside it, as it does beside `SubscribeOutput`, and closes
+  the call when the events say the order failed.
 - One order. A Session and a sequence make one order, whichever of the two
-  calls carries it and however often. Once the Builder has dispatched the
-  order, the order does not end because the client went away, and a client
-  that is gone is not a user who stopped the order. A client that received no
+  calls carries it and however often. From the moment the Builder starts to
+  store the input, the order does not end because the client went away, and a
+  client that is gone is not a user who stopped the order. A client that received no
   `opened` and no refusal does not know whether the order was opened: it sends
   the same order again under a fresh request nonce, and gets `opened` for the
   order it opened and its output from the start. It does not change the
-  sequence, the Session or the Builder for that. A request resent byte for byte
+  sequence or the Session for that, and changes the Builder only by the
+  takeover of the Session. A request resent byte for byte
   is a replay. A client that received `opened` continues with `ResumeOutput`.
 - Vectors: `testdata/v1/task/open_task_stream_v1.json`.
 

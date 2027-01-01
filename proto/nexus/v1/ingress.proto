@@ -348,7 +348,7 @@ message TaskDataRequestAuthV1 {
 //     with checked addition; a verifier that cannot read the chain height rejects.
 //     max_session_grant_blocks is off-chain configuration that every Task
 //     Builder must set to the same value;
-//   - the request is in the session-allowed set: OpenTask, SubscribeOutput,
+//   - the request is in the session-allowed set: OpenTask, OpenTaskStream, ResumeOutput, GetDispatchRoster, SubscribeOutput,
 //     AckOutput, GetTaskEvents and PrepareChallenge on SDKRequestEnvelopeV2,
 //     and GetTaskDataMetadata and FetchTaskData of an OUTPUT object on
 //     TaskDataRequestAuthV1. Every other request must be signed by the wallet
@@ -365,8 +365,9 @@ message TaskDataRequestAuthV1 {
 // only, and never derived from any signature.
 
 // SDKRequestEnvelopeV2 authenticates a user request to Builder Ingress:
-// OpenTask, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
-// carries no Task input, output or evidence.
+// OpenTask, OpenTaskStream, ResumeOutput, GetDispatchRoster, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
+// carries no Task input, output or evidence. sdk_auth.proto holds the message
+// and the current text of these rules.
 //
 // The signature is EIP-712 under the SDK Request domain
 //
@@ -468,7 +469,7 @@ message TaskDataRequestAuthV1 {
 // by address, but a cache miss it cannot fill is a rejection.
 //
 // body_digest is H_FIELDS_V1 under the body domain of the method called:
-// TRUEOPEN_SDK_BODY_OPEN_TASK_V1, TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
+// TRUEOPEN_SDK_BODY_OPEN_TASK_V1 (OpenTask and OpenTaskStream), TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
 // TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1 or
 // TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1 (registry/v1/domains.json lists the
 // fields).
@@ -594,7 +595,8 @@ message OpenTaskResponse {
 // Trueopen-Open-Task-Stream-Max-Input-Bytes of its Ingress calls: the most
 // input bytes it takes here, decimal, 1 to 524288. A Builder that does not
 // serve it answers Unimplemented before it reads the order; the client then
-// sends the same order to OpenTask, signed again for that method.
+// sends the same order to OpenTask, signed again for that method. An order of
+// another type is NEXUS_INGRESS_MALFORMED.
 message OpenTaskStreamRequest {
   // Exactly the header of OpenTask, under every check of OpenTask.
   OpenTaskHeader header = 1;
@@ -610,9 +612,11 @@ message OpenTaskStreamResponse {
   oneof frame {
     // The first message, once: what OpenTask answers. The Builder sends it as
     // soon as the order is dispatched and does not wait for a Worker's accept.
-    // After it has dispatched the order it sends it even when the client has
-    // gone, and a client that did not receive it sends the same order again
-    // under a fresh request nonce: it gets the order it opened, not another.
+    // From the moment it starts to store the input, the order goes on whether
+    // or not the client stays, and a client that did not receive this message
+    // sends the same order again under a fresh request nonce: it gets the order
+    // it opened, not another. No Unimplemented follows it. With status
+    // TAKEOVER_PENDING it is the only message and the call ends normally.
     OpenTaskResponse opened = 1;
     // Every later message: what SubscribeOutput returns for the task, in the
     // same order and under the same rules.
