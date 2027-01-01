@@ -337,9 +337,10 @@ message VerificationParamsV1 {
   uint32 probe_refusal_threshold = 85;
 
   // V1 protocol, C3: Verifier panel, reference group and Verifier faults.
-  // Independent Verifier entities a (model, environment class) pool needs,
-  // idle, for a purely random panel; below it the reference group takes the
-  // majority of the panel.
+  // Independent Verifier entities a (model, environment class) needs for a
+  // panel without reference Verifiers, 4 to 64. They need not have a free slot;
+  // three of them do for a panel. With force_reference_majority off a pair
+  // below it takes no order.
   uint32 min_independent_verifiers_pure = 86;
   // Substitute Verifiers drawn with a purely random panel.
   uint32 backup_verifier_count = 87;
@@ -428,8 +429,10 @@ message VerificationParamsV1 {
   uint32 min_avail_entity_share_bps_pure = 190;
   // In-flight verification cap of a Verifier that declared none.
   uint32 default_verifier_max_concurrent = 191;
-  // Every panel is reference-majority (no purely random panel). It stays on
-  // until the persistent entity graph is in place.
+  // Every panel is reference-majority. Off, a panel is three independent
+  // Verifiers of different entities, and a (model, environment class) is
+  // covered by min_independent_verifiers_pure of them instead of a reference
+  // Verifier.
   bool force_reference_majority = 192;
 
   // V1 protocol, C2: rule for audit material that is submitted late or not at

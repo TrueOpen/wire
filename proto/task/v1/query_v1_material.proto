@@ -145,6 +145,39 @@ message QueryV1DispatchPausesResponse {
   bool truncated = 3;
 }
 
+// QueryV1VerifierCoverRequest names a model and a Worker. The environment
+// class is the one the Worker declared.
+message QueryV1VerifierCoverRequest {
+  bytes model_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+  string worker_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// QueryV1VerifierCoverResponse is what the admission of a dispatch record to
+// the Worker would find. The entities are those of the latest pool snapshot
+// of the pair, taken at most every 64 blocks while orders are admitted; none
+// is taken for the query, so a pair without an order so far has none.
+message QueryV1VerifierCoverResponse {
+  // The environment class the Worker declared; empty if none.
+  string env_class_id = 1;
+  // verification.force_reference_majority. The counts decide nothing while
+  // it is on.
+  bool force_reference_majority = 2;
+  // verification.min_independent_verifiers_pure.
+  uint32 required_entities = 3;
+  // Independent Verifier entities of the snapshot.
+  uint32 entities = 4;
+  // Those that share no address with the Worker, directly or through others.
+  uint32 entities_apart_from_worker = 5;
+  // A record to this Worker would be refused with WORKER_VERIFIERS_LINKED:
+  // entities >= required_entities > entities_apart_from_worker, with
+  // force_reference_majority off.
+  bool worker_refused = 6;
+  // Height of the snapshot; 0 if the pair has none.
+  uint64 snapshot_height = 7;
+  // Height of the state the answer was read at.
+  uint64 height = 8;
+}
+
 // QueryV1VerifierTasksRequest names a Verifier (CHAINFIX1, package C G2).
 message QueryV1VerifierTasksRequest {
   string verifier = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];

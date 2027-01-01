@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### A panel of independent Verifiers (`task.v1`)
+
+- `DispatchRejectCodeV1.DISPATCH_REJECT_CODE_V1_WORKER_VERIFIERS_LINKED` (50): a
+  dispatch record is refused because too few Verifier entities of the (model,
+  environment class) are apart from the winner. Only with
+  `verification.force_reference_majority` off. The pair is not paused.
+- `Query/V1VerifierCover`, at `/TrueOpen/task/v1/v1_verifier_cover/{model_id}/{worker_address}`:
+  the Verifier entities of the Worker's (model, environment class), those apart from
+  the Worker, and whether a record to it would be refused for that.
+- `MODEL_ENV_UNCOVERED`, `min_independent_verifiers_pure` and
+  `force_reference_majority` are described for a chain without reference Verifiers.
+  No field, number or default changes.
+
 ### A panel without a result (`task.v1`)
 
 - `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no
