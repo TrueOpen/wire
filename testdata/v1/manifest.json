@@ -193,9 +193,9 @@
     {
       "path": "task/dispatch_session_notice_v1.json",
       "origin": "wire",
-      "contract_section": "Session notice: valid and invalid DispatchStreamFrameV1.session_notice frames; docs/PHASE1_CONTRACT.md",
-      "bytes": 8641,
-      "sha256": "02302dce309949cb70f8d86d5d884b1b94c1e991d959163a16f6f5da3830bed2"
+      "contract_section": "Session notice: DispatchStreamFrameV1.session_notice frames, whether each decodes and whether its list is valid; docs/PHASE1_CONTRACT.md",
+      "bytes": 9110,
+      "sha256": "d19311d137c42a8a16b18083f9d329baaba9ed02888ef4b2d67e84b8248461b8"
     },
     {
       "path": "task/dispatch_v1.json",

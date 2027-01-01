@@ -145,8 +145,11 @@ var ErrSessionNotice = errors.New("dispatch: invalid session notice")
 
 // ValidateSessionNoticeIDs checks the session ids of a DispatchSessionNoticeV1:
 // at most MaxSessionNoticeEntries, each 32 bytes, in strictly ascending byte
-// order, so none twice. An empty list is valid. Strict decode applies the same
-// rule to a received notice.
+// order, so none twice. An empty list is valid. Strict decode does not apply
+// the rule: a notice is a hint, and a list that breaks it is no reason to end
+// the stream. A Builder calls this before it sends a notice. A Cortex calls it
+// on a notice it decoded, and drops a whole notice that fails, keeping the list
+// it had.
 func ValidateSessionNoticeIDs(ids [][]byte) error {
 	if len(ids) > MaxSessionNoticeEntries {
 		return fmt.Errorf("%w: %d session ids, at most %d", ErrSessionNotice, len(ids), MaxSessionNoticeEntries)
@@ -222,14 +225,6 @@ func validateStreamShape(name string, fields decoded) error {
 	case "nexus.v1.DispatchOfferV1":
 		if len(fields[3]) != 0 && len(fields[3][0].bytes) > MaxInlineInputBytes {
 			return fmt.Errorf("%w: inline_input exceeds %d bytes", ErrDecode, MaxInlineInputBytes)
-		}
-	case "nexus.v1.DispatchSessionNoticeV1":
-		ids := make([][]byte, 0, len(fields[1]))
-		for _, id := range fields[1] {
-			ids = append(ids, id.bytes)
-		}
-		if err := ValidateSessionNoticeIDs(ids); err != nil {
-			return fmt.Errorf("%w: %v", ErrDecode, err)
 		}
 	case "nexus.v1.DispatchInputPendingV1":
 		if len(bytesAt(fields, 1)) != sha256.Size || len(bytesAt(fields, 2)) != sha256.Size {

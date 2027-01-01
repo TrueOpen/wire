@@ -759,7 +759,7 @@ chain within `record_deadline_blocks` of the issue height. Every other `INVALID_
 and every `NO_CAPACITY`, `PROFILE_UNAVAILABLE`, `LIABILITY_EXHAUSTED` or
 `EXPIRED`, counts against no Worker. Once
 `input_refusal_limit` Workers (a Builder-local setting, 2 by default) that read
-an order's input refused it `INVALID_TICKET`, the Builder ends the order without
+an order's input, or were sent it with the offer, refused it `INVALID_TICKET`, the Builder ends the order without
 a winner: its rules and the Workers' disagree. Nothing reaches the chain, the
 order's funds stay unreserved and the order's sequence is not consumed. The
 Worker sees the input of an order it is offered a little earlier than one it
@@ -892,10 +892,12 @@ as it would without it.
   sides keep it off (`dispatch.session_notice`, false by default) unless set.
 - Shape. `session_ids` holds at most 32 (`dispatch.MaxSessionNoticeEntries`)
   session ids of 32 bytes, in strictly ascending byte order, so none twice
-  (`dispatch.ValidateSessionNoticeIDs`). Strict decode refuses anything else,
-  and the Cortex handles it as any frame it cannot decode. The frame is a
-  business frame: Builder to Cortex, cursor above zero, acknowledged like the
-  others and answered with nothing.
+  (`dispatch.ValidateSessionNoticeIDs`). The rule is not part of the strict
+  decode. A Builder checks its list before it sends it. A Cortex checks a
+  notice it decoded and drops the whole notice when it fails: it keeps the list
+  it had, acknowledges the frame and keeps the stream, as it does for a notice
+  it did not declare. The frame is a business frame: Builder to Cortex, cursor
+  above zero, acknowledged like the others and answered with nothing.
 - Builder. Each notice is its whole list and replaces the last one; an empty
   list clears it. The list is of Sessions bound to the Builder and not closed,
   first those with an order in flight, then the most recently bound. It goes,

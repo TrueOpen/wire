@@ -25,10 +25,11 @@ func TestSessionNoticeVectors(t *testing.T) {
 			ID string `json:"session_id_hex"`
 		} `json:"session_b"`
 		Frames []struct {
-			Name  string `json:"name"`
-			Frame string `json:"frame_hex"`
-			Bytes int    `json:"frame_bytes"`
-			Valid bool   `json:"valid"`
+			Name      string `json:"name"`
+			Frame     string `json:"frame_hex"`
+			Bytes     int    `json:"frame_bytes"`
+			Decodes   bool   `json:"decodes"`
+			ListValid bool   `json:"list_valid"`
 		} `json:"frames"`
 	}
 	if err := json.Unmarshal(raw, &fixture); err != nil {
@@ -37,29 +38,49 @@ func TestSessionNoticeVectors(t *testing.T) {
 	if fixture.Header != SessionNoticeCapabilityHeader || fixture.Value != SessionNoticeCapabilityValue || fixture.MaxEntries != MaxSessionNoticeEntries {
 		t.Fatal("the fixture and the constants differ")
 	}
-	valid, invalid := 0, 0
+	valid, dropped, refused := 0, 0, 0
 	for _, row := range fixture.Frames {
 		t.Run(row.Name, func(t *testing.T) {
 			frame := hexBytes(t, row.Frame)
 			if len(frame) != row.Bytes {
 				t.Fatalf("frame is %d bytes, the vector says %d", len(frame), row.Bytes)
 			}
-			err := ValidateMessage("nexus.v1.DispatchStreamFrameV1", frame)
-			if row.Valid {
+			fields, err := decode("nexus.v1.DispatchStreamFrameV1", frame, 0)
+			if !row.Decodes {
+				refused++
+				if !errors.Is(err, ErrDecode) {
+					t.Fatalf("the frame decodes: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A list that is not valid is no decode error: the stream goes on.
+			notice, err := decode("nexus.v1.DispatchSessionNoticeV1", fields[25][0].bytes, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids [][]byte
+			for _, id := range notice[1] {
+				ids = append(ids, id.bytes)
+			}
+			err = ValidateSessionNoticeIDs(ids)
+			if row.ListValid {
 				valid++
 				if err != nil {
 					t.Fatal(err)
 				}
 				return
 			}
-			invalid++
-			if !errors.Is(err, ErrDecode) {
-				t.Fatalf("an invalid frame decodes: %v", err)
+			dropped++
+			if !errors.Is(err, ErrSessionNotice) {
+				t.Fatalf("the list passes: %v", err)
 			}
 		})
 	}
-	if valid < 3 || invalid < 6 {
-		t.Fatalf("%d valid and %d invalid frames", valid, invalid)
+	if valid < 3 || dropped < 4 || refused < 2 {
+		t.Fatalf("%d valid, %d dropped and %d refused frames", valid, dropped, refused)
 	}
 
 	// The frame of two sessions, built here from the two ids.

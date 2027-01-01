@@ -15,8 +15,9 @@
   Builder may soon send orders of, at most 32 ids in ascending order, unsigned. Sent
   only on a stream whose request carried `Trueopen-Session-Notice: 1`. `dispatch`:
   `SessionNoticeCapabilityHeader`, `SessionNoticeCapabilityValue`,
-  `MaxSessionNoticeEntries`, `ValidateSessionNoticeIDs`, and the strict decode of the
-  message.
+  `MaxSessionNoticeEntries`, `ValidateSessionNoticeIDs`. Strict decode knows the
+  message and does not check the list: a Cortex drops a notice whose list is not valid
+  and keeps the stream.
 - Both are off unless a Cortex and a Builder set them; a stream that declares neither
   carries the bytes it carried before. PHASE1_CONTRACT "Inline offer input" and "Session
   notice"; vectors `task/dispatch_offer_media_input_v1.json` and

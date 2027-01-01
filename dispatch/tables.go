@@ -197,7 +197,9 @@ var protoTables = map[string]messageSpec{
 		3: {name: "inline_input", kind: kindBytes},
 	},
 	"nexus.v1.DispatchSessionNoticeV1": {
-		1: {name: "session_ids", kind: kindBytes, repeated: true, hash: true},
+		// The count, length and order of the ids are not part of the decode:
+		// ValidateSessionNoticeIDs.
+		1: {name: "session_ids", kind: kindBytes, repeated: true},
 	},
 	"nexus.v1.DispatchResultHeaderV1": {
 		1: {name: "task_id", kind: kindBytes, hash: true},

@@ -242,7 +242,8 @@ message DispatchInputPendingV1 {
 // an empty list clears it. See PHASE1_CONTRACT "Session notice".
 message DispatchSessionNoticeV1 {
   // At most 32 session ids of 32 bytes each, in strictly ascending byte order,
-  // so none twice.
+  // so none twice. A Cortex drops a whole notice that is not, keeps the list it
+  // had and keeps the stream.
   repeated bytes session_ids = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 // DispatchStreamFrameV1 carries typed messages on one authenticated stream.
