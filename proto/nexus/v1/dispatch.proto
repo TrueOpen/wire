@@ -175,13 +175,15 @@ message HandraiseRootNoticeV1 {
 message DispatchOfferV1 {
   task.v1.DispatchTicketV1 ticket = 1;
   task.v1.SignedOrderV2 signed_order = 2;
-  // Optional order input, sent with the offer so that a text order starts
-  // without a separate input read. Empty unless the receiving Cortex declared
-  // the capability on this stream (request header
-  // Trueopen-Dispatch-Inline-Input-Max-Bytes, see PHASE1_CONTRACT "Inline
-  // offer input"): a strict decoder built before this field refuses the whole
-  // offer. At most 524288 bytes and never above the declared count; only for
-  // TEXT_GENERATION and CHAT orders. The Worker checks the length against
+  // Optional order input, sent with the offer so that the order starts without
+  // a separate input read. Empty unless the receiving Cortex declared the
+  // capability for the order's type on this stream, see PHASE1_CONTRACT "Inline
+  // offer input": request header Trueopen-Dispatch-Inline-Input-Max-Bytes for
+  // TEXT_GENERATION and CHAT orders, Trueopen-Dispatch-Inline-Media-Input-Max-Bytes
+  // for IMAGE_GENERATION, VIDEO_GENERATION and SPEECH_GENERATION orders; no
+  // other order carries it. A strict decoder built before this field refuses
+  // the whole offer. The whole input as it is, at most 524288 bytes and never
+  // above the declared count. The Worker checks the length against
   // signed_order.order.input_size_bytes and SHA-256 against ticket.input_hash
   // before it answers. Not part of any signing preimage.
   bytes inline_input = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_PROTOJSON_BASE64];
@@ -232,6 +234,17 @@ message DispatchInputPendingV1 {
   bytes task_id = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
   bytes dispatch_ticket_hash = 2 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
+// DispatchSessionNoticeV1 names the Sessions a Task Builder may soon send
+// orders of, so that a Worker reads their state ahead of the first order. It is
+// a hint: it carries no signature, enters no digest, proves nothing and is never
+// recorded, and a Worker checks every order as it would without it. Each notice
+// is the Builder's whole list and replaces its last one on the stream's Cortex;
+// an empty list clears it. See PHASE1_CONTRACT "Session notice".
+message DispatchSessionNoticeV1 {
+  // At most 32 session ids of 32 bytes each, in strictly ascending byte order,
+  // so none twice.
+  repeated bytes session_ids = 1 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
+}
 // DispatchStreamFrameV1 carries typed messages on one authenticated stream.
 // Cursor is scoped to stream_nonce; reconnect never changes signed business bytes.
 // Each direction starts business cursors at 1 and increments without gaps.
@@ -274,6 +287,9 @@ message DispatchStreamFrameV1 {
     // Cortex to Builder, only on a stream whose response declared it, see
     // PHASE1_CONTRACT "Input attestation".
     DispatchInputPendingV1 input_pending = 24;
+    // Builder to Cortex, only on a stream whose request declared it, see
+    // PHASE1_CONTRACT "Session notice". A business frame: cursor > 0.
+    DispatchSessionNoticeV1 session_notice = 25;
   }
 }
 
