@@ -1014,6 +1014,7 @@ and compares it with the signer of the order.
 
 Vectors: `testdata/v1/task/output_voucher_v1.json` and
 `output_voucher_eip712_v1.json`.
+
 ### Output stop
 
 A user stops a `TEXT_GENERATION` or `CHAT` order with a final output voucher:

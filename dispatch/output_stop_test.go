@@ -80,6 +80,19 @@ func TestOutputStopVectors(t *testing.T) {
 	if err := ValidateMessage("nexus.v1.DispatchStreamFrameV1", append(append([]byte(nil), nonce...), pbBytesField(26, good)...)); !errors.Is(err, ErrDecode) {
 		t.Fatalf("an output stop needs a cursor: %v", err)
 	}
+	// What ParseOutputStop returns does not share memory with its input.
+	reused := append([]byte(nil), good...)
+	kept, err := ParseOutputStop(reused)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature := append([]byte(nil), kept.UserSignature...)
+	for i := range reused {
+		reused[i] = 0
+	}
+	if string(kept.UserSignature) != string(signature) {
+		t.Fatal("the parsed signature changed with the caller's buffer")
+	}
 	unknown := append(append([]byte(nil), good...), pbVarintField(12, 1)...)
 	if _, err := ParseOutputStop(unknown); !errors.Is(err, ErrOutputStop) {
 		t.Fatalf("a voucher with an unknown field is an output stop: %v", err)
