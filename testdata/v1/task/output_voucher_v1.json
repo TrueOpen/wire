@@ -1,0 +1,273 @@
+{
+  "notes": [
+    "The user's signed statement of how many output tokens of an order it accepts so far. The count is cumulative, so the voucher with the largest count stands for all earlier ones.",
+    "The digest covers OutputVoucherV1 fields 1-8 and not the signature fields 9-11. It is the voucherDigest of the OutputVoucher EIP-712 message (output_voucher_eip712_v1.json) and the value of InferReceiptV3.output_voucher_hash.",
+    "final is one byte, 00 or 01. cumulative_tokens may be zero.",
+    "session_id, order_sequence and task_hash of the first three vectors are those of task_order_v3.json's base vector; dispatch_ticket_hash is that of infer_receipt_v3.json's base vector.",
+    "output_voucher_v1_of_receipt carries the task_hash, dispatch_ticket_hash and generated_token_count of infer_receipt_v3.json's base vector. Its digest is the output_voucher_hash of the vector infer_receipt_v3_output_voucher there."
+  ],
+  "schema": "trueopen.task.output_voucher.v1",
+  "source": "Output voucher wire contract",
+  "vectors": [
+    {
+      "contract_section": "Output voucher wire contract",
+      "digest_hex": "3c69a77d3c13691c71477b4d8d96f27f92859d7e18ef1861d70009b194bf12ed",
+      "domain": "TRUEOPEN_OUTPUT_VOUCHER_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+          "name": "session_id",
+          "type": "bytes"
+        },
+        {
+          "name": "order_sequence",
+          "type": "uint64",
+          "value": 42
+        },
+        {
+          "hex": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "4242424242424242424242424242424242424242424242424242424242424242",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "name": "cumulative_tokens",
+          "type": "uint64",
+          "value": 64
+        },
+        {
+          "bool": false,
+          "name": "final",
+          "type": "bool"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "output_voucher_v1",
+      "preimage_hex": "000000000000001a545255454f50454e5f4f55545055545f564f55434845525f56310000000000000004000000010000000000000011747275656f70656e2d676f6c64656e2d31000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000008000000000000002a0000000000000020057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e0000000000000020424242424242424242424242424242424242424242424242424242424242424200000000000000080000000000000040000000000000000100",
+      "preimage_size_bytes": 232,
+      "producer": "the user's SDK, using the order signer's key",
+      "replay": [
+        {
+          "chain_id": "trueopen-golden-2",
+          "digest_hex": "480fa278ac8b230d2ed158730866d8d12de45e163412f2c153a96966aec08a32",
+          "name": "cross_chain",
+          "reason": "the same voucher is scoped to one chain"
+        }
+      ],
+      "tamper": [
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "5d0988a053f7e12c06c7b036903f7419572667b7bdf4e9330640f903f4e276ac",
+          "field": 2,
+          "name": "session_id_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": -1,
+          "digest_hex": "38775c711a92247a19901233902643c43c32392d2dfe6e0401a4ceaff23efc5b",
+          "field": 3,
+          "name": "order_sequence_last_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "536b58b7854911f3cc1db5f7fc19eeffb57fcd6c6ba79713379d3dd57bff9f42",
+          "field": 4,
+          "name": "task_hash_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "45b865b9195b0e95ee5e109f24a342b638129e4635bde6ba53679ddf97bebddb",
+          "field": 5,
+          "name": "dispatch_ticket_hash_first_byte"
+        },
+        {
+          "bit": 0,
+          "byte": -1,
+          "digest_hex": "6696e62987fd3cb3de1db9c563739b891e92ad6f0fab685bb0bca3f6a54b75a4",
+          "field": 6,
+          "name": "cumulative_tokens_last_byte"
+        },
+        {
+          "bit": 0,
+          "byte": 0,
+          "digest_hex": "02926cfb4d654d18c5048a319c2f90c0082fdebd842fa7ecbf7884d5dd60f08e",
+          "field": 7,
+          "name": "final_flag"
+        }
+      ]
+    },
+    {
+      "contract_section": "Output voucher wire contract",
+      "digest_hex": "82794879858b78f6c650ec414253c3a07cd8c8a3e1f0e37c5c709a92cb2bf447",
+      "domain": "TRUEOPEN_OUTPUT_VOUCHER_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+          "name": "session_id",
+          "type": "bytes"
+        },
+        {
+          "name": "order_sequence",
+          "type": "uint64",
+          "value": 42
+        },
+        {
+          "hex": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "4242424242424242424242424242424242424242424242424242424242424242",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "name": "cumulative_tokens",
+          "type": "uint64",
+          "value": 200
+        },
+        {
+          "bool": true,
+          "name": "final",
+          "type": "bool"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "output_voucher_v1_final",
+      "preimage_hex": "000000000000001a545255454f50454e5f4f55545055545f564f55434845525f56310000000000000004000000010000000000000011747275656f70656e2d676f6c64656e2d31000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000008000000000000002a0000000000000020057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e00000000000000204242424242424242424242424242424242424242424242424242424242424242000000000000000800000000000000c8000000000000000101",
+      "preimage_size_bytes": 232,
+      "producer": "the user's SDK, using the order signer's key"
+    },
+    {
+      "contract_section": "Output voucher wire contract",
+      "digest_hex": "a2c25b7a69771a17771e09bcf09ec894960bd44cb221b0623903bbde52801dc4",
+      "domain": "TRUEOPEN_OUTPUT_VOUCHER_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+          "name": "session_id",
+          "type": "bytes"
+        },
+        {
+          "name": "order_sequence",
+          "type": "uint64",
+          "value": 42
+        },
+        {
+          "hex": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "4242424242424242424242424242424242424242424242424242424242424242",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "name": "cumulative_tokens",
+          "type": "uint64",
+          "value": 0
+        },
+        {
+          "bool": true,
+          "name": "final",
+          "type": "bool"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "output_voucher_v1_zero",
+      "preimage_hex": "000000000000001a545255454f50454e5f4f55545055545f564f55434845525f56310000000000000004000000010000000000000011747275656f70656e2d676f6c64656e2d31000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000008000000000000002a0000000000000020057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e0000000000000020424242424242424242424242424242424242424242424242424242424242424200000000000000080000000000000000000000000000000101",
+      "preimage_size_bytes": 232,
+      "producer": "the user's SDK, using the order signer's key"
+    },
+    {
+      "contract_section": "Output voucher wire contract",
+      "digest_hex": "b79494f34d3816594b334942f64155c8873b00a228c8099f215118a0fbd191da",
+      "domain": "TRUEOPEN_OUTPUT_VOUCHER_V1",
+      "fields": [
+        {
+          "name": "schema_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "chain_id",
+          "type": "string",
+          "utf8": "trueopen-golden-1"
+        },
+        {
+          "hex": "1111111111111111111111111111111111111111111111111111111111111111",
+          "name": "session_id",
+          "type": "bytes"
+        },
+        {
+          "name": "order_sequence",
+          "type": "uint64",
+          "value": 42
+        },
+        {
+          "hex": "2222222222222222222222222222222222222222222222222222222222222222",
+          "name": "task_hash",
+          "type": "bytes"
+        },
+        {
+          "hex": "4242424242424242424242424242424242424242424242424242424242424242",
+          "name": "dispatch_ticket_hash",
+          "type": "bytes"
+        },
+        {
+          "name": "cumulative_tokens",
+          "type": "uint64",
+          "value": 3
+        },
+        {
+          "bool": true,
+          "name": "final",
+          "type": "bool"
+        }
+      ],
+      "framing": "H_FIELDS_V1",
+      "name": "output_voucher_v1_of_receipt",
+      "preimage_hex": "000000000000001a545255454f50454e5f4f55545055545f564f55434845525f56310000000000000004000000010000000000000011747275656f70656e2d676f6c64656e2d31000000000000002011111111111111111111111111111111111111111111111111111111111111110000000000000008000000000000002a000000000000002022222222222222222222222222222222222222222222222222222222222222220000000000000020424242424242424242424242424242424242424242424242424242424242424200000000000000080000000000000003000000000000000101",
+      "preimage_size_bytes": 232,
+      "producer": "the user's SDK, using the order signer's key"
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "schema": "trueopen.task.output_voucher_eip712.v1",
+  "notes": [
+    "EIP-712 form of OutputVoucherV1.user_signature (signature_scheme \"eip712\").",
+    "Each vector signs the vector of the same name in testdata/v1/task/output_voucher_v1.json: voucherDigest is its H_FIELDS_V1 digest and the other members are its fields 2-8.",
+    "signing_digest = keccak256(0x1901 || domain_separator || hash_struct). The signature is 65 bytes R||S||V, V in {27,28}, low S, RFC 6979; the verifier recovers the signer address and compares it with the signer of the order (the user, or the session key that signed the order).",
+    "domain.chain_id is the voucher's own signature_chain_id, in 1..MaxInt64. It need not be the value the order was signed with.",
+    "voucher is the OutputVoucherV1 that carries the signature; its bytes fields are lowercase hex here.",
+    "Each negative case changes the base vector output_voucher_v1 as stated and recomputes voucherDigest; the base signature does not recover to the signer over its signing_digest."
+  ],
+  "account": {
+    "private_key": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "address_bytes": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+    "bech32_address": "trueopen1vdcw7t6dkds36etmjpn8mcuc5txz5dcvur72qd"
+  },
+  "domain": {
+    "name": "TrueOpen Output Voucher",
+    "version": "1",
+    "chain_id": "424242",
+    "encode_type": "EIP712Domain(string name,string version,uint256 chainId)",
+    "type_hash": "c2f8787176b8ac6bf7215b4adcc1e069bf4ab82d9ab1df05a57a91d425935b6e",
+    "domain_separator": "557a07c3ab6adeb7ebc62feeb64bbc926b566672532c30860e1b3107989dcc58"
+  },
+  "primary_type": "OutputVoucher",
+  "encode_type": "OutputVoucher(string chainId,bytes32 sessionId,uint64 orderSequence,bytes32 taskHash,bytes32 dispatchTicketHash,uint64 cumulativeTokens,bool isFinal,bytes32 voucherDigest)",
+  "type_hash": "06cd2cf6538f2d48f04f00a54f3fcc4d4235a1be0120cf33e93698eba9120e41",
+  "vectors": [
+    {
+      "name": "output_voucher_v1",
+      "message": {
+        "chainId": "trueopen-golden-1",
+        "sessionId": "1111111111111111111111111111111111111111111111111111111111111111",
+        "orderSequence": "42",
+        "taskHash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatchTicketHash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulativeTokens": "64",
+        "isFinal": false,
+        "voucherDigest": "3c69a77d3c13691c71477b4d8d96f27f92859d7e18ef1861d70009b194bf12ed"
+      },
+      "hash_struct": "289dc636151a2d489609567eb54ed71f8df3c9c6b2846c56a7041aa80c3bb28e",
+      "signing_digest": "ce2e790bdce9c98063de4719f7589eb2e447126cd71c8dee06489f504e3c0861",
+      "signature_65": "93188ab02b24fd79b298e5aa619df7ad6e92120dc711a4852491dda4422deb9c15c70588e9fd71dbc35d3b11293b248244ce98ff40d6ab019db9074d92c1a86b1b",
+      "recovered_address": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+      "voucher": {
+        "schema_version": 1,
+        "chain_id": "trueopen-golden-1",
+        "session_id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "order_sequence": "42",
+        "task_hash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatch_ticket_hash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulative_tokens": "64",
+        "final": false,
+        "signature_scheme": "eip712",
+        "signature_chain_id": "424242",
+        "user_signature": "93188ab02b24fd79b298e5aa619df7ad6e92120dc711a4852491dda4422deb9c15c70588e9fd71dbc35d3b11293b248244ce98ff40d6ab019db9074d92c1a86b1b"
+      }
+    },
+    {
+      "name": "output_voucher_v1_final",
+      "message": {
+        "chainId": "trueopen-golden-1",
+        "sessionId": "1111111111111111111111111111111111111111111111111111111111111111",
+        "orderSequence": "42",
+        "taskHash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatchTicketHash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulativeTokens": "200",
+        "isFinal": true,
+        "voucherDigest": "82794879858b78f6c650ec414253c3a07cd8c8a3e1f0e37c5c709a92cb2bf447"
+      },
+      "hash_struct": "d526430404c033506a5eb32984c91ffaa65f17fe8e12cc81f4a40f753ad78b54",
+      "signing_digest": "053cd5333176597a0de1d4ed0d98e4c9b68d3ccd2663e598015afc0c4cd88c1b",
+      "signature_65": "5b4eb37d9921b877d46835185ca85703a8eb4a677b418b951455666e2eb275465d7c574d8e6b7b05e2ba309a1361d28aeb3abca96f7c45caa76b5d06d0a0dd001b",
+      "recovered_address": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+      "voucher": {
+        "schema_version": 1,
+        "chain_id": "trueopen-golden-1",
+        "session_id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "order_sequence": "42",
+        "task_hash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatch_ticket_hash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulative_tokens": "200",
+        "final": true,
+        "signature_scheme": "eip712",
+        "signature_chain_id": "424242",
+        "user_signature": "5b4eb37d9921b877d46835185ca85703a8eb4a677b418b951455666e2eb275465d7c574d8e6b7b05e2ba309a1361d28aeb3abca96f7c45caa76b5d06d0a0dd001b"
+      }
+    },
+    {
+      "name": "output_voucher_v1_zero",
+      "message": {
+        "chainId": "trueopen-golden-1",
+        "sessionId": "1111111111111111111111111111111111111111111111111111111111111111",
+        "orderSequence": "42",
+        "taskHash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatchTicketHash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulativeTokens": "0",
+        "isFinal": true,
+        "voucherDigest": "a2c25b7a69771a17771e09bcf09ec894960bd44cb221b0623903bbde52801dc4"
+      },
+      "hash_struct": "988d43f8b4075d04bd6e01231f7b3cb8af581b0641487f876772f38bcd590e1a",
+      "signing_digest": "77eed8f1f8954cdc5539e9fac18191f0a565c26082a0f6cc929053d33748fab7",
+      "signature_65": "d4e08a8d5d7f378ab91cc351a2999f74ea379dfdf3d260d12a2691fbc66e289078d0417f6dade96774bb94e3222ce599548ebc5f5073fd374d9f8d155b4afaf81c",
+      "recovered_address": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+      "voucher": {
+        "schema_version": 1,
+        "chain_id": "trueopen-golden-1",
+        "session_id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "order_sequence": "42",
+        "task_hash": "057fee505c662a2480239af6ff4925b4ccce4b2f0caac392c6d91a6132a0ba6e",
+        "dispatch_ticket_hash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulative_tokens": "0",
+        "final": true,
+        "signature_scheme": "eip712",
+        "signature_chain_id": "424242",
+        "user_signature": "d4e08a8d5d7f378ab91cc351a2999f74ea379dfdf3d260d12a2691fbc66e289078d0417f6dade96774bb94e3222ce599548ebc5f5073fd374d9f8d155b4afaf81c"
+      }
+    },
+    {
+      "name": "output_voucher_v1_of_receipt",
+      "message": {
+        "chainId": "trueopen-golden-1",
+        "sessionId": "1111111111111111111111111111111111111111111111111111111111111111",
+        "orderSequence": "42",
+        "taskHash": "2222222222222222222222222222222222222222222222222222222222222222",
+        "dispatchTicketHash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulativeTokens": "3",
+        "isFinal": true,
+        "voucherDigest": "b79494f34d3816594b334942f64155c8873b00a228c8099f215118a0fbd191da"
+      },
+      "hash_struct": "bd8f7eef0d088f0d280b932c4c4ff0f62b6dd8a38d8c90f6dcbd009caf6f4bfc",
+      "signing_digest": "97fe2ff56c36ea3ab47eccb33b294f6c1ee7a743a55b0d4f35cba858f2fa091f",
+      "signature_65": "c7fe34fa13d12ac6fc3c24d9ce422f02d78d293d7a874f9afdb00671eeb4c13b2f0c7939451ea582ab389ec324e8fe139b9d4b0b0390c781c529db68e419df931b",
+      "recovered_address": "6370ef2f4db3611d657b90667de398a2cc2a370c",
+      "voucher": {
+        "schema_version": 1,
+        "chain_id": "trueopen-golden-1",
+        "session_id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "order_sequence": "42",
+        "task_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+        "dispatch_ticket_hash": "4242424242424242424242424242424242424242424242424242424242424242",
+        "cumulative_tokens": "3",
+        "final": true,
+        "signature_scheme": "eip712",
+        "signature_chain_id": "424242",
+        "user_signature": "c7fe34fa13d12ac6fc3c24d9ce422f02d78d293d7a874f9afdb00671eeb4c13b2f0c7939451ea582ab389ec324e8fe139b9d4b0b0390c781c529db68e419df931b"
+      }
+    }
+  ],
+  "negative_cases": [
+    {
+      "name": "other_signature_chain_id",
+      "signature_chain_id": "1",
+      "signing_digest": "9a97a3dc5739d4ae10bb80834c7db66d91156b1456b47dcdf8e5e1ebfc4d3c59"
+    },
+    {
+      "name": "tokens_plus_one",
+      "cumulativeTokens": "65",
+      "signing_digest": "d723ae27fbc44c0767964367a02347b6e2edd2711b2b83293ed9c8664ce2d744"
+    },
+    {
+      "name": "final_flag_set",
+      "isFinal": true,
+      "signing_digest": "a30b33507324f00c631bb8388e7ce2b5e5e8e36984b3ae813441fbe89c367d79"
+    },
+    {
+      "name": "other_dispatch_ticket",
+      "dispatchTicketHash": "4343434343434343434343434343434343434343434343434343434343434343",
+      "signing_digest": "2dc8c4988c2da1e7f6f5f12503c6df281295c64d5ca30589b33cf111cc28bf9b"
+    },
+    {
+      "name": "other_order",
+      "taskHash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "signing_digest": "2b5a4922adce91594973c9dd0ff5e0c0a17c700cbb776b9efedc0931f30ae22d"
+    },
+    {
+      "name": "other_sequence",
+      "orderSequence": "43",
+      "signing_digest": "0a86e52a96d168409801d0dbc8e26005d8da0fff00bc119fa5d4c6ceb550eef7"
+    }
+  ]
+}

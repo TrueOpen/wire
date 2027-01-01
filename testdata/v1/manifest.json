@@ -428,6 +428,20 @@
       "sha256": "3993b5bdfa9e3ddad6f2b87388e7e02c41ecaa29000c054e760f8b4e8a78962d"
     },
     {
+      "path": "task/output_voucher_v1.json",
+      "origin": "wire",
+      "contract_section": "Output voucher: the user's cumulative count of accepted output tokens",
+      "bytes": 10384,
+      "sha256": "ec5c1397d1e6c032d3faabd584e41486065bda2291a24cd4e65fe820beb8f2bc"
+    },
+    {
+      "path": "task/output_voucher_eip712_v1.json",
+      "origin": "wire",
+      "contract_section": "Output voucher EIP-712 signing and replay boundaries",
+      "bytes": 9890,
+      "sha256": "a56c8bb4a8a6bb0f5e1a2c2896289bbee0df1dcee0f93921b35dbb97b8331764"
+    },
+    {
       "path": "task/anchor_diffusion_reference_v1.json",
       "origin": "wire",
       "contract_section": "Reference images in image orders (input form imgvid-ref-v1): input cases, PNG checks, requests and refusals; docs/ANCHOR_DIFFUSION_REFERENCE_IMAGES_V1.md",

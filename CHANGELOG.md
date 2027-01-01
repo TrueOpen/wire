@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Output vouchers of text orders (`task.v1`)
+
+- `OutputVoucherV1`, under the new domain `TRUEOPEN_OUTPUT_VOUCHER_V1`: the user's
+  signed, cumulative count of the output tokens of an order it accepts so far. It is
+  signed with the key that signed the order, as EIP-712 typed data of the domain
+  `TrueOpen Output Voucher`. Vectors `testdata/v1/task/output_voucher_v1.json` and,
+  with signatures and negative cases, `output_voucher_eip712_v1.json`. Constants and
+  the digest in `dispatch/output_voucher.go`. No chain message carries it.
+
 ### A call that opens a text order and returns its output (`nexus.v1`)
 
 - `IngressAPI.OpenTaskStream`, with `OpenTaskStreamRequest` (the `OpenTaskHeader` and

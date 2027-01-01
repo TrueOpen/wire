@@ -979,6 +979,42 @@ sets it.
   is a replay. A client that received `opened` continues with `ResumeOutput`.
 - Vectors: `testdata/v1/task/open_task_stream_v1.json`.
 
+### Output vouchers
+
+The user of a text order can sign how many output tokens of it it accepts so
+far. No chain message carries a voucher.
+
+Voucher. `OutputVoucherV1` names the order (`chain_id`, `session_id`,
+`order_sequence`, `task_hash`), the attempt (`dispatch_ticket_hash`) and
+`cumulative_tokens`, the count from the first output token on, counted as
+`generated_token_count` is. It carries no amount: the price is in the order. Of
+several vouchers of one order and ticket the one with the largest count stands for
+all of them. `final` tells that the user signs no further voucher for the order; it
+changes no amount. A voucher of another ticket says nothing about this one.
+
+Digest and signature. `voucher_digest` is
+`H_FIELDS_V1("TRUEOPEN_OUTPUT_VOUCHER_V1", schema_version, chain_id, session_id,
+order_sequence, task_hash, dispatch_ticket_hash, cumulative_tokens, final)`: the two
+counts as `u64_be`, the three hashes as raw 32 bytes and `final` as one byte, `00` or
+`01` (`dispatch.OutputVoucher.Digest`). The signature fields are not in it. The user
+signs EIP-712 typed data with the key that signed the order, its own or the session
+key:
+
+| | |
+|---|---|
+| domain | name `TrueOpen Output Voucher`, version `1`, chainId = `signature_chain_id`; no verifyingContract, no salt |
+| type | `OutputVoucher(string chainId,bytes32 sessionId,uint64 orderSequence,bytes32 taskHash,bytes32 dispatchTicketHash,uint64 cumulativeTokens,bool isFinal,bytes32 voucherDigest)` |
+
+`chainId` of the message is the `chain_id` field, `isFinal` is `final` and
+`voucherDigest` is the digest above. `signature_scheme` is `eip712`.
+`signature_chain_id` is the voucher's own, in 1..MaxInt64, and need not be the value
+the order was signed with. The signature is 65 bytes `R || S || V` with `V` 27 or 28
+and low `S`. A verifier recomputes the digest from the fields, recovers the address
+and compares it with the signer of the order.
+
+Vectors: `testdata/v1/task/output_voucher_v1.json` and
+`output_voucher_eip712_v1.json`.
+
 ### Input attestation
 
 `DispatchParamsV1.input_attestation_schedule` lets a Worker state on its accept
