@@ -9,6 +9,7 @@ import "task/v1/dispatch.proto";
 import "task/v1/fee_rule_5.proto";
 import "task/v1/msg_assignment.proto";
 import "task/v1/open_verify.proto";
+import "task/v1/output_voucher.proto";
 
 option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
 
@@ -291,6 +292,12 @@ message DispatchStreamFrameV1 {
     // Builder to Cortex, only on a stream whose request declared it, see
     // PHASE1_CONTRACT "Session notice". A business frame: cursor > 0.
     DispatchSessionNoticeV1 session_notice = 25;
+    // Builder to Cortex, only on a stream whose request declared it, see
+    // PHASE1_CONTRACT "Output stop": the user's final voucher of an order the
+    // Cortex is computing, which tells it to stop. A business frame: cursor > 0.
+    // A Cortex drops a voucher that is not valid for the order and keeps the
+    // stream.
+    task.v1.OutputVoucherV1 output_stop = 26;
   }
 }
 

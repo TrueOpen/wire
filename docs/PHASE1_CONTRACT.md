@@ -1014,6 +1014,62 @@ and compares it with the signer of the order.
 
 Vectors: `testdata/v1/task/output_voucher_v1.json` and
 `output_voucher_eip712_v1.json`.
+### Output stop
+
+A user stops a `TEXT_GENERATION` or `CHAT` order with a final output voucher:
+an `OutputVoucherV1` with `final` set, as "Output vouchers" above defines it. The
+message, its digest and its signature are unchanged, and nothing of this
+section reaches the chain. It is off unless the client, the Builder and the
+Cortex all set it; without it an order runs to its end and is charged for all
+its output.
+
+- Messages. `IngressAPI.SubmitOutputStop` hands the voucher to the Builder that
+  dispatched the order; it carries no request envelope, the voucher being
+  signed. `DispatchStreamFrameV1.output_stop` (26) carries it to the Worker.
+  `SubmitInferReceiptRequest.output_stop` returns it with the receipt, so that
+  any Builder that takes the receipt can check it by itself. An output stop is
+  at most 1024 bytes encoded (`dispatch.MaxOutputStopBytes`).
+- Negotiation. A Cortex declares the frame in the HTTP request header
+  `Trueopen-Output-Stop: 1` of the `DispatchStream` call, a Builder declares
+  the call in the same header of its Ingress responses
+  (`dispatch.OutputStopCapabilityHeader`); any other value declares nothing. A
+  Builder sends the frame only on a stream whose request carried the header.
+  It does not keep the frame in the retention it replays after a reconnect: on
+  every stream that declares the header it sends again the vouchers it stored
+  for the Cortex's orders that have not ended, and the Cortex drops one it
+  already has.
+- Valid. A Builder and a Worker apply the same checks. The form
+  (`dispatch.ParseOutputStop`): `schema_version` 1, `signature_scheme`
+  `eip712`, `final` set, `signature_chain_id` in 1..MaxInt64. Then: `chain_id` is the chain's; `session_id`,
+  `order_sequence` and `task_hash` are the order's; `dispatch_ticket_hash` is
+  the order's current ticket when the voucher arrives, and the receipt's
+  `dispatch_ticket_hash` when it comes with a receipt; and the signature
+  recovers to the signer of the order, the key that signed it even when the
+  Session's key was changed since. `cumulative_tokens` may be any count, zero
+  too: this section charges nothing by it.
+- Builder. It runs `dispatch.ParseOutputStop` over the whole encoding it
+  received before anything else, and answers `NEXUS_INGRESS_MALFORMED` when
+  that fails; the frame it sends carries the eleven fields it parsed, encoded
+  anew, and nothing else of what it received. It stores a valid voucher before it sends it on, keeps the first
+  valid one of a ticket and answers a later one with the digest of the one it
+  holds, and keeps it until the order is settled. `stored` says it holds the
+  voucher, `forwarded` that the voucher is queued for the Worker, not that the
+  Worker stopped. A voucher without `final`, or of another form, is
+  `NEXUS_INGRESS_MALFORMED`; a signature that is not the order signer's is
+  `SDK_AUTH_INVALID_SIGNATURE`; a ticket that is not the current one is
+  `NEXUS_INGRESS_ATTEMPT_STALE`; an order the Builder does not know is
+  `NotFound`; an order that has ended is answered with `forwarded` false. A
+  Builder that does not serve the call answers `Unimplemented`.
+- Worker. It stores a valid voucher, stops the generation and ends the output
+  where it stands, with at least one token out: the output frames, the receipt
+  and the audit material cover what it sent, with finish reason `USER_STOP`
+  (`task.v1.FinishReasonV1`). A voucher that arrives after the output ended
+  changes nothing. It writes that finish reason only on a valid voucher. A frame whose voucher is not valid is
+  dropped and acknowledged, and the stream goes on.
+- Receipt. A Builder checks the voucher it holds or the one handed in with
+  the receipt. It never refuses a receipt, and never penalizes a Worker,
+  because a voucher is missing or not valid; it may have the order audited.
+- Vectors: `testdata/v1/task/output_stop_v1.json`.
 
 ### Input attestation
 

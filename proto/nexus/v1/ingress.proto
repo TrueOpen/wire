@@ -12,6 +12,7 @@ import "task/v1/dispatch.proto";
 import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
+import "task/v1/output_voucher.proto";
 import "task/v1/result.proto";
 
 option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
@@ -48,6 +49,9 @@ service IngressAPI {
 
   // SubmitInferReceipt executes the SubmitInferReceipt operation.
   rpc SubmitInferReceipt(SubmitInferReceiptRequest) returns (SubmitInferReceiptResponse);
+  // SubmitOutputStop hands a Builder the user's final voucher of a text order,
+  // which stops the order.
+  rpc SubmitOutputStop(SubmitOutputStopRequest) returns (SubmitOutputStopResponse);
   // SubmitVerifyCommit executes the SubmitVerifyCommit operation.
   rpc SubmitVerifyCommit(SubmitVerifyCommitRequest) returns (SubmitVerifyCommitResponse);
   // SubmitVerifyResult executes the SubmitVerifyResult operation.
@@ -874,6 +878,32 @@ message FinalizeVerifierEvidenceResponse {
 // SubmitInferReceiptRequest defines the SubmitInferReceiptRequest wire type.
 message SubmitInferReceiptRequest {
   task.v1.InferReceiptV3 receipt = 1;
+  // Optional: the final voucher on which the Worker stopped the order, see
+  // PHASE1_CONTRACT "Output stop". A Builder checks it against the receipt's
+  // order and dispatch_ticket_hash, so that it need not have relayed the
+  // voucher itself. It is not the chain message's voucher and is not relayed
+  // to the chain.
+  task.v1.OutputVoucherV1 output_stop = 2;
+}
+
+// SubmitOutputStopRequest stops a TEXT_GENERATION or CHAT order at the user's
+// request. It carries no request envelope: the voucher is signed by the signer
+// of the order. See PHASE1_CONTRACT "Output stop".
+message SubmitOutputStopRequest {
+  // A voucher with final set, of the order's current dispatch ticket. At most
+  // 1024 bytes encoded.
+  task.v1.OutputVoucherV1 voucher = 1;
+}
+
+// SubmitOutputStopResponse defines the SubmitOutputStopResponse wire type.
+message SubmitOutputStopResponse {
+  // The Builder stored the voucher.
+  bool stored = 1;
+  // The voucher is queued for the Worker. It does not say the Worker stopped.
+  bool forwarded = 2;
+  // The digest (TRUEOPEN_OUTPUT_VOUCHER_V1) of the voucher the Builder holds
+  // for the ticket: the first valid one it received.
+  bytes voucher_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // SubmitInferReceiptResponse defines the SubmitInferReceiptResponse wire type.

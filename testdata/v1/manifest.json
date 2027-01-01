@@ -191,6 +191,13 @@
       "sha256": "abce44bb1f9eb7819f780005650b88f37fc2344c1c16b579eb075222ecd6457f"
     },
     {
+      "path": "task/output_stop_v1.json",
+      "origin": "wire",
+      "contract_section": "Output stop: final vouchers as DispatchStreamFrameV1.output_stop frames, and which have the form of an output stop; docs/PHASE1_CONTRACT.md",
+      "bytes": 18458,
+      "sha256": "3c4e3f1a36e2040d9bc54025d9519f6cbc20fe6508fbc7fffd763a2c1149826d"
+    },
+    {
       "path": "task/open_task_stream_v1.json",
       "origin": "wire",
       "contract_section": "OpenTaskStream: the response header values, two signed requests, and a body digest and task id; docs/PHASE1_CONTRACT.md",

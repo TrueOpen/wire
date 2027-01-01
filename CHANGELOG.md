@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Stopping a text order on the user's final voucher (`nexus.v1`)
+
+- `IngressAPI.SubmitOutputStop` (`SubmitOutputStopRequest`, `SubmitOutputStopResponse`),
+  `DispatchStreamFrameV1.output_stop` (26) and `SubmitInferReceiptRequest.output_stop`
+  (2), all carrying a `task.v1.OutputVoucherV1` with `final` set. The voucher, its digest
+  and its signature are unchanged, and no chain message is.
+- Declared in the header `Trueopen-Output-Stop: 1`; without it nothing changes.
+  `dispatch`: `OutputStopCapabilityHeader`, `OutputStopCapabilityValue`,
+  `MaxOutputStopBytes`, `OutputVoucherSchemeEIP712`, `ParseOutputStop`, and the strict
+  decode of `task.v1.OutputVoucherV1`.
+- PHASE1_CONTRACT "Output stop"; vectors `task/output_stop_v1.json`.
+
 ### Output vouchers of text orders (`task.v1`)
 
 - `OutputVoucherV1`, under the new domain `TRUEOPEN_OUTPUT_VOUCHER_V1`: the user's
