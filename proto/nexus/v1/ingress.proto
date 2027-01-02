@@ -12,6 +12,7 @@ import "task/v1/dispatch.proto";
 import "task/v1/evidence.proto";
 import "task/v1/infer_receipt.proto";
 import "task/v1/msg_assignment.proto";
+import "task/v1/output_voucher.proto";
 import "task/v1/result.proto";
 
 option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
@@ -20,6 +21,8 @@ option go_package = "github.com/TrueOpen/nexus/gen/trueopen/nexus/v1;nexusv1";
 service IngressAPI {
   // OpenTask executes the OpenTask operation.
   rpc OpenTask(stream OpenTaskRequest) returns (OpenTaskResponse);
+  // OpenTaskStream opens a text order and returns its output on the same call.
+  rpc OpenTaskStream(OpenTaskStreamRequest) returns (stream OpenTaskStreamResponse);
   // SubscribeOutput binds delivery to an optional dispatch attempt commitment.
   rpc SubscribeOutput(SubscribeOutputRequest) returns (stream SubscribeOutputResponse);
   // AckOutput executes the AckOutput operation.
@@ -46,6 +49,9 @@ service IngressAPI {
 
   // SubmitInferReceipt executes the SubmitInferReceipt operation.
   rpc SubmitInferReceipt(SubmitInferReceiptRequest) returns (SubmitInferReceiptResponse);
+  // SubmitOutputStop hands a Builder the user's final voucher of a text order,
+  // which stops the order.
+  rpc SubmitOutputStop(SubmitOutputStopRequest) returns (SubmitOutputStopResponse);
   // SubmitVerifyCommit executes the SubmitVerifyCommit operation.
   rpc SubmitVerifyCommit(SubmitVerifyCommitRequest) returns (SubmitVerifyCommitResponse);
   // SubmitVerifyResult executes the SubmitVerifyResult operation.
@@ -346,7 +352,7 @@ message TaskDataRequestAuthV1 {
 //     with checked addition; a verifier that cannot read the chain height rejects.
 //     max_session_grant_blocks is off-chain configuration that every Task
 //     Builder must set to the same value;
-//   - the request is in the session-allowed set: OpenTask, SubscribeOutput,
+//   - the request is in the session-allowed set: OpenTask, OpenTaskStream, ResumeOutput, GetDispatchRoster, SubscribeOutput,
 //     AckOutput, GetTaskEvents and PrepareChallenge on SDKRequestEnvelopeV2,
 //     and GetTaskDataMetadata and FetchTaskData of an OUTPUT object on
 //     TaskDataRequestAuthV1. Every other request must be signed by the wallet
@@ -363,8 +369,9 @@ message TaskDataRequestAuthV1 {
 // only, and never derived from any signature.
 
 // SDKRequestEnvelopeV2 authenticates a user request to Builder Ingress:
-// OpenTask, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
-// carries no Task input, output or evidence.
+// OpenTask, OpenTaskStream, ResumeOutput, GetDispatchRoster, SubscribeOutput, AckOutput, GetTaskEvents and PrepareChallenge. It
+// carries no Task input, output or evidence. sdk_auth.proto holds the message
+// and the current text of these rules.
 //
 // The signature is EIP-712 under the SDK Request domain
 //
@@ -466,7 +473,7 @@ message TaskDataRequestAuthV1 {
 // by address, but a cache miss it cannot fill is a rejection.
 //
 // body_digest is H_FIELDS_V1 under the body domain of the method called:
-// TRUEOPEN_SDK_BODY_OPEN_TASK_V1, TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
+// TRUEOPEN_SDK_BODY_OPEN_TASK_V1 (OpenTask and OpenTaskStream), TRUEOPEN_SDK_BODY_SUBSCRIBE_OUTPUT_V1,
 // TRUEOPEN_SDK_BODY_ACK_OUTPUT_V1, TRUEOPEN_SDK_BODY_GET_TASK_EVENTS_V1 or
 // TRUEOPEN_SDK_BODY_PREPARE_CHALLENGE_V1 (registry/v1/domains.json lists the
 // fields).
@@ -572,6 +579,53 @@ message OpenTaskResponse {
   optional uint64 dispatch_available_height = 11;
   // Activation H attached to NEXUS_INGRESS_BUILDER_KEY_ROTATING.
   optional uint64 service_key_rotation_effective_height = 12;
+}
+
+// OpenTaskStreamRequest opens a TEXT_GENERATION or CHAT order and asks for its
+// output on the same call: one message, what OpenTask and the SubscribeOutput
+// that follows it do in two calls. OpenTask, SubscribeOutput and ResumeOutput
+// are unchanged. See PHASE1_CONTRACT "OpenTaskStream".
+//
+// header.request_envelope is an SDKRequestEnvelopeV2 with method
+// "OpenTaskStream" and endpoint "/nexus.v1.IngressAPI/OpenTaskStream". Its
+// body_digest is the OpenTask body: H_FIELDS_V1 under
+// TRUEOPEN_SDK_BODY_OPEN_TASK_V1 of the same eight fields. The method is a
+// typed field of the signature, so a request signed for OpenTask does not
+// authorize this call, nor the reverse. One signature authorizes the order and
+// the delivery of its output on this call. Replay records are shared with
+// OpenTask.
+//
+// A Builder that serves the call declares it in the response header
+// Trueopen-Open-Task-Stream-Max-Input-Bytes of its Ingress calls: the most
+// input bytes it takes here, decimal, 1 to 524288. A Builder that does not
+// serve it answers Unimplemented before it reads the order; the client then
+// sends the same order to OpenTask, signed again for that method. An order of
+// another type is NEXUS_INGRESS_MALFORMED.
+message OpenTaskStreamRequest {
+  // Exactly the header of OpenTask, under every check of OpenTask.
+  OpenTaskHeader header = 1;
+  // The order's whole input: 1 to 524288 bytes and never more than the Builder
+  // declared, header.input_size_bytes long, hashing (SHA-256) to
+  // header.input_hash. Not chunked.
+  bytes input = 2;
+}
+
+// OpenTaskStreamResponse is one message of the answer to OpenTaskStream.
+message OpenTaskStreamResponse {
+  // frame selects one variant.
+  oneof frame {
+    // The first message, once: what OpenTask answers. The Builder sends it as
+    // soon as the order is dispatched and does not wait for a Worker's accept.
+    // From the moment it starts to store the input, the order goes on whether
+    // or not the client stays, and a client that did not receive this message
+    // sends the same order again under a fresh request nonce: it gets the order
+    // it opened, not another. No Unimplemented follows it. With status
+    // TAKEOVER_PENDING it is the only message and the call ends normally.
+    OpenTaskResponse opened = 1;
+    // Every later message: what SubscribeOutput returns for the task, in the
+    // same order and under the same rules.
+    SubscribeOutputResponse output = 2;
+  }
 }
 
 // The upload body includes size_bytes and media_type.
@@ -824,6 +878,32 @@ message FinalizeVerifierEvidenceResponse {
 // SubmitInferReceiptRequest defines the SubmitInferReceiptRequest wire type.
 message SubmitInferReceiptRequest {
   task.v1.InferReceiptV3 receipt = 1;
+  // Optional: the final voucher on which the Worker stopped the order, see
+  // PHASE1_CONTRACT "Output stop". A Builder checks it against the receipt's
+  // order and dispatch_ticket_hash, so that it need not have relayed the
+  // voucher itself. It is not the chain message's voucher and is not relayed
+  // to the chain.
+  task.v1.OutputVoucherV1 output_stop = 2;
+}
+
+// SubmitOutputStopRequest stops a TEXT_GENERATION or CHAT order at the user's
+// request. It carries no request envelope: the voucher is signed by the signer
+// of the order. See PHASE1_CONTRACT "Output stop".
+message SubmitOutputStopRequest {
+  // A voucher with final set, of the order's current dispatch ticket. At most
+  // 1024 bytes encoded.
+  task.v1.OutputVoucherV1 voucher = 1;
+}
+
+// SubmitOutputStopResponse defines the SubmitOutputStopResponse wire type.
+message SubmitOutputStopResponse {
+  // The Builder stored the voucher.
+  bool stored = 1;
+  // The voucher is queued for the Worker. It does not say the Worker stopped.
+  bool forwarded = 2;
+  // The digest (TRUEOPEN_OUTPUT_VOUCHER_V1) of the voucher the Builder holds
+  // for the ticket: the first valid one it received.
+  bytes voucher_digest = 3 [(shared.v1.rest_bytes_encoding) = REST_BYTES_ENCODING_HASH32_LOWER_HEX];
 }
 
 // SubmitInferReceiptResponse defines the SubmitInferReceiptResponse wire type.

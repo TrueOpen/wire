@@ -18,10 +18,48 @@ const (
 	MethodFetchInlineMedia = "FetchInlineMedia"
 	MethodGetBillingUsage  = "GetBillingUsage"
 
+	// MethodOpenTaskStream and EndpointOpenTaskStream are the method and the
+	// endpoint of an SDKRequestEnvelopeV2 that signs IngressAPI.OpenTaskStream.
+	// Its body_digest is under DomainSDKBodyOpenTaskV1, the body domain of
+	// OpenTask.
+	MethodOpenTaskStream    = "OpenTaskStream"
+	EndpointOpenTaskStream  = "/nexus.v1.IngressAPI/OpenTaskStream"
+	DomainSDKBodyOpenTaskV1 = "TRUEOPEN_SDK_BODY_OPEN_TASK_V1"
+	// OpenTaskStreamCapabilityHeader is the HTTP response header in which a
+	// Builder declares that it serves IngressAPI.OpenTaskStream and the most
+	// input bytes it takes there: a decimal byte count, 1..MaxInlineInputBytes,
+	// written and read like InlineInputCapabilityHeader. An absent, malformed,
+	// zero or larger value declares nothing. It is transport metadata outside
+	// every signature.
+	OpenTaskStreamCapabilityHeader = "Trueopen-Open-Task-Stream-Max-Input-Bytes"
+	// RecommendedOpenTaskStreamMaxInputBytes (256 KiB) is the recommended
+	// deployment value of a Builder's bound; the call is off unless it is set.
+	RecommendedOpenTaskStreamMaxInputBytes = 256 << 10
+
 	// RequestAuthHeader carries a base64url-encoded JSON SDKHTTPRequestAuthV1 per-request
 	// signature envelope (equivalent to SDKRequestEnvelopeV2) on HTTP GET endpoints.
 	RequestAuthHeader = "Trueopen-Request-Auth"
 )
+
+// ParseOpenTaskStreamCapability reads an OpenTaskStreamCapabilityHeader value:
+// the declared byte count, or 0 when it declares nothing.
+func ParseOpenTaskStreamCapability(header string) uint64 {
+	return ParseInlineInputCapability(header)
+}
+
+// FormatOpenTaskStreamCapability is the OpenTaskStreamCapabilityHeader value
+// that declares maxBytes, or "" when maxBytes declares nothing.
+func FormatOpenTaskStreamCapability(maxBytes uint64) string {
+	return FormatInlineInputCapability(maxBytes)
+}
+
+// OpenTaskBodyDigest computes H_FIELDS_V1("TRUEOPEN_SDK_BODY_OPEN_TASK_V1",
+// task_hash, session_id, order_sequence, user_address, input_size_bytes,
+// input_hash, input_media_type, idempotency_key): the body_digest of an OpenTask
+// and of an OpenTaskStream request. userAddress is the 20 address bytes.
+func OpenTaskBodyDigest(taskHash, sessionID [32]byte, orderSequence uint64, userAddress [20]byte, inputSizeBytes uint64, inputHash [32]byte, inputMediaType, idempotencyKey string) [32]byte {
+	return HashFields(DomainSDKBodyOpenTaskV1, taskHash[:], sessionID[:], Uint64(orderSequence), userAddress[:], Uint64(inputSizeBytes), inputHash[:], []byte(inputMediaType), []byte(idempotencyKey))
+}
 
 var ErrRequestAuthHeader = errors.New("dispatch: invalid per-request authentication header")
 

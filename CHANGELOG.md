@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Stopping a text order on the user's final voucher (`nexus.v1`)
+
+- `IngressAPI.SubmitOutputStop` (`SubmitOutputStopRequest`, `SubmitOutputStopResponse`),
+  `DispatchStreamFrameV1.output_stop` (26) and `SubmitInferReceiptRequest.output_stop`
+  (2), all carrying a `task.v1.OutputVoucherV1` with `final` set. The voucher, its digest
+  and its signature are unchanged, and no chain message is.
+- Declared in the header `Trueopen-Output-Stop: 1`; without it nothing changes.
+  `dispatch`: `OutputStopCapabilityHeader`, `OutputStopCapabilityValue`,
+  `MaxOutputStopBytes`, `OutputVoucherSchemeEIP712`, `ParseOutputStop`, and the strict
+  decode of `task.v1.OutputVoucherV1`.
+- PHASE1_CONTRACT "Output stop"; vectors `task/output_stop_v1.json`.
+
+### Output vouchers of text orders (`task.v1`)
+
+- `OutputVoucherV1`, under the new domain `TRUEOPEN_OUTPUT_VOUCHER_V1`: the user's
+  signed, cumulative count of the output tokens of an order it accepts so far. It is
+  signed with the key that signed the order, as EIP-712 typed data of the domain
+  `TrueOpen Output Voucher`. Vectors `testdata/v1/task/output_voucher_v1.json` and,
+  with signatures and negative cases, `output_voucher_eip712_v1.json`. Constants and
+  the digest in `dispatch/output_voucher.go`. No chain message carries it.
+
+### A call that opens a text order and returns its output (`nexus.v1`)
+
+- `IngressAPI.OpenTaskStream`, with `OpenTaskStreamRequest` (the `OpenTaskHeader` and
+  the whole input in one message) and `OpenTaskStreamResponse` (`opened`, then
+  `output`). `OpenTask`, `SubscribeOutput` and `ResumeOutput` are unchanged.
+- No digest domain is new: the request is an `SDKRequestEnvelopeV2` with method
+  `OpenTaskStream` over the body of `OpenTask` (`TRUEOPEN_SDK_BODY_OPEN_TASK_V1`). The
+  registry row of the domain says so.
+- A Builder declares the call in the response header
+  `Trueopen-Open-Task-Stream-Max-Input-Bytes`; without it nothing changes. `dispatch`:
+  `MethodOpenTaskStream`, `EndpointOpenTaskStream`, `DomainSDKBodyOpenTaskV1`,
+  `OpenTaskStreamCapabilityHeader`, `RecommendedOpenTaskStreamMaxInputBytes`,
+  `ParseOpenTaskStreamCapability`, `FormatOpenTaskStreamCapability`,
+  `OpenTaskBodyDigest`.
+- PHASE1_CONTRACT "OpenTaskStream"; vectors `task/open_task_stream_v1.json`: a request
+  signed by the wallet and one signed by a session key.
+
 ### Input of a media order with the offer, and a notice of Sessions (`nexus.v1`)
 
 - `DispatchOfferV1.inline_input` may carry the input of an `IMAGE_GENERATION`,

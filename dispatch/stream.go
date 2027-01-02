@@ -83,6 +83,19 @@ const (
 	// MaxSessionNoticeEntries is the most session ids one
 	// DispatchSessionNoticeV1 carries.
 	MaxSessionNoticeEntries = 32
+	// OutputStopCapabilityHeader is the HTTP header that declares the stop of a
+	// text order on the user's final voucher. A Cortex sets it to
+	// OutputStopCapabilityValue on its DispatchStream request to declare that it
+	// decodes DispatchStreamFrameV1.output_stop; a Builder sends the frame only
+	// on a stream whose request carried it. A Builder sets the same header on
+	// the responses of its Ingress calls to declare that it serves
+	// IngressAPI.SubmitOutputStop. Any other value declares nothing.
+	OutputStopCapabilityHeader = "Trueopen-Output-Stop"
+	// OutputStopCapabilityValue is the only value that declares it.
+	OutputStopCapabilityValue = "1"
+	// MaxOutputStopBytes is the most bytes an encoded OutputVoucherV1 sent as
+	// an output stop has.
+	MaxOutputStopBytes = 1024
 )
 
 // Task types whose order input may travel inline (shared.v1.TaskType

@@ -923,6 +923,155 @@ order of the last two: a Builder with the setting on sends nothing inline to a
 Cortex that did not declare it. To turn the feature off, set either side to 0;
 a Builder stops at its next offer, a Cortex at its next reconnect.
 
+### OpenTaskStream
+
+`IngressAPI.OpenTaskStream` opens a `TEXT_GENERATION` or `CHAT` order and
+returns its output on the same call, which `OpenTask` and the `SubscribeOutput`
+that follows it do in two. `OpenTask`, `SubscribeOutput` and `ResumeOutput` are
+unchanged, and every other order keeps `OpenTask`. It is off unless a Builder
+sets it.
+
+- Request. `OpenTaskStreamRequest` is one message: `header`, exactly the
+  `OpenTaskHeader` of `OpenTask` under every check of `OpenTask`, and `input`,
+  the order's whole input, 1 to 524288 bytes, `header.input_size_bytes` long
+  and hashing to `header.input_hash`. It is not chunked.
+- Authentication. `header.request_envelope` has method `OpenTaskStream` and
+  endpoint `/nexus.v1.IngressAPI/OpenTaskStream`
+  (`dispatch.MethodOpenTaskStream`, `EndpointOpenTaskStream`). Its
+  `body_digest` is the body of `OpenTask`: the same eight fields under
+  `TRUEOPEN_SDK_BODY_OPEN_TASK_V1` (`dispatch.OpenTaskBodyDigest`); no digest
+  domain is new. The method and the endpoint are typed fields of the signature,
+  so a request signed for one of the two calls does not authorize the other.
+  The expiry is a chain height, as for `OpenTask`; a session key may sign it as
+  it may sign `OpenTask`; the replay records of the two calls are one set. One
+  signature authorizes the order and the delivery of its output on the call.
+- Negotiation. A Builder that serves the call declares it in the response
+  header `Trueopen-Open-Task-Stream-Max-Input-Bytes`
+  (`dispatch.OpenTaskStreamCapabilityHeader`, `ParseOpenTaskStreamCapability`):
+  the most input bytes it takes, decimal, 1 to 524288; an absent, malformed,
+  zero or larger value declares nothing. The recommended setting is
+  `dispatch.RecommendedOpenTaskStreamMaxInputBytes` (262144). A Builder that
+  does not serve it answers `Unimplemented` before it reads the order or
+  reserves its sequence, and input above its bound `ResourceExhausted`; the
+  client then sends the same order, with the same sequence, to `OpenTask`,
+  signed again for that method. An order that is not `TEXT_GENERATION` or
+  `CHAT`, or a request of another shape, is `NEXUS_INGRESS_MALFORMED`.
+- Answer. The first `OpenTaskStreamResponse` is `opened`, once: the
+  `OpenTaskResponse` of `OpenTask`. The Builder sends it as soon as the order
+  is dispatched, without waiting for a Worker's accept. Every later message is
+  `output`: what `SubscribeOutput` returns for the task, in the same order and
+  under the same rules. Before `opened` the errors are those of `OpenTask`,
+  after it those of `SubscribeOutput`, and never `Unimplemented`. When
+  `opened.status` is `TAKEOVER_PENDING`, `opened` is the only message and the
+  call ends normally; the client follows the takeover as after `OpenTask`. The
+  call does not end by itself when no Worker accepts the order: a client reads
+  `GetTaskEvents` beside it, as it does beside `SubscribeOutput`, and closes
+  the call when the events say the order failed.
+- One order. A Session and a sequence make one order, whichever of the two
+  calls carries it and however often. From the moment the Builder starts to
+  store the input, the order does not end because the client went away, and a
+  client that is gone is not a user who stopped the order. A client that received no
+  `opened` and no refusal does not know whether the order was opened: it sends
+  the same order again under a fresh request nonce, and gets `opened` for the
+  order it opened and its output from the start. It does not change the
+  sequence or the Session for that, and changes the Builder only by the
+  takeover of the Session. A request resent byte for byte
+  is a replay. A client that received `opened` continues with `ResumeOutput`.
+- Vectors: `testdata/v1/task/open_task_stream_v1.json`.
+
+### Output vouchers
+
+The user of a text order can sign how many output tokens of it it accepts so
+far. No chain message carries a voucher.
+
+Voucher. `OutputVoucherV1` names the order (`chain_id`, `session_id`,
+`order_sequence`, `task_hash`), the attempt (`dispatch_ticket_hash`) and
+`cumulative_tokens`, the count from the first output token on, counted as
+`generated_token_count` is. It carries no amount: the price is in the order. Of
+several vouchers of one order and ticket the one with the largest count stands for
+all of them. `final` tells that the user signs no further voucher for the order; it
+changes no amount. A voucher of another ticket says nothing about this one.
+
+Digest and signature. `voucher_digest` is
+`H_FIELDS_V1("TRUEOPEN_OUTPUT_VOUCHER_V1", schema_version, chain_id, session_id,
+order_sequence, task_hash, dispatch_ticket_hash, cumulative_tokens, final)`: the two
+counts as `u64_be`, the three hashes as raw 32 bytes and `final` as one byte, `00` or
+`01` (`dispatch.OutputVoucher.Digest`). The signature fields are not in it. The user
+signs EIP-712 typed data with the key that signed the order, its own or the session
+key:
+
+| | |
+|---|---|
+| domain | name `TrueOpen Output Voucher`, version `1`, chainId = `signature_chain_id`; no verifyingContract, no salt |
+| type | `OutputVoucher(string chainId,bytes32 sessionId,uint64 orderSequence,bytes32 taskHash,bytes32 dispatchTicketHash,uint64 cumulativeTokens,bool isFinal,bytes32 voucherDigest)` |
+
+`chainId` of the message is the `chain_id` field, `isFinal` is `final` and
+`voucherDigest` is the digest above. `signature_scheme` is `eip712`.
+`signature_chain_id` is the voucher's own, in 1..MaxInt64, and need not be the value
+the order was signed with. The signature is 65 bytes `R || S || V` with `V` 27 or 28
+and low `S`. A verifier recomputes the digest from the fields, recovers the address
+and compares it with the signer of the order.
+
+Vectors: `testdata/v1/task/output_voucher_v1.json` and
+`output_voucher_eip712_v1.json`.
+
+### Output stop
+
+A user stops a `TEXT_GENERATION` or `CHAT` order with a final output voucher:
+an `OutputVoucherV1` with `final` set, as "Output vouchers" above defines it. The
+message, its digest and its signature are unchanged, and nothing of this
+section reaches the chain. It is off unless the client, the Builder and the
+Cortex all set it; without it an order runs to its end and is charged for all
+its output.
+
+- Messages. `IngressAPI.SubmitOutputStop` hands the voucher to the Builder that
+  dispatched the order; it carries no request envelope, the voucher being
+  signed. `DispatchStreamFrameV1.output_stop` (26) carries it to the Worker.
+  `SubmitInferReceiptRequest.output_stop` returns it with the receipt, so that
+  any Builder that takes the receipt can check it by itself. An output stop is
+  at most 1024 bytes encoded (`dispatch.MaxOutputStopBytes`).
+- Negotiation. A Cortex declares the frame in the HTTP request header
+  `Trueopen-Output-Stop: 1` of the `DispatchStream` call, a Builder declares
+  the call in the same header of its Ingress responses
+  (`dispatch.OutputStopCapabilityHeader`); any other value declares nothing. A
+  Builder sends the frame only on a stream whose request carried the header.
+  It does not keep the frame in the retention it replays after a reconnect: on
+  every stream that declares the header it sends again the vouchers it stored
+  for the Cortex's orders that have not ended, and the Cortex drops one it
+  already has.
+- Valid. A Builder and a Worker apply the same checks. The form
+  (`dispatch.ParseOutputStop`): `schema_version` 1, `signature_scheme`
+  `eip712`, `final` set, `signature_chain_id` in 1..MaxInt64. Then: `chain_id` is the chain's; `session_id`,
+  `order_sequence` and `task_hash` are the order's; `dispatch_ticket_hash` is
+  the order's current ticket when the voucher arrives, and the receipt's
+  `dispatch_ticket_hash` when it comes with a receipt; and the signature
+  recovers to the signer of the order, the key that signed it even when the
+  Session's key was changed since. `cumulative_tokens` may be any count, zero
+  too: this section charges nothing by it.
+- Builder. It runs `dispatch.ParseOutputStop` over the whole encoding it
+  received before anything else, and answers `NEXUS_INGRESS_MALFORMED` when
+  that fails; the frame it sends carries the eleven fields it parsed, encoded
+  anew, and nothing else of what it received. It stores a valid voucher before it sends it on, keeps the first
+  valid one of a ticket and answers a later one with the digest of the one it
+  holds, and keeps it until the order is settled. `stored` says it holds the
+  voucher, `forwarded` that the voucher is queued for the Worker, not that the
+  Worker stopped. A voucher without `final`, or of another form, is
+  `NEXUS_INGRESS_MALFORMED`; a signature that is not the order signer's is
+  `SDK_AUTH_INVALID_SIGNATURE`; a ticket that is not the current one is
+  `NEXUS_INGRESS_ATTEMPT_STALE`; an order the Builder does not know is
+  `NotFound`; an order that has ended is answered with `forwarded` false. A
+  Builder that does not serve the call answers `Unimplemented`.
+- Worker. It stores a valid voucher, stops the generation and ends the output
+  where it stands, with at least one token out: the output frames, the receipt
+  and the audit material cover what it sent, with finish reason `USER_STOP`
+  (`task.v1.FinishReasonV1`). A voucher that arrives after the output ended
+  changes nothing. It writes that finish reason only on a valid voucher. A frame whose voucher is not valid is
+  dropped and acknowledged, and the stream goes on.
+- Receipt. A Builder checks the voucher it holds or the one handed in with
+  the receipt. It never refuses a receipt, and never penalizes a Worker,
+  because a voucher is missing or not valid; it may have the order audited.
+- Vectors: `testdata/v1/task/output_stop_v1.json`.
+
 ### Input attestation
 
 `DispatchParamsV1.input_attestation_schedule` lets a Worker state on its accept

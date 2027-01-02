@@ -280,6 +280,7 @@ var protoTables = map[string]messageSpec{
 		23: {name: "dispatch_record", kind: kindMessage, message: "nexus.v1.DispatchRecordNoticeV1", oneof: 1},
 		24: {name: "input_pending", kind: kindMessage, message: "nexus.v1.DispatchInputPendingV1", oneof: 1},
 		25: {name: "session_notice", kind: kindMessage, message: "nexus.v1.DispatchSessionNoticeV1", oneof: 1},
+		26: {name: "output_stop", kind: kindMessage, message: "task.v1.OutputVoucherV1", oneof: 1},
 	},
 	"nexus.v1.HandraiseRootNoticeV1": {
 		1: {name: "root", kind: kindMessage, message: "task.v1.SignedHandraiseRootV1"},
@@ -522,6 +523,19 @@ var protoTables = map[string]messageSpec{
 		2: {name: "max_output_tokens", kind: kindVarint},
 		3: {name: "max_output_duration", kind: kindVarint},
 		4: {name: "decoding_params", kind: kindMessage, message: "task.v1.DecodingParamsV1"},
+	},
+	"task.v1.OutputVoucherV1": {
+		1:  {name: "schema_version", kind: kindVarint, bits: 32},
+		2:  {name: "chain_id", kind: kindString},
+		3:  {name: "session_id", kind: kindBytes, hash: true},
+		4:  {name: "order_sequence", kind: kindVarint},
+		5:  {name: "task_hash", kind: kindBytes, hash: true},
+		6:  {name: "dispatch_ticket_hash", kind: kindBytes, hash: true},
+		7:  {name: "cumulative_tokens", kind: kindVarint},
+		8:  {name: "final", kind: kindVarint, boolean: true},
+		9:  {name: "signature_scheme", kind: kindString},
+		10: {name: "signature_chain_id", kind: kindVarint},
+		11: {name: "user_signature", kind: kindBytes},
 	},
 	"task.v1.HandraiseInclusionProofV1": {
 		1: {name: "leaf", kind: kindMessage, message: "task.v1.HandraiseRootLeafV1"},
