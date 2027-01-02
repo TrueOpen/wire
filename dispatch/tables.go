@@ -196,6 +196,9 @@ var protoTables = map[string]messageSpec{
 		// 4 is reserved (the withdrawn inline_input_media_type): strict decode refuses it.
 		3: {name: "inline_input", kind: kindBytes},
 	},
+	"nexus.v1.DispatchSessionNoticeV1": {
+		1: {name: "session_ids", kind: kindBytes, repeated: true, hash: true},
+	},
 	"nexus.v1.DispatchResultHeaderV1": {
 		1: {name: "task_id", kind: kindBytes, hash: true},
 		2: {name: "winner_ticket", kind: kindMessage, message: "task.v1.DispatchTicketV1"},
@@ -276,6 +279,7 @@ var protoTables = map[string]messageSpec{
 		18: {name: "keepalive", kind: kindMessage, message: "nexus.v1.StreamKeepaliveV1", oneof: 1},
 		23: {name: "dispatch_record", kind: kindMessage, message: "nexus.v1.DispatchRecordNoticeV1", oneof: 1},
 		24: {name: "input_pending", kind: kindMessage, message: "nexus.v1.DispatchInputPendingV1", oneof: 1},
+		25: {name: "session_notice", kind: kindMessage, message: "nexus.v1.DispatchSessionNoticeV1", oneof: 1},
 	},
 	"nexus.v1.HandraiseRootNoticeV1": {
 		1: {name: "root", kind: kindMessage, message: "task.v1.SignedHandraiseRootV1"},

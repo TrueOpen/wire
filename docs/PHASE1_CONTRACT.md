@@ -759,7 +759,7 @@ chain within `record_deadline_blocks` of the issue height. Every other `INVALID_
 and every `NO_CAPACITY`, `PROFILE_UNAVAILABLE`, `LIABILITY_EXHAUSTED` or
 `EXPIRED`, counts against no Worker. Once
 `input_refusal_limit` Workers (a Builder-local setting, 2 by default) that read
-an order's input refused it `INVALID_TICKET`, the Builder ends the order without
+an order's input, or were sent it with the offer, refused it `INVALID_TICKET`, the Builder ends the order without
 a winner: its rules and the Workers' disagree. Nothing reaches the chain, the
 order's funds stay unreserved and the order's sequence is not consumed. The
 Worker sees the input of an order it is offered a little earlier than one it
@@ -768,8 +768,9 @@ wins; it sees no input of an order it is not offered.
 the Builder's serving rules and the Worker's answers.
 
 Inline offer input: `DispatchOfferV1.inline_input` (field 3) lets a Builder send
-the input of a text order with the offer, so the Worker starts without the
-input request and response that otherwise follow its accept. The field is not
+the input of an order with the offer, so the Worker starts without the input
+request and response that otherwise follow its accept, or for an image, video
+or speech order precede it. The field is not
 part of any signing preimage: the ticket, the order, the accept, the reject and
 the dispatch record are the bytes they were. It is optional on both sides and
 off unless both opt in.
@@ -794,9 +795,40 @@ off unless both opt in.
   `MaxMessageBytes` like every other frame, and a Builder leaves the input out
   of an offer that would not. An offer without `inline_input` is byte for byte
   the offer of earlier releases.
-- Text orders only. Only `TEXT_GENERATION` and `CHAT` orders carry it
-  (`dispatch.InlineInputTaskType`). Image, video, speech and multimodal inputs
-  keep the offer-stage read above and the read after the accept.
+- Order types. `TEXT_GENERATION` and `CHAT` orders carry it under the header
+  above (`dispatch.InlineInputTaskType`). `IMAGE_GENERATION`,
+  `VIDEO_GENERATION` and `SPEECH_GENERATION` orders carry it under a header of
+  their own, see "Media orders" below. No other order carries it: a multimodal
+  input keeps the offer-stage read above and the read after the accept.
+- Media orders. A Cortex declares that it takes the inline input of an image,
+  video or speech order in the HTTP request header
+  `Trueopen-Dispatch-Inline-Media-Input-Max-Bytes` of the `DispatchStream` call
+  (`dispatch.InlineMediaInputCapabilityHeader`,
+  `ParseInlineMediaInputCapability`), written and read like the text header: a
+  decimal byte count from 1 to 524288, and anything else declares nothing. The
+  two headers are independent and a stream may carry either or both; the text
+  header declares nothing for a media order (`dispatch.InlineOfferInputBound`).
+  The recommended setting on both sides is
+  `dispatch.RecommendedInlineMediaInputMaxBytes` (65536), set in
+  `dispatch.inline_media_input_max_bytes`, which is 0, off, by default. The
+  field carries the order's whole input as it is. A Builder leaves it out, and
+  sends the offer of earlier releases, when the stream declared nothing for the
+  order's type, when the input is empty, above the declared count or above its
+  own bound, when the offer would not fit `MaxMessageBytes` or its retention
+  bound, and when the input it read is not `input_size_bytes` long or does not
+  hash to `input_hash`; it never refuses or moves an order for that. The Worker
+  first checks the ticket and the order, then the bytes against
+  `input_size_bytes` and `input_hash` (`dispatch.VerifyInlineOfferInput`), takes
+  a slot, and applies to the bytes the input rules it applies to an offer-stage
+  read, which it then does not send. Bytes that are not the order's input, or
+  are no request of the model, are answered as after an offer-stage read:
+  `INVALID_TICKET`, or under "Input attestation" as input that was not received.
+  A check that does not finish within the accept window changes nothing. A Worker stores the input, the ticket and
+  its accept before it starts the inference of a media order. A Worker that is
+  sent media input it did not declare, above what it declared or of another
+  order type drops the bytes, reads the input and does not reject for it. A late
+  accept of a ticket whose offer carried input is answered as for a text order.
+  Vectors: `testdata/v1/task/dispatch_offer_media_input_v1.json`.
 - Worker. Before it takes a slot or signs anything, the Worker checks that the
   bytes are `signed_order.order.input_size_bytes` long and hash (SHA-256) to
   the ticket's and the order's `input_hash` (`dispatch.VerifyInlineOfferInput`);
@@ -843,6 +875,45 @@ off unless both opt in.
   inline input held this way per Cortex and in total, sends offers beyond the
   bound without input, and drops an inline offer from the retention once its
   accept deadline passed.
+
+Session notice: `DispatchStreamFrameV1.session_notice` (25,
+`DispatchSessionNoticeV1`) lets a Builder name the Sessions it may soon send
+orders of, so that a Worker reads their state before the first order instead of
+on it. It is a hint. It has no signature and no signing domain, enters no
+digest, is never recorded and proves nothing; a lost notice costs one read. A
+Worker checks the Session, its binding and every signature of an order exactly
+as it would without it.
+
+- Negotiation. A Cortex declares it in the HTTP request header
+  `Trueopen-Session-Notice: 1` of the `DispatchStream` call
+  (`dispatch.SessionNoticeCapabilityHeader`); any other value declares nothing.
+  A Builder sends the frame only on a stream whose request carried it: a
+  decoder built before the variant refuses the frame and the stream ends. Both
+  sides keep it off (`dispatch.session_notice`, false by default) unless set.
+- Shape. `session_ids` holds at most 32 (`dispatch.MaxSessionNoticeEntries`)
+  session ids of 32 bytes, in strictly ascending byte order, so none twice
+  (`dispatch.ValidateSessionNoticeIDs`). The rule is not part of the strict
+  decode. A Builder checks its list before it sends it. A Cortex checks a
+  notice it decoded and drops the whole notice when it fails: it keeps the list
+  it had, acknowledges the frame and keeps the stream, as it does for a notice
+  it did not declare. The frame is a business frame: Builder to Cortex, cursor
+  above zero, acknowledged like the others and answered with nothing.
+- Builder. Each notice is its whole list and replaces the last one; an empty
+  list clears it. The list is of Sessions bound to the Builder and not closed,
+  first those with an order in flight, then the most recently bound. It goes,
+  the same, to every Cortex that declared the capability: the list names no
+  model, user or order and says nothing of where an order will go. The Builder
+  sends it when the stream is bound, when the list changed, and again from time
+  to time so that it does not lapse. It never holds back an offer for a notice,
+  stores none and resends none after a reconnect; after a restart it starts
+  from an empty list.
+- Cortex. It keeps the Sessions of notices apart from those it has orders of,
+  bounded per Builder and in total, drops a Builder's list that was not renewed,
+  and reads them ahead without delaying the reads it already makes. An id of a
+  Session that does not exist, is closed or is bound to another Builder is
+  ignored. How fresh a state read ahead must be when an order arrives is the
+  rule of every such read.
+- Vectors: `testdata/v1/task/dispatch_session_notice_v1.json`.
 
 Upgrade order: (1) wire, (2) every Cortex, which may set
 `dispatch.inline_input_max_bytes` at once, since a Builder that does not know

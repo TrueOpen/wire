@@ -58,20 +58,111 @@ const (
 	InputAttestationCapabilityHeader = "Trueopen-Input-Attestation"
 	// InputAttestationCapabilityValue is the only value that declares it.
 	InputAttestationCapabilityValue = "1"
+	// RecommendedInlineMediaInputMaxBytes (64 KiB) is the recommended deployment
+	// value of a Builder's and a Cortex's local bound on the inline input of an
+	// image, video or speech order. Like RecommendedInlineInputMaxBytes it is a
+	// recommendation, not a default. The protocol ceiling is MaxInlineInputBytes.
+	RecommendedInlineMediaInputMaxBytes = 64 << 10
+	// InlineMediaInputCapabilityHeader is the HTTP request header a Cortex sets
+	// on its DispatchStream call to declare that it takes
+	// DispatchOfferV1.inline_input of an IMAGE_GENERATION, VIDEO_GENERATION or
+	// SPEECH_GENERATION order, and how many bytes of it: a decimal byte count,
+	// 1..MaxInlineInputBytes, written and read like InlineInputCapabilityHeader.
+	// The two headers are independent: InlineInputCapabilityHeader declares text
+	// orders only. A Builder sends the input of a media order only on a stream
+	// whose request carried this header, and never more than the declared count.
+	InlineMediaInputCapabilityHeader = "Trueopen-Dispatch-Inline-Media-Input-Max-Bytes"
+	// SessionNoticeCapabilityHeader is the HTTP request header a Cortex sets to
+	// SessionNoticeCapabilityValue on its DispatchStream call to declare that it
+	// decodes DispatchStreamFrameV1.session_notice. A Builder sends the frame
+	// only on a stream whose request carried it. Any other value declares
+	// nothing.
+	SessionNoticeCapabilityHeader = "Trueopen-Session-Notice"
+	// SessionNoticeCapabilityValue is the only value that declares it.
+	SessionNoticeCapabilityValue = "1"
+	// MaxSessionNoticeEntries is the most session ids one
+	// DispatchSessionNoticeV1 carries.
+	MaxSessionNoticeEntries = 32
 )
 
-// Task types whose order input is text and may travel inline
-// (shared.v1.TaskType numbers). Image, video, speech and multimodal inputs
-// never do: they keep the post-accept and offer-stage input reads.
+// Task types whose order input may travel inline (shared.v1.TaskType
+// numbers): text under InlineInputCapabilityHeader, media under
+// InlineMediaInputCapabilityHeader. The input of any other order type never
+// does.
 const (
-	taskTypeTextGeneration = 1
-	taskTypeChat           = 2
+	taskTypeTextGeneration   = 1
+	taskTypeChat             = 2
+	taskTypeImageGeneration  = 5
+	taskTypeVideoGeneration  = 7
+	taskTypeSpeechGeneration = 8
 )
 
 // InlineInputTaskType reports whether an order of taskType
 // (shared.v1.TaskType) may carry its input inline in DispatchOfferV1.
 func InlineInputTaskType(taskType uint32) bool {
 	return taskType == taskTypeTextGeneration || taskType == taskTypeChat
+}
+
+// InlineMediaInputTaskType reports whether an order of taskType
+// (shared.v1.TaskType) may carry its input inline in DispatchOfferV1 on a
+// stream that declared InlineMediaInputCapabilityHeader: IMAGE_GENERATION,
+// VIDEO_GENERATION and SPEECH_GENERATION.
+func InlineMediaInputTaskType(taskType uint32) bool {
+	return taskType == taskTypeImageGeneration || taskType == taskTypeVideoGeneration || taskType == taskTypeSpeechGeneration
+}
+
+// InlineOfferInputBound is the most inline_input bytes a stream takes for an
+// order of taskType: textDeclared, the stream's InlineInputCapabilityHeader
+// count, for a text order; mediaDeclared, its InlineMediaInputCapabilityHeader
+// count, for a media order; 0 for any other. Both counts are what
+// ParseInlineInputCapability and ParseInlineMediaInputCapability returned.
+func InlineOfferInputBound(taskType uint32, textDeclared, mediaDeclared uint64) uint64 {
+	switch {
+	case InlineInputTaskType(taskType):
+		return textDeclared
+	case InlineMediaInputTaskType(taskType):
+		return mediaDeclared
+	default:
+		return 0
+	}
+}
+
+// ParseInlineMediaInputCapability reads an InlineMediaInputCapabilityHeader
+// value by the rules of ParseInlineInputCapability: the declared byte count,
+// or 0 when the header is absent, malformed, zero or above MaxInlineInputBytes.
+func ParseInlineMediaInputCapability(header string) uint64 {
+	return ParseInlineInputCapability(header)
+}
+
+// FormatInlineMediaInputCapability is the InlineMediaInputCapabilityHeader
+// value that declares maxBytes, or "" when maxBytes declares nothing.
+func FormatInlineMediaInputCapability(maxBytes uint64) string {
+	return FormatInlineInputCapability(maxBytes)
+}
+
+// ErrSessionNotice marks session ids that do not make a DispatchSessionNoticeV1.
+var ErrSessionNotice = errors.New("dispatch: invalid session notice")
+
+// ValidateSessionNoticeIDs checks the session ids of a DispatchSessionNoticeV1:
+// at most MaxSessionNoticeEntries, each 32 bytes, in strictly ascending byte
+// order, so none twice. An empty list is valid. Strict decode does not apply
+// the rule: a notice is a hint, and a list that breaks it is no reason to end
+// the stream. A Builder calls this before it sends a notice. A Cortex calls it
+// on a notice it decoded, and drops a whole notice that fails, keeping the list
+// it had.
+func ValidateSessionNoticeIDs(ids [][]byte) error {
+	if len(ids) > MaxSessionNoticeEntries {
+		return fmt.Errorf("%w: %d session ids, at most %d", ErrSessionNotice, len(ids), MaxSessionNoticeEntries)
+	}
+	for i, id := range ids {
+		if len(id) != sha256.Size {
+			return fmt.Errorf("%w: session id %d is %d bytes", ErrSessionNotice, i, len(id))
+		}
+		if i > 0 && bytes.Compare(ids[i-1], id) >= 0 {
+			return fmt.Errorf("%w: session ids are not in strictly ascending order at %d", ErrSessionNotice, i)
+		}
+	}
+	return nil
 }
 
 // ParseInlineInputCapability reads an InlineInputCapabilityHeader value: the

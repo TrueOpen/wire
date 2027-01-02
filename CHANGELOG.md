@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Input of a media order with the offer, and a notice of Sessions (`nexus.v1`)
+
+- `DispatchOfferV1.inline_input` may carry the input of an `IMAGE_GENERATION`,
+  `VIDEO_GENERATION` or `SPEECH_GENERATION` order, on a stream whose Cortex declared it
+  in the request header `Trueopen-Dispatch-Inline-Media-Input-Max-Bytes`. No field is
+  new and no signed message changes; the text header keeps declaring text orders only.
+  `dispatch`: `InlineMediaInputCapabilityHeader`, `RecommendedInlineMediaInputMaxBytes`
+  (65536), `InlineMediaInputTaskType`, `InlineOfferInputBound`,
+  `ParseInlineMediaInputCapability`, `FormatInlineMediaInputCapability`.
+- `DispatchStreamFrameV1.session_notice` (25, `DispatchSessionNoticeV1`): the Sessions a
+  Builder may soon send orders of, at most 32 ids in ascending order, unsigned. Sent
+  only on a stream whose request carried `Trueopen-Session-Notice: 1`. `dispatch`:
+  `SessionNoticeCapabilityHeader`, `SessionNoticeCapabilityValue`,
+  `MaxSessionNoticeEntries`, `ValidateSessionNoticeIDs`. Strict decode knows the
+  message and does not check the list: a Cortex drops a notice whose list is not valid
+  and keeps the stream.
+- Both are off unless a Cortex and a Builder set them; a stream that declares neither
+  carries the bytes it carried before. PHASE1_CONTRACT "Inline offer input" and "Session
+  notice"; vectors `task/dispatch_offer_media_input_v1.json` and
+  `task/dispatch_session_notice_v1.json`.
+
 ### A panel without a result (`task.v1`)
 
 - `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no

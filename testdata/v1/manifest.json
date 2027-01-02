@@ -184,6 +184,20 @@
       "sha256": "75bdac1600d57fe4c41bb5dc33a13f29c6cff8a2b18c0de077211b65631aac91"
     },
     {
+      "path": "task/dispatch_offer_media_input_v1.json",
+      "origin": "wire",
+      "contract_section": "Inline offer input of image, video and speech orders: the header values, the order types and when a Builder sends the input; docs/PHASE1_CONTRACT.md",
+      "bytes": 10676,
+      "sha256": "abce44bb1f9eb7819f780005650b88f37fc2344c1c16b579eb075222ecd6457f"
+    },
+    {
+      "path": "task/dispatch_session_notice_v1.json",
+      "origin": "wire",
+      "contract_section": "Session notice: DispatchStreamFrameV1.session_notice frames, whether each decodes and whether its list is valid; docs/PHASE1_CONTRACT.md",
+      "bytes": 9110,
+      "sha256": "d19311d137c42a8a16b18083f9d329baaba9ed02888ef4b2d67e84b8248461b8"
+    },
+    {
       "path": "task/dispatch_v1.json",
       "origin": "wire",
       "contract_section": "Generation-bound dispatch proofs and attempt-bound output signatures; docs/PHASE1_CONTRACT.md",

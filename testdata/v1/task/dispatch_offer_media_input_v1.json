@@ -1,0 +1,287 @@
+{
+  "schema": "trueopen-dispatch-offer-media-input-v1",
+  "contract_section": "docs/PHASE1_CONTRACT.md \"Inline offer input\"",
+  "notes": [
+    "DispatchOfferV1.inline_input of an IMAGE_GENERATION (5), VIDEO_GENERATION (7) or SPEECH_GENERATION (8) order. The field, its ceiling of 524288 bytes and every signed message are unchanged; what is new is the request header Trueopen-Dispatch-Inline-Media-Input-Max-Bytes, which declares these order types apart from the text header Trueopen-Dispatch-Inline-Input-Max-Bytes.",
+    "builder_sends_inline is whether the Builder puts the order's input in the offer: the stream declared a count for the order's type, and the input is not empty and within both that count and builder_bound_bytes. When it does not, the offer is the offer without the field and the Worker reads the input as before.",
+    "worker_input_check is the Worker's check of the bytes an offer carried against input_size_bytes and input_hash: match, mismatch, not_declared when the stream declared nothing for the order's type and the Worker handles the offer as one without the field, or not_carried. offer_inline_input is what the offer carries; null is no field.",
+    "A match says the bytes are the order's input, not that they are a valid request of the model: the Worker then applies its own input rules, as it does to input it read."
+  ],
+  "header_values": [
+    {
+      "header": "65536",
+      "declared_bytes": 65536
+    },
+    {
+      "header": "1",
+      "declared_bytes": 1
+    },
+    {
+      "header": "524288",
+      "declared_bytes": 524288
+    },
+    {
+      "header": "524289",
+      "declared_bytes": 0
+    },
+    {
+      "header": "0",
+      "declared_bytes": 0
+    },
+    {
+      "header": "",
+      "declared_bytes": 0
+    },
+    {
+      "header": "64k",
+      "declared_bytes": 0
+    },
+    {
+      "header": " 65536",
+      "declared_bytes": 0
+    },
+    {
+      "header": "+65536",
+      "declared_bytes": 0
+    },
+    {
+      "header": "00065536",
+      "declared_bytes": 0
+    }
+  ],
+  "task_types": [
+    {
+      "task_type": 1,
+      "text_header": true,
+      "media_header": false
+    },
+    {
+      "task_type": 2,
+      "text_header": true,
+      "media_header": false
+    },
+    {
+      "task_type": 3,
+      "text_header": false,
+      "media_header": false
+    },
+    {
+      "task_type": 4,
+      "text_header": false,
+      "media_header": false
+    },
+    {
+      "task_type": 5,
+      "text_header": false,
+      "media_header": true
+    },
+    {
+      "task_type": 6,
+      "text_header": false,
+      "media_header": false
+    },
+    {
+      "task_type": 7,
+      "text_header": false,
+      "media_header": true
+    },
+    {
+      "task_type": 8,
+      "text_header": false,
+      "media_header": true
+    },
+    {
+      "task_type": 9,
+      "text_header": false,
+      "media_header": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "image_input_sent",
+      "task_type": 5,
+      "inline_input_header": "",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": true,
+      "offer_inline_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "offer_inline_input_sha256_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "worker_input_check": "match",
+      "note": "The offer carries the 68 bytes; the Worker sends no input request."
+    },
+    {
+      "name": "image_input_at_the_bound",
+      "task_type": 5,
+      "inline_input_header": "",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "repeat_byte_hex": "00",
+        "count": 65536
+      },
+      "input_size_bytes": 65536,
+      "input_hash_hex": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "builder_sends_inline": true,
+      "offer_inline_input": {
+        "repeat_byte_hex": "00",
+        "count": 65536
+      },
+      "offer_inline_input_sha256_hex": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "worker_input_check": "match",
+      "note": "Exactly the declared count. The bytes are the order's input and are no request of any model: the Worker rejects INVALID_TICKET by its input rules."
+    },
+    {
+      "name": "image_input_one_byte_over",
+      "task_type": 5,
+      "inline_input_header": "",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "repeat_byte_hex": "00",
+        "count": 65537
+      },
+      "input_size_bytes": 65537,
+      "input_hash_hex": "3266304f31be278d06c3bd3eb9aa3e00c59bedec0a890de466568b0b90b0e01f",
+      "builder_sends_inline": false,
+      "offer_inline_input": null,
+      "offer_inline_input_sha256_hex": "",
+      "worker_input_check": "not_carried",
+      "note": "One byte above the declared count: the offer goes out without the field and the Worker reads the input."
+    },
+    {
+      "name": "image_input_over_the_builder_bound",
+      "task_type": 5,
+      "inline_input_header": "",
+      "inline_media_input_header": "524288",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "repeat_byte_hex": "00",
+        "count": 65537
+      },
+      "input_size_bytes": 65537,
+      "input_hash_hex": "3266304f31be278d06c3bd3eb9aa3e00c59bedec0a890de466568b0b90b0e01f",
+      "builder_sends_inline": false,
+      "offer_inline_input": null,
+      "offer_inline_input_sha256_hex": "",
+      "worker_input_check": "not_carried",
+      "note": "Within the declared count, above the Builder's own bound."
+    },
+    {
+      "name": "image_input_replaced",
+      "task_type": 5,
+      "inline_input_header": "",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": true,
+      "offer_inline_input": {
+        "utf8": "hello"
+      },
+      "offer_inline_input_sha256_hex": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+      "worker_input_check": "mismatch",
+      "note": "The offer carries five other bytes. Without Trueopen-Input-Attestation the Worker rejects INVALID_TICKET and no engine sees them; with it the Worker handles the input as not received."
+    },
+    {
+      "name": "image_order_on_a_text_only_stream",
+      "task_type": 5,
+      "inline_input_header": "262144",
+      "inline_media_input_header": "",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": false,
+      "offer_inline_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "offer_inline_input_sha256_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "worker_input_check": "not_declared",
+      "note": "The stream declared the text header only. The Builder sends no media input; a Worker that is sent one all the same drops it, reads the input and does not reject for it."
+    },
+    {
+      "name": "text_order_on_a_media_only_stream",
+      "task_type": 2,
+      "inline_input_header": "",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 262144,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": false,
+      "offer_inline_input": null,
+      "offer_inline_input_sha256_hex": "",
+      "worker_input_check": "not_carried",
+      "note": "The media header declares nothing for a text order."
+    },
+    {
+      "name": "video_input_sent",
+      "task_type": 7,
+      "inline_input_header": "262144",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": true,
+      "offer_inline_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "offer_inline_input_sha256_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "worker_input_check": "match",
+      "note": "Both headers on one stream: each order type is bounded by its own."
+    },
+    {
+      "name": "speech_input_sent",
+      "task_type": 8,
+      "inline_input_header": "",
+      "inline_media_input_header": "4096",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": true,
+      "offer_inline_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "offer_inline_input_sha256_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "worker_input_check": "match",
+      "note": "A declared count below the Builder's bound."
+    },
+    {
+      "name": "multimodal_order",
+      "task_type": 9,
+      "inline_input_header": "262144",
+      "inline_media_input_header": "65536",
+      "builder_bound_bytes": 65536,
+      "order_input": {
+        "utf8": "{\"prompt\":\"a red apple on a white table\",\"width\":1024,\"height\":1024}"
+      },
+      "input_size_bytes": 68,
+      "input_hash_hex": "024d122c818cd0aced336f2d63669ac209edf1440424af5b63b048aced610c05",
+      "builder_sends_inline": false,
+      "offer_inline_input": null,
+      "offer_inline_input_sha256_hex": "",
+      "worker_input_check": "not_carried",
+      "note": "No header declares any other order type."
+    }
+  ]
+}
