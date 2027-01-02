@@ -923,6 +923,62 @@ order of the last two: a Builder with the setting on sends nothing inline to a
 Cortex that did not declare it. To turn the feature off, set either side to 0;
 a Builder stops at its next offer, a Cortex at its next reconnect.
 
+### OpenTaskStream
+
+`IngressAPI.OpenTaskStream` opens a `TEXT_GENERATION` or `CHAT` order and
+returns its output on the same call, which `OpenTask` and the `SubscribeOutput`
+that follows it do in two. `OpenTask`, `SubscribeOutput` and `ResumeOutput` are
+unchanged, and every other order keeps `OpenTask`. It is off unless a Builder
+sets it.
+
+- Request. `OpenTaskStreamRequest` is one message: `header`, exactly the
+  `OpenTaskHeader` of `OpenTask` under every check of `OpenTask`, and `input`,
+  the order's whole input, 1 to 524288 bytes, `header.input_size_bytes` long
+  and hashing to `header.input_hash`. It is not chunked.
+- Authentication. `header.request_envelope` has method `OpenTaskStream` and
+  endpoint `/nexus.v1.IngressAPI/OpenTaskStream`
+  (`dispatch.MethodOpenTaskStream`, `EndpointOpenTaskStream`). Its
+  `body_digest` is the body of `OpenTask`: the same eight fields under
+  `TRUEOPEN_SDK_BODY_OPEN_TASK_V1` (`dispatch.OpenTaskBodyDigest`); no digest
+  domain is new. The method and the endpoint are typed fields of the signature,
+  so a request signed for one of the two calls does not authorize the other.
+  The expiry is a chain height, as for `OpenTask`; a session key may sign it as
+  it may sign `OpenTask`; the replay records of the two calls are one set. One
+  signature authorizes the order and the delivery of its output on the call.
+- Negotiation. A Builder that serves the call declares it in the response
+  header `Trueopen-Open-Task-Stream-Max-Input-Bytes`
+  (`dispatch.OpenTaskStreamCapabilityHeader`, `ParseOpenTaskStreamCapability`):
+  the most input bytes it takes, decimal, 1 to 524288; an absent, malformed,
+  zero or larger value declares nothing. The recommended setting is
+  `dispatch.RecommendedOpenTaskStreamMaxInputBytes` (262144). A Builder that
+  does not serve it answers `Unimplemented` before it reads the order or
+  reserves its sequence, and input above its bound `ResourceExhausted`; the
+  client then sends the same order, with the same sequence, to `OpenTask`,
+  signed again for that method. An order that is not `TEXT_GENERATION` or
+  `CHAT`, or a request of another shape, is `NEXUS_INGRESS_MALFORMED`.
+- Answer. The first `OpenTaskStreamResponse` is `opened`, once: the
+  `OpenTaskResponse` of `OpenTask`. The Builder sends it as soon as the order
+  is dispatched, without waiting for a Worker's accept. Every later message is
+  `output`: what `SubscribeOutput` returns for the task, in the same order and
+  under the same rules. Before `opened` the errors are those of `OpenTask`,
+  after it those of `SubscribeOutput`, and never `Unimplemented`. When
+  `opened.status` is `TAKEOVER_PENDING`, `opened` is the only message and the
+  call ends normally; the client follows the takeover as after `OpenTask`. The
+  call does not end by itself when no Worker accepts the order: a client reads
+  `GetTaskEvents` beside it, as it does beside `SubscribeOutput`, and closes
+  the call when the events say the order failed.
+- One order. A Session and a sequence make one order, whichever of the two
+  calls carries it and however often. From the moment the Builder starts to
+  store the input, the order does not end because the client went away, and a
+  client that is gone is not a user who stopped the order. A client that received no
+  `opened` and no refusal does not know whether the order was opened: it sends
+  the same order again under a fresh request nonce, and gets `opened` for the
+  order it opened and its output from the start. It does not change the
+  sequence or the Session for that, and changes the Builder only by the
+  takeover of the Session. A request resent byte for byte
+  is a replay. A client that received `opened` continues with `ResumeOutput`.
+- Vectors: `testdata/v1/task/open_task_stream_v1.json`.
+
 ### Input attestation
 
 `DispatchParamsV1.input_attestation_schedule` lets a Worker state on its accept
