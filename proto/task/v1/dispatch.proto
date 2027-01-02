@@ -225,7 +225,9 @@ enum DispatchRejectCodeV1 {
   // is paused for the reference backlog; retry after the resume event.
   DISPATCH_REJECT_CODE_V1_MODEL_ENV_BACKLOG_PAUSED = 41;
   // No active reference Verifier covers the (model, environment class), or
-  // none ever did.
+  // none ever did. With verification.force_reference_majority off: fewer than
+  // verification.min_independent_verifiers_pure entities are eligible
+  // independent Verifiers of it, or never were as many.
   DISPATCH_REJECT_CODE_V1_MODEL_ENV_UNCOVERED = 42;
   // The winner is locked to the Verifier role.
   DISPATCH_REJECT_CODE_V1_WORKER_ROLE_LOCKED = 43;
@@ -248,6 +250,13 @@ enum DispatchRejectCodeV1 {
   // or a review of it. No fault of anybody: the ticket carries no compensation, and the
   // order can be dispatched again.
   DISPATCH_REJECT_CODE_V1_WORKER_FREEZE_LIMIT = 49;
+  // With verification.force_reference_majority off: the (model, environment class)
+  // has enough Verifier entities, but fewer than
+  // verification.min_independent_verifiers_pure of them are apart from the winner,
+  // with which the others share an address. Only this Worker is refused: the pair is
+  // not paused, and the order can be dispatched to another Worker
+  // (Query/V1VerifierCover).
+  DISPATCH_REJECT_CODE_V1_WORKER_VERIFIERS_LINKED = 50;
 }
 // DispatchProfileV1 defines the canonical DispatchProfileV1 fields.
 message DispatchProfileV1 {

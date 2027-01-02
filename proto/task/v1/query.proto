@@ -269,6 +269,19 @@ service Query {
     option (google.api.http).get = "/TrueOpen/task/v1/v1_dispatch_pauses";
   }
 
+  // V1VerifierCover counts the independent Verifier entities of a (model,
+  // environment class), and those apart from one Worker, as the admission of
+  // a dispatch record does.
+  rpc V1VerifierCover(QueryV1VerifierCoverRequest) returns (QueryV1VerifierCoverResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/v1_verifier_cover/{model_id}/{worker_address}";
+  }
+
+  // V1PanelDrawRound returns the open draw round of a (model, environment
+  // class), if it has one.
+  rpc V1PanelDrawRound(QueryV1PanelDrawRoundRequest) returns (QueryV1PanelDrawRoundResponse) {
+    option (google.api.http).get = "/TrueOpen/task/v1/v1_panel_draw_round/{model_id}/{env_class_id}";
+  }
+
   // V1VerifierTasks lists the V1 tasks not concluded that a Verifier is bound
   // to: seats, standing substitutions and, for a reference Verifier, the
   // covered tasks with the reference group (CHAINFIX1).

@@ -23,6 +23,33 @@
   notice"; vectors `task/dispatch_offer_media_input_v1.json` and
   `task/dispatch_session_notice_v1.json`.
 
+### Panels drawn in rounds, once the material is locked (`task.v1`)
+
+- `V1PanelAssignmentState.draw_rule` (34), fixed when a task is sampled: 0 draws the
+  panel in the block that samples the task, as before; 1 draws it in rounds, once the
+  task's material is locked. The parameters frozen for the task decide: 0 when
+  `verification.force_reference_majority` is on in them, 1 when it is off. A task
+  under 0 has none of the fields below.
+- `V1PanelAssignmentState.queued_height` (35), `draw_count` (36) and `retry_at_height`
+  (37); `V1PanelDrawRoundState`, the open round of a (model, environment class), in
+  `V1PanelGenesisState.draw_rounds` (12) and in the query `V1PanelDrawRound`.
+- `EventV1PanelAssigned.draw_count` (7) and `round_anchor_height` (8);
+  `EventV1PanelDrawRoundVoid` for a round that drew nothing.
+- State, events and a query only: no transaction, digest or parameter changes.
+
+### A panel of independent Verifiers (`task.v1`)
+
+- `DispatchRejectCodeV1.DISPATCH_REJECT_CODE_V1_WORKER_VERIFIERS_LINKED` (50): a
+  dispatch record is refused because too few Verifier entities of the (model,
+  environment class) are apart from the winner. Only with
+  `verification.force_reference_majority` off. The pair is not paused.
+- `Query/V1VerifierCover`, at `/TrueOpen/task/v1/v1_verifier_cover/{model_id}/{worker_address}`:
+  the Verifier entities of the Worker's (model, environment class), those apart from
+  the Worker, and whether a record to it would be refused for that.
+- `MODEL_ENV_UNCOVERED`, `min_independent_verifiers_pure` and
+  `force_reference_majority` are described for a chain without reference Verifiers.
+  No field, number or default changes.
+
 ### A panel without a result (`task.v1`)
 
 - `EventV1PanelUnresolved`, with `V1PanelUnresolvedReasonV1`: a task ended because no
